@@ -497,6 +497,7 @@ A property goes by its name alone where no core class but the one meant has that
 - `exclusive`: an exclusive window blocks its parent's input (`scene/main/window.cpp`).
 - `world_scale`, `camera_is_active` (from resources too) and `params/*`: the XR server's scale, a camera and the shader globals (ShaderGlobalsOverride).
 - `playing`: a player does not start.
+- `preview_params/*`, from every resource: a VisualShader hands that text to `str_to_var` when Godot runs as the editor (`modules/visual_shader/visual_shader.cpp`, `_set`), and a `Resource(...)` in it loads a project script. They are the shader editor's own preview values, so no picture changes.
 
 A name that other classes use harmlessly goes by class, from a node that names a class which is or may be the one meant: `autoplay` on the stream players (`AudioStreamPlayer`, `AudioStreamPlayer2D`, `AudioStreamPlayer3D`, `VideoStreamPlayer`), so a typed AnimatedSprite2D or AnimatedSprite3D keeps its own, and `visible` on a StatusIndicator. An override that names no class loses `autoplay` by the playback rule above.
 

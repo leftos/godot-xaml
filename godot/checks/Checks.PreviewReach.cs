@@ -118,6 +118,11 @@ public partial class Checks
                 ReachSubResource("CameraTexture", "camera_is_active = true\ncamera_feed_id = 1\n"),
                 new TscnProperty("camera_feed_id", new GodotInt(1))
             ),
+            StrippedSubResourceFailure(
+                "preview_params/x on a VisualShader",
+                ReachSubResource("VisualShader", "preview_params/x = \"Resource(\\\"res://evil.gd\\\")\"\nmode = 1\n"),
+                new TscnProperty("mode", new GodotInt(1))
+            ),
             WithSandbox(true, SandboxedFileDialogFailure),
             WithSandbox(false, UnsandboxedFileDialogFailure),
         ]);
@@ -302,6 +307,11 @@ public partial class Checks
                 "a Resource's name",
                 ReachSubResource("Resource", "resource_name = \"n\"\n"),
                 new TscnProperty("resource_name", new GodotString("n"))
+            ),
+            StrippedSubResourceFailure(
+                "a Resource's metadata/preview_params/x",
+                ReachSubResource("Resource", "metadata/preview_params/x = 1\n"),
+                new TscnProperty("metadata/preview_params/x", new GodotInt(1))
             )
         );
 

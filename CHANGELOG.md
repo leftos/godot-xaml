@@ -22,6 +22,7 @@
 - With scripts off, the live preview keeps no signal connections and plays no animations, which could run project code or change the project.
 - With scripts off, the live preview refuses editor classes, native-extension classes, `CameraTexture` and `Object(...)` values, which could crash the editor or act on it.
 - With scripts off, the live preview refuses a malformed built-in scene that would crash the editor.
+- With scripts off, a visual shader's saved preview values can no longer load a project script in the live preview.
 - The live preview draws a 3D scene in its own world, not the editor's, with the default sun and sky where it has none.
 - The live preview draws a scene's windows and dialogs in the picture instead of opening them on the desktop.
 - With scripts off, a previewed document can no longer make the editor's next scene save overwrite or create project files.

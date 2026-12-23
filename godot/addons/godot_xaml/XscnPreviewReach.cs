@@ -9,11 +9,11 @@ using GodotXaml.Core.Values;
 namespace GodotXaml.Addon;
 
 /// <summary>
-/// The properties that would let a document previewed with scripts off act on the editor around the picture or keep
-/// processing, which the strip drops or overrides: a resource registered under a project path, which the editor's next scene
-/// save writes over the project's file; a native popup, dialog or menu; a window that blocks its parent's input; a tray icon;
-/// the XR server's scale; a camera; the shader globals; sound; and a node's own process mode, an XRCamera3D's Always mode
-/// overridden to Inherit.
+/// The properties that would let a document previewed with scripts off act on the editor around the picture, load project
+/// code or keep processing, which the strip drops or overrides: a resource registered under a project path, which the
+/// editor's next scene save writes over the project's file; a native popup, dialog or menu; a window that blocks its
+/// parent's input; a tray icon; the XR server's scale; a camera; the shader globals; a VisualShader's preview values; sound;
+/// and a node's own process mode, an XRCamera3D's Always mode overridden to Inherit.
 /// </summary>
 /// <remarks>
 /// The engine's side, 4.7.2 and 4.8:
@@ -30,6 +30,9 @@ namespace GodotXaml.Addon;
 /// exclusive by default (scene/gui/dialogs.cpp:472).</item>
 /// <item>XROrigin3D.world_scale sets the XR server's (scene/3d/xr/xr_nodes.cpp:733, 4.8 :848).</item>
 /// <item>ShaderGlobalsOverride takes params/* (scene/main/shader_globals_override.cpp:37-48).</item>
+/// <item>A VisualShader's preview_params/{name} text goes to str_to_var in its _set when Godot runs as the editor
+/// (modules/visual_shader/visual_shader.cpp:1801, 4.8 :1463), so Resource("res://evil.gd") there loads a project script;
+/// they are the shader editor's own preview values, so dropping them changes no picture.</item>
 /// <item>4.8's audio players start unless they are part of the edited scene
 /// (scene/audio/audio_stream_player_internal.cpp:102).</item>
 /// <item>A node's own process_mode outranks its disabled parent's: Node::_can_process reads the node's own mode first
@@ -48,6 +51,9 @@ internal static class XscnPreviewReach
 
     // ShaderGlobalsOverride's properties, one per shader global.
     private const string ShaderGlobalPrefix = "params/";
+
+    // VisualShader's preview value properties, one per previewed parameter.
+    private const string PreviewParamsPrefix = "preview_params/";
 
     private static readonly ImmutableHashSet<string> ResourceNames = ImmutableHashSet.Create(
         StringComparer.Ordinal,
@@ -98,7 +104,8 @@ internal static class XscnPreviewReach
     /// <summary>Whether a resource's property of the name stays.</summary>
     /// <param name="name">The property's name.</param>
     /// <returns>False for a property to drop.</returns>
-    internal static bool KeepsOnResource(string name) => !ResourceNames.Contains(name);
+    internal static bool KeepsOnResource(string name) =>
+        !ResourceNames.Contains(name) && !name.StartsWith(PreviewParamsPrefix, StringComparison.Ordinal);
 
     /// <summary>Whether a node's property of the name stays, or its name in the node's node_paths.</summary>
     /// <param name="type">The class the node names, or null when it names none.</param>
