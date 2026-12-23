@@ -103,6 +103,16 @@ public sealed class HoverTests
         await AssertHoverAsync("Fill\"", 2, "Fill", Markdown("Fill = 1", Constant("Control", "SIZE_FILL")), MetadataSeams.Pinned47);
 
     [Fact]
+    public async Task AThemeOverrideAttributeShowsItsTypeAndDescription() =>
+        await AssertHoverAsync(
+            "ThemeOverrideStyles.normal",
+            3,
+            "ThemeOverrideStyles.normal",
+            Markdown("StyleBox ThemeOverrideStyles.normal", ThemeItem("Button", "normal")),
+            MetadataSeams.Pinned47
+        );
+
+    [Fact]
     public async Task AKeyReferenceShowsTheEntrysClass() =>
         await AssertHoverAsync("{Panel}", 3, "{Panel}", Markdown("{Panel}: StyleBoxFlat"), ServerSeams.Default);
 
@@ -533,6 +543,8 @@ public sealed class HoverTests
         );
 
     private static string Member(string cls, string name) => Docs.Class(cls)!.Members![name].Description!;
+
+    private static string ThemeItem(string cls, string name) => Docs.Class(cls)!.ThemeItems![name].Description!;
 
     private static string Signal(string cls, string name) => Docs.Class(cls)!.Signals![name].Description!;
 

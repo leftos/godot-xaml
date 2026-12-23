@@ -10,7 +10,8 @@ internal delegate ClassDocs? DocsLoader(string godotMinor);
 
 /// <summary>
 /// A Godot version's class reference, as <c>tools/class-docs</c> writes it to <c>metadata/docs/godot-&lt;minor&gt;.json</c>:
-/// each class's descriptions and its members', signals' and constants' descriptions, in Markdown, keyed by Godot name.
+/// each class's descriptions and its members', signals', constants' and theme items' descriptions, in Markdown, keyed by
+/// Godot name.
 /// </summary>
 internal sealed class ClassDocs
 {
@@ -49,12 +50,14 @@ internal sealed class ClassDocs
 /// <param name="Members">The properties, by Godot name.</param>
 /// <param name="Signals">The signals, by Godot name.</param>
 /// <param name="Constants">The constants, enum members among them, by Godot name.</param>
+/// <param name="ThemeItems">The theme items, by their short Godot name.</param>
 internal sealed record ClassDoc(
     string? Brief,
     string? Description,
     Dictionary<string, MemberDoc>? Members,
     Dictionary<string, MemberDoc>? Signals,
-    Dictionary<string, MemberDoc>? Constants
+    Dictionary<string, MemberDoc>? Constants,
+    Dictionary<string, MemberDoc>? ThemeItems
 );
 
 /// <summary>A member's, signal's or constant's entry in the class reference.</summary>

@@ -5,6 +5,7 @@
 ### Added
 
 - A capitalised attribute that names no property of its element's class warns with `GX0124`, unless the element has a script that may declare it.
+- The language server completes `{Key}` values in theme-override attributes and shows their docs on hover.
 
 ### Fixed
 
@@ -16,6 +17,7 @@
 - Converting back to `.tscn`, an animation library file is typed `AnimationLibrary` and an `.escn` file `PackedScene`.
 - Saving or formatting declares only the scene namespaces the file's tags use.
 - Converting back to `.tscn` or `.tres` writes the properties Godot 4.8 added, such as a theme's sounds, in Godot's order.
+- The language server no longer offers a flags value's zero member beside others, or half-replaces a value that spans lines.
 
 ## 0.6.1 - 2026-12-22
 

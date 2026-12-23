@@ -12,9 +12,9 @@ namespace GodotXaml.LanguageServer;
 
 /// <summary>
 /// Answers a hover with a fenced signature line and, where the class reference has one, the description: on a class tag, a
-/// property or signal attribute, an enum member in a value, a <c>{Key}</c> reference and an <c>x:</c> attribute. Anything
-/// else (whitespace, content, a comment, an unknown prefix or class, a name the metadata lacks) has no hover. The class
-/// reference of each Godot minor version is read on the first hover that needs it, and kept.
+/// property, theme override or signal attribute, an enum member in a value, a <c>{Key}</c> reference and an <c>x:</c>
+/// attribute. Anything else (whitespace, content, a comment, an unknown prefix or class, a name the metadata lacks) has no
+/// hover. The class reference of each Godot minor version is read on the first hover that needs it, and kept.
 /// </summary>
 internal sealed partial class HoverHandler(DocumentStore store, ProjectCache projects, ParseCache cache, DocsLoader loadDocs)
 {
@@ -230,6 +230,11 @@ internal sealed partial class HoverHandler(DocumentStore store, ProjectCache pro
                 return Property(cls, property, context.Replace);
             }
 
+            if (NameRules.ThemeItemOf(metadata, context) is { } item)
+            {
+                return ThemeItem(cls, item, name, context.Replace);
+            }
+
             return metadata.FindSignalByCSharpName(cls, name) is { } signal ? Signal(cls, signal, context.Replace) : null;
         }
 
@@ -243,6 +248,14 @@ internal sealed partial class HoverHandler(DocumentStore store, ProjectCache pro
                 : null;
             string? description = Described(cls, doc => doc.Members, property.Name);
             return new Found($"{TypeName(property.Type, property.ClassName)} {property.CSharpName}", [defaultLine, valuesLine, description], span);
+        }
+
+        private Found ThemeItem(GodotClassInfo cls, GodotThemeOverrideInfo item, string attributeName, TextSpan span)
+        {
+            int slash = item.Name.LastIndexOf('/');
+            string key = slash >= 0 ? item.Name[(slash + 1)..] : item.Name;
+            string? description = Described(cls, doc => doc.ThemeItems, key);
+            return new Found($"{TypeName(item.Type, item.HintString)} {attributeName}", [description], span);
         }
 
         private Found Signal(GodotClassInfo cls, GodotSignalInfo signal, TextSpan span)

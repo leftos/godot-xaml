@@ -219,6 +219,43 @@ public sealed class CompletionTests
     }
 
     [Fact]
+    public async Task AThemeOverrideStyleValueOffersTheStyleKeys()
+    {
+        string source = Root(
+            "<x:Resources>\n    <StyleBoxFlat x:Key=\"B\" />\n    <Theme x:Key=\"T\" />\n  </x:Resources>\n"
+                + "  <Panel Name=\"P\" ThemeOverrideStyles.panel=\"|\" />"
+        );
+
+        JsonElement result = await CompleteAsync(source);
+
+        Assert.Equal(["{B}"], Labels(result));
+        Assert.Equal("StyleBoxFlat", Item(result, "{B}").GetProperty("detail").GetString());
+        AssertEveryEdit(result, WholeValue(source));
+    }
+
+    [Fact]
+    public async Task AThemeOverrideFontValueOffersTheFontKeys()
+    {
+        string source = Root(
+            "<x:Resources>\n    <SystemFont x:Key=\"F\" />\n    <Theme x:Key=\"T\" />\n  </x:Resources>\n"
+                + "  <Label Name=\"L\" ThemeOverrideFonts.font=\"|\" />"
+        );
+
+        JsonElement result = await CompleteAsync(source);
+
+        Assert.Equal(["{F}"], Labels(result));
+    }
+
+    // Only Object-typed theme overrides take keys: an int's has none.
+    [Fact]
+    public async Task AThemeOverrideOfANonObjectTypeOffersNoValues()
+    {
+        JsonElement result = await CompleteAsync(Root("<Label Name=\"L\" ThemeOverrideFontSizes.font_size=\"|\" />"));
+
+        Assert.Equal(JsonValueKind.Null, result.ValueKind);
+    }
+
+    [Fact]
     public async Task TheReplacementRangeCoversTheTypedPrefix()
     {
         string source = Root("<Button Mouse|");
@@ -283,7 +320,7 @@ public sealed class CompletionTests
 
         JsonElement result = await CompleteAsync(source, seams: MetadataSeams.Pinned47);
 
-        Assert.Equal(["ExpandFill", "Fill", "ShrinkBegin", "ShrinkCenter", "ShrinkEnd"], Labels(result));
+        Assert.Equal(["ExpandFill", "Fill", "ShrinkCenter", "ShrinkEnd"], Labels(result));
         Assert.Equal(20, Item(result, "Fill").GetProperty("kind").GetInt32());
         AssertEveryEdit(result, AtMarker(source));
     }
@@ -328,6 +365,7 @@ public sealed class CompletionTests
         JsonElement result = await CompleteAsync(source);
 
         Assert.DoesNotContain("Fill", Labels(result));
+        Assert.DoesNotContain("ShrinkBegin", Labels(result));
         AssertEveryEdit(result, new LspRange(PositionOf(text, start), PositionOf(text, start + "Expand".Length)));
     }
 
@@ -387,6 +425,15 @@ public sealed class CompletionTests
         AssertEveryEdit(result, new LspRange(PositionOf(text, cursor - "Sh".Length), PositionOf(text, cursor)));
     }
 
+    // A flags value with no member written still offers the zero-valued member.
+    [Fact]
+    public async Task AFlagsValueWithNoMemberWrittenStillOffersTheZeroMember()
+    {
+        JsonElement result = await CompleteAsync(Root("<Control SizeFlagsHorizontal=\"|\" />"), seams: MetadataSeams.Pinned47);
+
+        Assert.Equal(["Expand", "ExpandFill", "Fill", "ShrinkBegin", "ShrinkCenter", "ShrinkEnd"], Labels(result));
+    }
+
     [Fact]
     public async Task AFlagsValueAtTheEndOfTheDocumentOffersItsMembers()
     {
@@ -416,6 +463,41 @@ public sealed class CompletionTests
     [InlineData("<Control SizeFlagsHorizontal=\"Expand,\r  |\" />")]
     [InlineData("<Control Visible=\"\n|\" />")]
     public async Task AValueThatSpansLinesOffersNoValues(string inner)
+    {
+        JsonElement result = await CompleteAsync(Root(inner));
+
+        Assert.Equal(JsonValueKind.Null, result.ValueKind);
+    }
+
+    // An unterminated single-quoted value runs on to the next single quote; its range stops at the cursor's line end.
+    [Fact]
+    public async Task AnUnterminatedSingleQuotedValueCompletes()
+    {
+        string source = Root("<Control MouseFilter='|\n  Name='C' />");
+
+        JsonElement result = await CompleteAsync(source);
+
+        Assert.Equal(["Ignore", "Pass", "Stop"], Labels(result));
+        AssertEveryEdit(result, AtMarker(source));
+    }
+
+    // A lone '/' after the closing quote starts a later attribute's value, so this value is unterminated and still completes.
+    [Fact]
+    public async Task AValueBeforeAQuoteFollowedByASlashStillCompletes()
+    {
+        JsonElement result = await CompleteAsync(Root("<Control Visible=\"|\n  FocusNext=\"/root/A\" />"));
+
+        Assert.Equal(["False", "True"], Labels(result));
+    }
+
+    // A value that starts on the cursor's line and closes on a later one really spans lines, so it offers nothing.
+    [Theory]
+    [InlineData("<Control Visible=\"|\n True\" />")]
+    [InlineData("<Control SizeFlagsHorizontal=\"Expand |\n Fill\" />")]
+    [InlineData("<Control Visible='|\n True' />")]
+    [InlineData("<Control SizeFlagsHorizontal='Expand |\n Fill' />")]
+    [InlineData("<Control Visible=\"|\n True\"/>")]
+    public async Task AValueThatClosesOnALaterLineOffersNoValues(string inner)
     {
         JsonElement result = await CompleteAsync(Root(inner));
 
@@ -667,7 +749,7 @@ public sealed class CompletionTests
             seams: MetadataSeams.Pinned47
         );
 
-        Assert.Equal(["ExpandFill", "Fill", "ShrinkBegin", "ShrinkCenter", "ShrinkEnd"], Labels(result));
+        Assert.Equal(["ExpandFill", "Fill", "ShrinkCenter", "ShrinkEnd"], Labels(result));
     }
 
     // A completion the user invoked carries no trigger character, so an enum value still lists its members.

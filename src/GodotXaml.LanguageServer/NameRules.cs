@@ -28,6 +28,30 @@ internal static class NameRules
     }
 
     /// <summary>
+    /// The theme override item a class tag's dotted attribute names (<c>ThemeOverrideStyles.panel</c>): an attribute name
+    /// with a dot whose Godot name is the class's theme override item. A prefixed attribute, an element other than a class
+    /// tag and a name that is no item have none.
+    /// </summary>
+    /// <param name="metadata">The metadata.</param>
+    /// <param name="context">A context on the attribute's name or value.</param>
+    /// <returns>The theme override item, or null.</returns>
+    public static GodotThemeOverrideInfo? ThemeItemOf(GodotMetadata metadata, XscnCursorContext context)
+    {
+        if (
+            context.AttributeName is not { } name
+            || name.Contains(':', StringComparison.Ordinal)
+            || !name.Contains('.', StringComparison.Ordinal)
+            || AttributeOwner(context) is not { } cls
+        )
+        {
+            return null;
+        }
+
+        string godot = XscnParser.NamesOf(metadata).Resolve(cls, name).GodotName;
+        return metadata.FindThemeOverride(cls, godot);
+    }
+
+    /// <summary>
     /// The class whose properties an element's start tag holds: a class tag's class, or PackedScene for <c>x:Scene</c> (the
     /// context resolves a prefixed tag to a class only there); null for any other element.
     /// </summary>

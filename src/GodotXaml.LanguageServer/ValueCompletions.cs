@@ -12,11 +12,11 @@ namespace GodotXaml.LanguageServer;
 internal sealed record ValueCandidates(TextSpan Replace, IEnumerable<CompletionCandidate> Candidates);
 
 /// <summary>
-/// The values a property attribute takes, by the property's type on the element's class: an enum's members over the whole
-/// value; a flags member over the space- or comma-separated word at the cursor, less the members the other parts hold;
-/// <c>True</c> and <c>False</c> for a bool; and, for a resource property, a <c>{Key}</c> for each root <c>x:Resources</c>
-/// entry whose class the property takes (an entry of unknown class included). An unknown class or attribute, an <c>x:</c>
-/// attribute, a signal and every other type get none.
+/// The values a property attribute or theme override item takes, by its type on the element's class: an enum's members
+/// over the whole value; a flags member over the space- or comma-separated word at the cursor, less the members the other
+/// parts hold; <c>True</c> and <c>False</c> for a bool; and, for a resource property or a theme override whose hint takes
+/// a resource, a <c>{Key}</c> for each root <c>x:Resources</c> entry whose class the hint takes (an entry of unknown class
+/// included). An unknown class or attribute, an <c>x:</c> attribute, a signal and every other type get none.
 /// </summary>
 /// <param name="scope">The document.</param>
 /// <param name="context">The value's context.</param>
@@ -27,22 +27,22 @@ internal sealed class ValueCompletions(CompletionScope scope, XscnCursorContext 
     /// <returns>The candidates and their range, or null where the value takes none.</returns>
     public ValueCandidates? Candidates()
     {
-        if (NameRules.PropertyOf(scope.Metadata, context) is not { } property)
+        if (NameRules.PropertyOf(scope.Metadata, context) is { } property)
         {
-            return null;
+            XscnValueType type = scope.Names.TypeOf(property);
+            if ((type.Names ?? type.Declared?.Names) is { } names)
+            {
+                return Members(names);
+            }
+
+            return NonEnumValues(type, property.ClassName);
         }
 
-        XscnValueType type = scope.Names.TypeOf(property);
-        if ((type.Names ?? type.Declared?.Names) is { } names)
-        {
-            return Members(names);
-        }
-
-        return NonEnumValues(property, type);
+        return NameRules.ThemeItemOf(scope.Metadata, context) is { } item ? NonEnumValues(XscnValueText.TypeOf(item), item.HintString) : null;
     }
 
     // A typed space asks for nothing here: a bool and a resource's keys are not a flags value's parts.
-    private ValueCandidates? NonEnumValues(GodotPropertyInfo property, XscnValueType type)
+    private ValueCandidates? NonEnumValues(XscnValueType type, string hint)
     {
         if (scope.SpaceTyped)
         {
@@ -54,7 +54,7 @@ internal sealed class ValueCompletions(CompletionScope scope, XscnCursorContext 
             return Values([Bool("True"), Bool("False")]);
         }
 
-        return property.Type == "Object" && NameRules.HoldsResource(scope.Metadata, property.ClassName) ? Values(Keys(property.ClassName)) : null;
+        return type.VariantType == "Object" && NameRules.HoldsResource(scope.Metadata, hint) ? Values(Keys(hint)) : null;
     }
 
     // The candidates over the value, or none where the value starts on an earlier line.
@@ -83,8 +83,10 @@ internal sealed class ValueCompletions(CompletionScope scope, XscnCursorContext 
     private static CompletionCandidate Bool(string label) => new(label, CompletionItemKind.Value, null, label);
 
     // The value's text on the cursor's line, since an edit's range is one line: a value that starts on an earlier line
-    // gets none, since replacing its part on this line would leave that earlier text in place, and an unterminated value
-    // runs on to the next quote with its range stopping at the cursor's line end.
+    // gets none, since replacing its part on this line would leave that earlier text in place. A value that closes on a
+    // later line, with its closing quote followed by whitespace, a tag's '>', "/>" or the end of the text, really spans
+    // lines and gets none too; an unterminated value runs on to a later attribute's quote with its range stopping at the
+    // cursor's line end.
     private TextSpan? Value()
     {
         string text = scope.Text;
@@ -95,8 +97,38 @@ internal sealed class ValueCompletions(CompletionScope scope, XscnCursorContext 
         }
 
         int lineEnd = text.IndexOfAny(['\r', '\n'], offset) is int newline and >= 0 ? newline : text.Length;
+        if (context.Replace.End > lineEnd && SpansLines(text, context.Replace.End, text[context.Replace.Start - 1]))
+        {
+            return null;
+        }
+
         int end = Math.Min(context.Replace.End, lineEnd);
         return new TextSpan(context.Replace.Start, end - context.Replace.Start);
+    }
+
+    // Whether the closing quote at `quote`, of the value's own kind, ends a value that passes the cursor's line: what
+    // follows it is whitespace, a tag's '>', "/>" or the end of the text. Any other character, a lone '/' included,
+    // makes the quote a later attribute's opening quote, so the value is unterminated and its range stops at the line
+    // end.
+    private static bool SpansLines(string text, int quote, char closing)
+    {
+        if (quote >= text.Length || text[quote] != closing)
+        {
+            return false;
+        }
+
+        if (quote + 1 == text.Length)
+        {
+            return true;
+        }
+
+        char next = text[quote + 1];
+        if (next == '/')
+        {
+            return quote + 2 < text.Length && text[quote + 2] == '>';
+        }
+
+        return char.IsWhiteSpace(next) || next == '>';
     }
 
     // The word at the cursor is replaced when the cursor is in it or at its end, else the cursor inserts beside a part,
@@ -133,8 +165,9 @@ internal sealed class ValueCompletions(CompletionScope scope, XscnCursorContext 
     // A comma-free run's words, split at every character the part test calls whitespace.
     private static string[] Words(string run) => run.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
 
+    // The members the value does not hold yet; a zero-valued member is offered only while no member is written.
     private static IEnumerable<XscnEnumName> Unwritten(XscnEnumNames names, HashSet<string> written) =>
-        names.Names.Where(n => !written.Contains(n.Name));
+        names.Names.Where(n => !written.Contains(n.Name) && (written.Count == 0 || n.Value != 0));
 
     // Whether a part precedes the cursor in the value with a comma nowhere between them, since an insert after it takes
     // the comma the value needs.
