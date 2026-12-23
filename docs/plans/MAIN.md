@@ -33,7 +33,6 @@
 - [ ] GXAML-319 Editor check: a scripts-off preview leaves the project and the open scene alone (sub-issue of GXAML-307) · release vNext
 - [ ] GXAML-310 export.ps1: fail an export or probe run whose Godot crashed after its lines
 - [ ] GXAML-314 Preview: refuse a built-in scene whose indexes run past its lists · release vNext
-- [/] GXAML-315 Preview: a translated text can run a project script with scripts off · release vNext
 - [ ] GXAML-323 Preview: a scene tile whose scene holds nothing crashes the editor
 - [ ] GXAML-324 A malformed built-in scene crashes the editor when a file is opened
 
@@ -71,5 +70,5 @@
 
 - [editor-extensions.md](editor-extensions.md) — GXAML-15, GXAML-16, GXAML-225, GXAML-226, GXAML-227, GXAML-230, GXAML-231, Editor support
 - [language-server.md](language-server.md) — GXAML-276
-- [preview-scripts-off-guard.md](preview-scripts-off-guard.md) — GXAML-301, GXAML-302, GXAML-307, GXAML-315, GXAML-316, GXAML-317, GXAML-318, GXAML-319
+- [preview-scripts-off-guard.md](preview-scripts-off-guard.md) — GXAML-301, GXAML-302, GXAML-307, GXAML-316, GXAML-317, GXAML-318, GXAML-319
 - [v1-design.md](v1-design.md) — GXAML-18, GXAML-19, Agent tooling, Core format, Editor support, Godot addon
