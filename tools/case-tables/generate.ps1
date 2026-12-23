@@ -34,7 +34,7 @@ param(
     [Parameter(Mandatory)]
     [string]$Out,
 
-    [string]$GodotVersion = '4.8-beta2',
+    [string]$GodotVersion = '4.8-stable',
 
     [string]$UnicodeVersion = '18.0.0'
 )

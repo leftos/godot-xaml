@@ -186,7 +186,7 @@ The project is a folder holding `project.godot`. Every `.xscn` and `.xres` under
 - `--from <version>`: the version a file with no `x:Godot` marker was written with. A marked file is read with its marker's version; a marker that names another version than `--from` is an error (`GXT0006`), and an unmarked file with no `--from` is an error (`GXT0007`). A marker naming a version the tool does not carry is an error (`GXT0004`).
 - `--check`: changes nothing; names each file that would change and exits 1 when any would.
 
-Both versions must be ones the tool carries; any other is a usage error naming the carried versions: `--to 4.9: this tool carries no metadata for Godot 4.9; it carries 4.7`.
+Both versions must be ones the tool carries; any other is a usage error naming the carried versions: `--to 4.9: this tool carries no metadata for Godot 4.9; it carries 4.7, 4.8`.
 
 A property the `--to` metadata no longer has is kept as a script property, an attribute under its Godot name holding its Godot value text (`legacy_text='"old"'`), and warned about once per class and property in a file (`GXT0008`). A file that does not read cleanly with its version is printed in `check`'s form.
 
