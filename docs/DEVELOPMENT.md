@@ -140,11 +140,10 @@ pwsh -NoProfile -File tools/gate.ps1 run --no-markers --stall 600 --log .tmp/god
 
 `export.ps1 -Templated` exports a real game in place of the packs, with Godot's export templates (preset `Windows Templated`, whose `templated` feature makes `godot/checks/exported/game.xscn` the main scene through `run/main_scene.templated`), and runs it headless. It prints `EXPORT templated`, then the game's own `GAME <id> PASS|FAIL` lines and `DONE`.
 
-It needs the export templates of the engine's own version (Editor > Manage Export Templates), so it runs on this PC, under 4.7.2 or 4.8 according to `GODOT_PATH`. Run it before a release that touches the export path, and on a new Godot version.
+It needs the export templates of the engine's own version (Editor > Manage Export Templates), which the builder has for 4.7.2 and 4.8.0; add `--godot=4.8.0` after `run` for the second. Run it before a release that touches the export path, and on a new Godot version.
 
 ```
-$env:GODOT_PATH = 'F:\Godot\4.8-stable\Godot_v4.8-stable_mono_win64\Godot_v4.8-stable_mono_win64_console.exe'
-pwsh -NoProfile -File tools/gate.ps1 run --no-markers --stall 600 --log .tmp/godot-export-templated.log --slot heavy --timeout 1800 --local --reason "templated export needs this PC's export templates" -- pwsh -NoProfile -File godot/export.ps1 -Templated
+pwsh -NoProfile -File tools/gate.ps1 run --no-markers --stall 600 --log .tmp/godot-export-templated.log --slot heavy --timeout 1800 -- pwsh -NoProfile -File godot/export.ps1 -Templated
 ```
 
 ### Editor checks
