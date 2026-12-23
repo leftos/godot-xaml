@@ -10,8 +10,15 @@ prints STEP <name>, runs the step's scriptblock and prints STEP <name> exit <cod
 Invoke-GodotStreaming does the same around a Godot run and returns the lines it printed with its exit status, so a
 caller judges a run from the same lines the reader sees. A .NET finalizer crash at Godot's exit prints a Fatal error
 line and can still exit 0, so a run that prints one has failed: Invoke-GodotStreaming prints FATAL <name> <line> and
-returns that line as Fatal, which every caller fails the run over. Invoke-GodotStep runs one Godot step through
-Invoke-GodotStreaming and returns whether it exited 0 with no Fatal error line, which the import and reimport steps use.
+returns that line as Fatal, which every caller fails the run over. A Godot start that exits with 0xC06D007F before
+printing anything died in the engine's own Windows start-up, before any project code ran: Invoke-GodotStreaming prints
+STARTUP-CRASH <name> 0xC06D007F and starts Godot once more, and a second such exit prints a STARTUP-CRASH <name>
+0xC06D007F line saying it died twice and fails the run; a run that printed anything, or exited with any other code,
+is never rerun. Test-GodotStartupCrash decides whether an exit and its printed-line count are that silent start-up
+crash, Write-GodotStartupCrash prints the STARTUP-CRASH line (with -Twice for the second), and editor-checks.ps1 uses
+both for its editor runs, standing an untouched results file in for printed lines since its editor's standard output
+is inherited. Invoke-GodotStep runs one Godot step through Invoke-GodotStreaming and returns whether it exited 0 with
+no Fatal error line, which the import and reimport steps use.
 Invoke-GodotScript runs a script wrapper's Godot call and returns its exit status: Godot's own non-zero status, else 1
 when the run printed a Fatal error line, a SCRIPT ERROR line or no line matching the wrapper's done-line pattern, else
 0; a plain ERROR line leaves the status at 0.
@@ -31,6 +38,10 @@ $ErrorActionPreference = 'Stop'
 # A step's non-zero status is the caller's to report, not a throw.
 $PSNativeCommandUseErrorActionPreference = $false
 
+# Godot 4.7 and 4.8 on Windows can die with 0xC06D007F (-1066598273) in the engine's own start-up: the OS_Windows
+# constructor hooks dinput8's GetProcAddress import before it stores the original address, before any project code runs.
+$StartupCrashExitCode = -1066598273
+
 # Runs one step, printing its name, its output and its exit status; returns whether it exited 0.
 function Invoke-Step {
     param([Parameter(Mandatory)][string] $Name, [Parameter(Mandatory)][scriptblock] $Command)
@@ -41,9 +52,12 @@ function Invoke-Step {
     return $code -eq 0
 }
 
-# Runs Godot, echoes every line as Godot prints it, and returns the lines with its exit status. A run that starts a
-# Godot editor leaves the project folder as it found it: the editor's C# tools rewrite the csproj's Sdk to the engine's
-# own and keep the old file in the .old family, so every csproj and backup the folder held is put back.
+# Runs Godot, echoes every line as Godot prints it, and returns the lines with its exit status. A start that exited
+# with 0xC06D007F after printing nothing died in the engine's own Windows start-up: a STARTUP-CRASH line is printed
+# and Godot starts once more; a second such exit prints it again and returns that run. A run that printed anything or
+# exited with any other code is never rerun. A run that starts a Godot editor leaves the project folder as it found
+# it: the editor's C# tools rewrite the csproj's Sdk to the engine's own and keep the old file in the .old family, so
+# every csproj and backup the folder held is put back.
 function Invoke-GodotStreaming {
     param(
         [Parameter(Mandatory)][string] $Godot,
@@ -55,26 +69,71 @@ function Invoke-GodotStreaming {
         $snapshot = Get-CsprojSnapshot -Arguments $Arguments
     }
     try {
-        [Console]::Out.WriteLine("STEP $Name")
-        # Each line is printed as it arrives, so the gate's stall watchdog sees the run progress.
-        $lines = @(& $Godot @Arguments 2>&1 | ForEach-Object {
-                $line = "$_"
-                [Console]::Out.WriteLine($line)
-                $line
-            })
-        $code = $LASTEXITCODE
-        [Console]::Out.WriteLine("STEP $Name exit $code")
+        $run = Invoke-GodotStart -Godot $Godot -Name $Name -Arguments $Arguments
+        if (Test-GodotStartupCrash -ExitCode $run.Exit -PrintedLines $run.Lines.Count) {
+            Write-GodotStartupCrash -Name $Name
+            $run = Invoke-GodotStart -Godot $Godot -Name $Name -Arguments $Arguments
+            if (Test-GodotStartupCrash -ExitCode $run.Exit -PrintedLines $run.Lines.Count) {
+                Write-GodotStartupCrash -Name $Name -Twice
+            }
+        }
     } finally {
         if ($null -ne $snapshot) {
             Restore-CsprojSnapshot -Snapshot $snapshot
         }
     }
-    # The .NET stack of a finalizer crash arrives on stderr, which the 2>&1 above merges into the lines.
-    $fatal = $lines | Where-Object { (Get-EngineErrorKind -Line $_) -eq 'FATAL' } | Select-Object -First 1
+    # The .NET stack of a finalizer crash arrives on stderr, which the 2>&1 in Invoke-GodotStart merges into the lines.
+    $fatal = $run.Lines | Where-Object { (Get-EngineErrorKind -Line $_) -eq 'FATAL' } | Select-Object -First 1
     if ($null -ne $fatal) {
         [Console]::Out.WriteLine("FATAL $Name $fatal")
     }
-    return [pscustomobject]@{ Lines = $lines; Exit = $code; Fatal = $fatal }
+    return [pscustomobject]@{ Lines = $run.Lines; Exit = $run.Exit; Fatal = $fatal }
+}
+
+# Whether a Godot start exited with the engine's Windows start-up crash code having printed nothing: the one crash the
+# harness starts once more. Any printed line or any other exit code is not a start-up crash.
+function Test-GodotStartupCrash {
+    param(
+        [Parameter(Mandatory)][int] $ExitCode,
+        [Parameter(Mandatory)][int] $PrintedLines
+    )
+    return $ExitCode -eq $StartupCrashExitCode -and $PrintedLines -eq 0
+}
+
+# Prints the STARTUP-CRASH line for a Godot start that died in the engine's own Windows start-up before printing
+# anything: the first start, which is followed by one more, or with -Twice the second, which fails the run.
+function Write-GodotStartupCrash {
+    param(
+        [Parameter(Mandatory)][string] $Name,
+        [switch] $Twice
+    )
+    if ($Twice) {
+        [Console]::Out.WriteLine("STARTUP-CRASH $Name 0xC06D007F Godot died in its own Windows start-up twice; " +
+            'the run fails')
+    } else {
+        [Console]::Out.WriteLine("STARTUP-CRASH $Name 0xC06D007F Godot died in its own Windows start-up before " +
+            'it printed anything; starting it once more')
+    }
+}
+
+# Runs Godot once, printing STEP <name> and STEP <name> exit <code> around it, and returns the lines it printed with
+# its exit status.
+function Invoke-GodotStart {
+    param(
+        [Parameter(Mandatory)][string] $Godot,
+        [Parameter(Mandatory)][string] $Name,
+        [Parameter(Mandatory)][string[]] $Arguments
+    )
+    [Console]::Out.WriteLine("STEP $Name")
+    # Each line is printed as it arrives, so the gate's stall watchdog sees the run progress.
+    $lines = @(& $Godot @Arguments 2>&1 | ForEach-Object {
+            $line = "$_"
+            [Console]::Out.WriteLine($line)
+            $line
+        })
+    $code = $LASTEXITCODE
+    [Console]::Out.WriteLine("STEP $Name exit $code")
+    return [pscustomobject]@{ Lines = $lines; Exit = $code }
 }
 
 # Whether a Godot run is an editor run, whose C# tools rewrite the project's csproj: the import and export flags and
@@ -217,4 +276,5 @@ function Get-EngineErrorKind {
     return $null
 }
 
-Export-ModuleMember -Function Invoke-Step, Invoke-GodotStreaming, Invoke-GodotStep, Invoke-GodotScript, Get-EngineErrorKind
+Export-ModuleMember -Function Invoke-Step, Invoke-GodotStreaming, Invoke-GodotStep, Invoke-GodotScript, Get-EngineErrorKind,
+    Test-GodotStartupCrash, Write-GodotStartupCrash

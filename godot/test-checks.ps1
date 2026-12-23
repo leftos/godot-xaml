@@ -21,10 +21,12 @@ no frame budget.
 Four cases run compare.ps1 against a stub Godot that answers --version with a given line and runs without holding:
 under a 4.8 line the run prints the set line with the 4.8 pair count and the summary line with every pair passed; a
 line that does not start with major.minor stops the run before its copy; and under a 4.8 line, a 4.8 source without a
-golden or a missing tests/fixtures/tscn48 folder stops the run with the script's message. The last two cases check
-Harness.psm1 directly: its line judgement against a table of engine error lines and the lines it must leave alone, and
+golden or a missing tests/fixtures/tscn48 folder stops the run with the script's message. The last three cases check
+Harness.psm1 directly: its line judgement against a table of engine error lines and the lines it must leave alone,
 its restore of a project's csproj after an editor run (an import, an export flag or the editor flag) rewrote it and
-left a backup, including a run that failed after the rewrite. Each case gets its own temp root and runs its script on a copy of the
+left a backup, including a run that failed after the rewrite, and its rerun of a Godot start that died in its own
+Windows start-up before printing anything, with the table for Test-GodotStartupCrash. Each case gets its own temp root
+and runs its script on a copy of the
 tree that script reads (godot/, tests/fixtures/ and the two tools/ projects, with the Godot cache and build output left
 out), then asserts the run left the repo's own godot/cases/, fixture scripts and .tmp/export/ exactly as they were. The
 assertion snapshots paths a real run also writes, so a real compare or export run in the same checkout while the test
@@ -944,6 +946,125 @@ function Test-ImportRestoresTheCsproj {
     return (Write-CaseResult -Case 'ImportRestoresTheCsproj' -Failures $failures)
 }
 
+# Adds a failure for each way a row's run differs from what the row expects: its exit code, the number of Godot starts
+# it made, whether each STARTUP-CRASH line was printed, and the lines it returned.
+function Add-StartupCrashFailures {
+    [CmdletBinding(PositionalBinding = $false)]
+    param(
+        [Parameter(Mandatory)] $Failures,
+        [Parameter(Mandatory)] $Row,
+        [Parameter(Mandatory)] $Run,
+        [Parameter(Mandatory)][AllowEmptyCollection()][AllowEmptyString()][string[]] $PrintedLines,
+        [Parameter(Mandatory)][int] $Starts,
+        [Parameter(Mandatory)][string] $FirstMessage,
+        [Parameter(Mandatory)][string] $TwiceMessage
+    )
+    if ($Run.Exit -ne $Row.Exit) {
+        $Failures.Add("$($Row.Name) returned exit $($Run.Exit) where $($Row.Exit) is right")
+    }
+    if ($Starts -ne $Row.Starts) {
+        $Failures.Add("$($Row.Name) started Godot $Starts time(s) where $($Row.Starts) is right")
+    }
+    $named = $PrintedLines -ccontains $FirstMessage
+    if ($named -ne $Row.Named) {
+        $Failures.Add("$($Row.Name) printed the STARTUP-CRASH line: $named, where $($Row.Named) is right")
+    }
+    $twice = $PrintedLines -ccontains $TwiceMessage
+    if ($twice -ne $Row.Twice) {
+        $Failures.Add("$($Row.Name) printed the STARTUP-CRASH twice line: $twice, where $($Row.Twice) is right")
+    }
+    foreach ($line in $Row.Lines) {
+        if (@($Run.Lines) -cnotcontains $line) {
+            $Failures.Add("$($Row.Name) returned no '$line' in its Lines: $($Run.Lines -join ' | ')")
+        }
+    }
+}
+
+# Checks that Invoke-GodotStreaming starts Godot once more only when a start exited with 0xC06D007F after printing
+# nothing: a silent start-up crash reruns once, a second one fails the run, and a run that printed anything or exited
+# with any other code is never rerun. It also covers Test-GodotStartupCrash's exit code and printed-line table.
+function Test-StartupCrashIsRerunOnce {
+    $failures = [System.Collections.Generic.List[string]]::new()
+    Import-Module (Join-Path $repo 'godot/Harness.psm1') -Force
+    $root = Join-Path ([IO.Path]::GetTempPath()) "gx-test-startup-crash-$([guid]::NewGuid().ToString('N'))"
+    $stubTemplate = @'
+$counter = Join-Path $PSScriptRoot 'starts.txt'
+Add-Content -LiteralPath $counter -Value 'start'
+$starts = @(Get-Content -LiteralPath $counter)
+if ($starts.Count -eq 1) {
+__FIRST__
+} else {
+__LATER__
+}
+'@
+    $rows = @(
+        [pscustomobject]@{
+            Name = 'crash-then-ok'; First = 'exit -1066598273'
+            Later = "[Console]::Out.WriteLine('CHECK C1 PASS'); exit 0"
+            Starts = 2; Exit = 0; Named = $true; Twice = $false; Lines = @('CHECK C1 PASS')
+        }
+        [pscustomobject]@{
+            Name = 'crash-twice'; First = 'exit -1066598273'; Later = 'exit -1066598273'
+            Starts = 2; Exit = -1066598273; Named = $true; Twice = $true; Lines = @()
+        }
+        [pscustomobject]@{
+            Name = 'crash-then-failure'; First = 'exit -1066598273'; Later = 'exit 1'
+            Starts = 2; Exit = 1; Named = $true; Twice = $false; Lines = @()
+        }
+        [pscustomobject]@{
+            Name = 'after-output'; First = "[Console]::Out.WriteLine('CHECK C1 PASS'); exit -1066598273"
+            Later = 'exit 0'; Starts = 1; Exit = -1066598273; Named = $false; Twice = $false; Lines = @()
+        }
+        [pscustomobject]@{
+            Name = 'other-crash'; First = 'exit -1073741819'; Later = 'exit 0'
+            Starts = 1; Exit = -1073741819; Named = $false; Twice = $false; Lines = @()
+        }
+        [pscustomobject]@{
+            Name = 'plain-failure'; First = 'exit 1'; Later = 'exit 0'
+            Starts = 1; Exit = 1; Named = $false; Twice = $false; Lines = @()
+        }
+    )
+    $firstMessage = "STARTUP-CRASH checks 0xC06D007F Godot died in its own Windows start-up before it printed anything; " +
+        'starting it once more'
+    $twiceMessage = 'STARTUP-CRASH checks 0xC06D007F Godot died in its own Windows start-up twice; the run fails'
+    try {
+        foreach ($row in $rows) {
+            $stub = $stubTemplate.Replace('__FIRST__', $row.First).Replace('__LATER__', $row.Later)
+            $godot = New-CaseStubGodot -Root $root -Name $row.Name -Stub $stub
+            $writer = [IO.StringWriter]::new()
+            $out = [Console]::Out
+            [Console]::SetOut($writer)
+            try {
+                $run = Invoke-GodotStreaming -Godot $godot -Name checks -Arguments @('--headless')
+            } finally {
+                [Console]::SetOut($out)
+            }
+            $printedLines = @($writer.ToString() -split "`r?`n")
+            $counter = Join-Path (Join-Path $root $row.Name) 'starts.txt'
+            $starts = if (Test-Path -LiteralPath $counter) { @(Get-Content -LiteralPath $counter).Count } else { 0 }
+            Add-StartupCrashFailures -Failures $failures -Row $row -Run $run -PrintedLines $printedLines -Starts $starts `
+                -FirstMessage $firstMessage -TwiceMessage $twiceMessage
+        }
+    } finally {
+        Remove-TempRoot -Path $root
+    }
+    $crashRows = @(
+        [pscustomobject]@{ ExitCode = -1066598273; PrintedLines = 0; Expected = $true }
+        [pscustomobject]@{ ExitCode = -1066598273; PrintedLines = 1; Expected = $false }
+        [pscustomobject]@{ ExitCode = -1073741819; PrintedLines = 0; Expected = $false }
+        [pscustomobject]@{ ExitCode = 0; PrintedLines = 0; Expected = $false }
+        [pscustomobject]@{ ExitCode = 1; PrintedLines = 0; Expected = $false }
+    )
+    foreach ($row in $crashRows) {
+        $got = Test-GodotStartupCrash -ExitCode $row.ExitCode -PrintedLines $row.PrintedLines
+        if ($got -ne $row.Expected) {
+            $failures.Add("Test-GodotStartupCrash($($row.ExitCode), $($row.PrintedLines)) gave $got, " +
+                "where $($row.Expected) is right")
+        }
+    }
+    return (Write-CaseResult -Case 'StartupCrashIsRerunOnce' -Failures $failures)
+}
+
 $checksTail = @'
 $ids = 2..__EXPECTED_CHECKS__ | ForEach-Object { "C$_" }
 foreach ($id in $ids) { [Console]::Out.WriteLine("CHECK $id PASS") }
@@ -1097,5 +1218,6 @@ $results = @(
         -Lines @('compare.ps1: tests/fixtures/tscn48 is missing, under a Godot 4.8 or newer'))
     (Test-EngineErrorKinds)
     (Test-ImportRestoresTheCsproj)
+    (Test-StartupCrashIsRerunOnce)
 )
 exit $(if ($results -contains $false) { 1 } else { 0 })

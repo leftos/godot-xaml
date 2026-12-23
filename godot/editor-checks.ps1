@@ -20,6 +20,13 @@ each one as ENGINE-ERROR editor-<mode> <kind> <line> after that editor exits, wh
 SHADER-ERROR or FATAL (Get-EngineErrorKind in Harness.psm1). Warnings stay informational. The exit errors come after the
 plugin's DONE, so only the script sees them. An import or reimport whose output has a Fatal error. line fails the run too.
 
+An editor start that exits with 0xC06D007F having printed nothing on its error stream and leaving results.txt at the
+length it had before the start died in Godot's own Windows start-up, before any project code ran: the script prints
+STARTUP-CRASH editor-<mode> 0xC06D007F and starts that editor once more with its own full deadline, and a second such
+start prints STARTUP-CRASH editor-<mode> 0xC06D007F saying it died twice and fails the run. The editor's standard
+output is inherited and cannot be counted, so the untouched results file stands in for it; a killed or timed-out run
+is never rerun. The verdict and the line come from Test-GodotStartupCrash and Write-GodotStartupCrash in Harness.psm1.
+
 Godot is $env:GODOT_PATH, else $env:GODOT_BIN. The script opens editor windows, so it runs through the gate,
 which routes it to a builder's hidden desktop. It exits 0 only when every step exited 0, no import or reimport printed a
 Fatal error. line, neither editor printed an ERROR, SCRIPT ERROR, SHADER ERROR or Fatal error. line, no check failed
@@ -94,6 +101,7 @@ function Read-EditorErrors {
         [Parameter(Mandatory)][DateTime] $Deadline
     )
     $errors = [System.Collections.Generic.List[object]]::new()
+    $printed = 0
     $read = $Process.StandardError.ReadLineAsync()
     $emptySliceAfterExit = $false
     while ($true) {
@@ -102,22 +110,23 @@ function Read-EditorErrors {
             if (-not $Process.HasExited) {
                 $emptySliceAfterExit = $false
                 if ($left -eq 0) {
-                    return [pscustomobject]@{ Errors = $errors; TimedOut = $true }
+                    return [pscustomobject]@{ Errors = $errors; TimedOut = $true; PrintedLines = $printed }
                 }
                 continue
             }
             # A line printed before the editor's exit completes the read within a slice, so two empty slices after
             # the exit mean nothing more of its output is coming, even when another process holds the pipe open.
             if ($emptySliceAfterExit) {
-                return [pscustomobject]@{ Errors = $errors; TimedOut = $false }
+                return [pscustomobject]@{ Errors = $errors; TimedOut = $false; PrintedLines = $printed }
             }
             $emptySliceAfterExit = $true
             continue
         }
         $line = $read.Result
         if ($null -eq $line) {
-            return [pscustomobject]@{ Errors = $errors; TimedOut = $false }
+            return [pscustomobject]@{ Errors = $errors; TimedOut = $false; PrintedLines = $printed }
         }
+        $printed++
         $emptySliceAfterExit = $false
         [Console]::Error.WriteLine($line)
         # Get-EngineErrorKind (Harness.psm1) names the lines that fail the run.
@@ -129,7 +138,18 @@ function Read-EditorErrors {
     }
 }
 
-function Invoke-Editor {
+# The length of results.txt, 0 when the file does not exist yet.
+function Get-ResultsLength {
+    if (-not (Test-Path -LiteralPath $resultsFile)) {
+        return 0
+    }
+    return (Get-Item -LiteralPath $resultsFile).Length
+}
+
+# Runs one editor start: prints STEP editor-<mode>, starts Godot, pumps its error stream, reports its exit or hang,
+# prints its engine errors, and returns whether it passed, its exit code, how many error-stream lines it printed and
+# whether the hang guard killed it.
+function Invoke-EditorStart {
     param([Parameter(Mandatory)][string] $Mode)
     $ceiling = $editorCeilingSeconds[$Mode]
     [Console]::Out.WriteLine("STEP editor-$Mode")
@@ -155,6 +175,7 @@ function Invoke-Editor {
             $process.WaitForExit()
             [Console]::Out.WriteLine("STEP editor-$Mode exit $($process.ExitCode)")
         }
+        $exitCode = $process.ExitCode
         $engineErrors = $pumped.Errors
         if ($engineErrors.Count -gt 0) {
             [Console]::Out.WriteLine("STEP editor-$Mode engine errors: $($engineErrors.Count)")
@@ -162,11 +183,46 @@ function Invoke-Editor {
                 [Console]::Out.WriteLine("ENGINE-ERROR editor-$Mode $($engineError.Kind) $($engineError.Line)")
             }
         }
-        return (-not $pumped.TimedOut) -and $engineErrors.Count -eq 0 -and $process.ExitCode -eq 0
+        $passed = (-not $pumped.TimedOut) -and $engineErrors.Count -eq 0 -and $exitCode -eq 0
+        return [pscustomobject]@{
+            Passed = $passed; ExitCode = $exitCode; PrintedLines = $pumped.PrintedLines; TimedOut = $pumped.TimedOut
+        }
     }
     finally {
         $process.Dispose()
     }
+}
+
+# Whether an editor start is a silent start-up crash: the hang guard did not kill it, results.txt is the length it had
+# before the start, and Test-GodotStartupCrash holds. The editor's standard output is inherited and cannot be counted,
+# so the untouched results file stands in for having printed nothing.
+function Test-SilentEditorStart {
+    param(
+        [Parameter(Mandatory)] $Start,
+        [Parameter(Mandatory)][long] $ResultsLength
+    )
+    if ($Start.TimedOut -or (Get-ResultsLength) -ne $ResultsLength) {
+        return $false
+    }
+    return Test-GodotStartupCrash -ExitCode $Start.ExitCode -PrintedLines $Start.PrintedLines
+}
+
+# Runs one editor start and, when it died in Godot's own Windows start-up before printing anything, starts it once
+# more with its own full deadline; a second such start prints the twice line and fails the run. The editor's standard
+# output is inherited and cannot be counted, so the untouched results file stands in for it.
+function Invoke-Editor {
+    param([Parameter(Mandatory)][string] $Mode)
+    $before = Get-ResultsLength
+    $start = Invoke-EditorStart -Mode $Mode
+    if (-not (Test-SilentEditorStart -Start $start -ResultsLength $before)) {
+        return $start.Passed
+    }
+    Write-GodotStartupCrash -Name "editor-$Mode"
+    $start = Invoke-EditorStart -Mode $Mode
+    if (Test-SilentEditorStart -Start $start -ResultsLength $before) {
+        Write-GodotStartupCrash -Name "editor-$Mode" -Twice
+    }
+    return $start.Passed
 }
 
 if (Test-Path -LiteralPath $root) {

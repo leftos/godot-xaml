@@ -99,6 +99,10 @@ When the gate reports STALLED:
 
 A Godot disposable left to the finalizer can crash the process at exit: the run ends with 0xC0000005 or 0xC000001D, or even exit 0 with a `Fatal error.` line and a `*.Finalize()` stack on stderr; the harnesses fail a run on that line whatever the exit code. Counting the entries `Godot.DisposablesTracker.OtherInstances` gains across an operation, once a GC finds them unreachable, measures what it leaves to the finalizer, as C72 does.
 
+Godot 4.7 and 4.8 on Windows can also die in their own start-up, with exit code 0xC06D007F and nothing printed, before any project code runs. The `OS_Windows` constructor hooks `dinput8`'s `GetProcAddress` import before it stores the original address (`platform/windows/os_windows.cpp`), and a `dinput8` thread that calls it in that gap raises a delay-load error.
+
+The harnesses, `editor-checks.ps1` for its editor included, then print a `STARTUP-CRASH <name> 0xC06D007F` line and start Godot once more; a second such start prints the line saying it died twice and fails the run. Any other crash, and any run that printed something, fails at once. A run started from an agent session leaves no event-log entry or crash dump for it: such processes inherit an error mode that turns Windows Error Reporting off.
+
 The checks also run on Linux under WSL, which proves the Unix temp folder rule. Use Godot 4.7.2 .NET for Linux x86_64 from the official release and a Linux SDK matching the feature band in `global.json`, or a scratch copy's `global.json` lowered to the installed SDK. Copy the tree into the Linux file system first: git in WSL cannot read a worktree's Windows `.git` path.
 
 ### Scene and resource comparison

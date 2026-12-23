@@ -5,7 +5,8 @@ Compares each scene fixture with its converted .xscn and each .tres fixture with
 loads them.
 
 .DESCRIPTION
-Asks Godot for its version (--version) and stops when the first line it prints does not start with major.minor. Copies
+Asks Godot for its version (--version) through Invoke-GodotStreaming as STEP version, so a silent 0xC06D007F
+start-up crash is rerun once, and stops when the first line it prints does not start with major.minor. Copies
 the 4.7 set, the fixtures (tests/fixtures/scenes/*.tscn and *.tres, and the hand-written tests/fixtures/stored/*.tscn)
 and their converted goldens (tests/fixtures/converted/*.xscn and *.xres), into godot/cases/, recreated on each run.
 Under Godot 4.8 or newer it also copies the 4.8 set: each golden in tests/fixtures/converted48/ with its source of the
@@ -48,7 +49,8 @@ $godot = if ($env:GODOT_PATH) { $env:GODOT_PATH } elseif ($env:GODOT_BIN) { $env
 }
 
 # The engine's major.minor, from the start of the first line --version prints (4.8.beta2.mono.official.cafc17a19 is 4.8).
-$versionLine = "$(@(& $godot --version 2>&1) | Select-Object -First 1)"
+$versionRun = Invoke-GodotStreaming -Godot $godot -Name version -Arguments @('--version')
+$versionLine = "$(@($versionRun.Lines) | Select-Object -First 1)"
 if ($versionLine -notmatch '^(\d+)\.(\d+)') {
     [Console]::Error.WriteLine("compare.ps1: the Godot version `"$versionLine`" does not start with <major>.<minor>")
     exit 1
