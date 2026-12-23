@@ -72,7 +72,7 @@ A Godot run whose arguments carry `--import`, `--export-release`, `--export-debu
 A proof run of the harness scripts under Godot 4.8 sets `GODOT_PATH` to the 4.8 console binary and runs with the gate's `--local`: a routed run goes to a builder that pins its own Godot 4.7.2, so it would test 4.7.2. Only `checks.ps1` and `compare.ps1` accept a 4.8 binary; `godot/test-checks.ps1`'s stub Godot answers `--version` with 4.7.2.
 
 ```
-$env:GODOT_PATH = 'F:\Godot\4.8-beta2\Godot_v4.8-beta2_mono_win64\Godot_v4.8-beta2_mono_win64_console.exe'
+$env:GODOT_PATH = 'F:\Godot\4.8-stable\Godot_v4.8-stable_mono_win64\Godot_v4.8-stable_mono_win64_console.exe'
 pwsh -NoProfile -File tools/gate.ps1 run --no-markers --stall 600 --log .tmp/compare48.log --slot light --timeout 1500 --local --reason "Godot 4.8 compare" -- pwsh -NoProfile -File godot/compare.ps1
 ```
 
@@ -144,7 +144,7 @@ The script opens editor windows, so the gate routes it to a builder's hidden des
 `metadata/godot-<major>.<minor>.json` is regenerated on each new Godot minor version, with that version's console binary; a patch release keeps the API, so the file for its minor version stays. The format and what the dump reads are in [`../tools/metadata-dump/README.md`](../tools/metadata-dump/README.md).
 
 ```
-pwsh -NoProfile -File tools/metadata-dump/dump.ps1 -Godot <path to a Godot 4.7 binary>
+pwsh -NoProfile -File tools/metadata-dump/dump.ps1 -Godot <path to a Godot 4.7 or 4.8 binary>
 ```
 
 `-Godot` falls back to `$env:GODOT_BIN`, and `-OutDir` writes somewhere other than `metadata/`. The extension API file goes to `.tmp/metadata-dump/`, and the script exits with the dump run's Godot status, or 1 when that run exits 0 after a script error, a `Fatal error.` line or without printing its `dump.gd: wrote` line, or when the extension API run exits non-zero or prints a `Fatal error.` line.
@@ -155,6 +155,13 @@ Check the new file with the dump folder's `check.gd`, where `godot` is the Godot
 
 ```
 godot --headless --path tools/metadata-dump --script res://check.gd -- --file <absolute path to the JSON>
+```
+
+The hover docs file beside it is written by `tools/class-docs/generate.ps1` ([`../tools/class-docs/README.md`](../tools/class-docs/README.md)). The 4.8 files are regenerated with:
+
+```
+pwsh -NoProfile -File tools/metadata-dump/dump.ps1 -Godot F:/Godot/4.8-stable/Godot_v4.8-stable_mono_win64/Godot_v4.8-stable_mono_win64_console.exe
+pwsh -NoProfile -File tools/class-docs/generate.ps1 -GodotSource F:/Godot/src-4.8-stable -Metadata metadata/godot-4.8.json -GodotVersion 4.8.0 -Out metadata/docs/godot-4.8.json
 ```
 
 A Godot bump also regenerates `src/GodotXaml.Core/Names/GodotCaseTables.g.cs` with `tools/case-tables/generate.ps1` ([`../tools/case-tables/README.md`](../tools/case-tables/README.md)).

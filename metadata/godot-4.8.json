@@ -42084,46 +42084,7 @@
       ],
       "signals": []
     },
-    "Line3D": {
-      "defaultOverrides": {
-        "auto_translate_mode": "0",
-        "cast_shadow": "1",
-        "custom_aabb": "AABB(0, 0, 0, 0, 0, 0)",
-        "editor_description": "\"\"",
-        "extra_cull_margin": "0.0",
-        "gi_lightmap_texel_scale": "1.0",
-        "gi_mode": "1",
-        "ignore_occlusion_culling": "false",
-        "layers": "1",
-        "lod_bias": "1.0",
-        "material_overlay": "null",
-        "material_override": "null",
-        "multiplayer": "null",
-        "owner": "null",
-        "physics_interpolation_mode": "0",
-        "position": "Vector3(0, 0, 0)",
-        "process_mode": "0",
-        "process_physics_priority": "0",
-        "process_priority": "0",
-        "process_thread_group": "0",
-        "rotation": "Vector3(0, 0, 0)",
-        "rotation_edit_mode": "0",
-        "rotation_order": "2",
-        "scale": "Vector3(1, 1, 1)",
-        "sorting_offset": "0.0",
-        "sorting_use_aabb_center": "true",
-        "top_level": "false",
-        "transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)",
-        "transparency": "0.0",
-        "unique_name_in_owner": "false",
-        "visibility_parent": "NodePath(\"\")",
-        "visibility_range_begin": "0.0",
-        "visibility_range_begin_margin": "0.0",
-        "visibility_range_end": "0.0",
-        "visibility_range_end_margin": "0.0",
-        "visibility_range_fade_mode": "0",
-        "visible": "true"
-      },
+    "LineBase3D": {
       "enums": {
         "MaterialMode": {
           "bitfield": false,
@@ -42181,7 +42142,7 @@
           ]
         }
       },
-      "instantiable": true,
+      "instantiable": false,
       "parent": "GeometryInstance3D",
       "properties": [],
       "signals": []
@@ -45663,8 +45624,6 @@
     },
     "MultiplayerPeerExtension": {
       "defaultOverrides": {
-        "encode_buffer_max_size": "8388608",
-        "refuse_new_connections": "false",
         "transfer_channel": "0",
         "transfer_mode": "2"
       },
@@ -56465,7 +56424,7 @@
           "default": "1.0",
           "enumType": null,
           "hint": 1,
-          "hintString": "0.01,1000,0.01,or_greater,exp,suffix:kg",
+          "hintString": "0.001,1000,0.001,or_greater,exp,suffix:kg",
           "name": "mass",
           "type": "float",
           "usage": 6
@@ -72848,7 +72807,7 @@
     "ShaderGraph": {
       "enums": {},
       "instantiable": false,
-      "parent": "RefCounted",
+      "parent": "Resource",
       "properties": [],
       "signals": [
         {
@@ -73213,7 +73172,7 @@
           "default": "[]",
           "enumType": null,
           "hint": 31,
-          "hintString": "24/17:InputEvent",
+          "hintString": "24/17:InputEvent,-InputEventShortcut",
           "name": "events",
           "type": "Array",
           "usage": 6
@@ -83483,6 +83442,45 @@
       ]
     },
     "Trail3D": {
+      "defaultOverrides": {
+        "auto_translate_mode": "0",
+        "cast_shadow": "1",
+        "custom_aabb": "AABB(0, 0, 0, 0, 0, 0)",
+        "editor_description": "\"\"",
+        "extra_cull_margin": "0.0",
+        "gi_lightmap_texel_scale": "1.0",
+        "gi_mode": "1",
+        "ignore_occlusion_culling": "false",
+        "layers": "1",
+        "lod_bias": "1.0",
+        "material_overlay": "null",
+        "material_override": "null",
+        "multiplayer": "null",
+        "owner": "null",
+        "physics_interpolation_mode": "0",
+        "position": "Vector3(0, 0, 0)",
+        "process_mode": "0",
+        "process_physics_priority": "0",
+        "process_priority": "0",
+        "process_thread_group": "0",
+        "rotation": "Vector3(0, 0, 0)",
+        "rotation_edit_mode": "0",
+        "rotation_order": "2",
+        "scale": "Vector3(1, 1, 1)",
+        "sorting_offset": "0.0",
+        "sorting_use_aabb_center": "true",
+        "top_level": "false",
+        "transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)",
+        "transparency": "0.0",
+        "unique_name_in_owner": "false",
+        "visibility_parent": "NodePath(\"\")",
+        "visibility_range_begin": "0.0",
+        "visibility_range_begin_margin": "0.0",
+        "visibility_range_end": "0.0",
+        "visibility_range_end_margin": "0.0",
+        "visibility_range_fade_mode": "0",
+        "visible": "true"
+      },
       "enums": {
         "LimitMode": {
           "bitfield": false,
@@ -83503,7 +83501,7 @@
         }
       },
       "instantiable": true,
-      "parent": "Line3D",
+      "parent": "LineBase3D",
       "properties": [
         {
           "bitfield": false,
@@ -83596,7 +83594,7 @@
           "bitfield": false,
           "className": "",
           "default": "1",
-          "enumType": "Line3D.MeshAlignment",
+          "enumType": "LineBase3D.MeshAlignment",
           "hint": 2,
           "hintString": "Local,Billboard",
           "name": "mesh_alignment",
@@ -83607,7 +83605,7 @@
           "bitfield": false,
           "className": "",
           "default": "0",
-          "enumType": "Line3D.MaterialMode",
+          "enumType": "LineBase3D.MaterialMode",
           "hint": 2,
           "hintString": "Default,Default Additive,Custom",
           "name": "material_mode",
@@ -83629,7 +83627,7 @@
           "bitfield": false,
           "className": "",
           "default": "1",
-          "enumType": "Line3D.TilingMode",
+          "enumType": "LineBase3D.TilingMode",
           "hint": 2,
           "hintString": "Stretch,Tile",
           "name": "tiling_mode",
@@ -92823,7 +92821,6 @@
     },
     "WebRTCDataChannelExtension": {
       "defaultOverrides": {
-        "encode_buffer_max_size": "8388608",
         "write_mode": "1"
       },
       "enums": {},
@@ -99162,6 +99159,6 @@
       ]
     }
   },
-  "godot": "4.8-beta2 (official)",
+  "godot": "4.8-stable (official)",
   "version": "4.8"
 }

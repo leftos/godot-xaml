@@ -146,7 +146,7 @@ public partial class Checks : Node
         + "    <StyleBoxFlat x:Key=\"Kept\" BgColor=\"1, 0, 0, 1\" />\n"
         + "  </x:Resources>\n"
         + "  <!-- a 4.8 line -->\n"
-        + "  <Line3D Name=\"Line\" />\n"
+        + "  <Trail3D Name=\"Line\" />\n"
         + "  <Panel Name=\"P1\" ThemeOverrideStyles.panel=\"{Kept}\" />\n"
         + "  <Panel Name=\"P2\" ThemeOverrideStyles.panel=\"{Kept}\" />\n"
         + "</Node>\n";

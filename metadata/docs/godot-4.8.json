@@ -3035,7 +3035,7 @@
           "enum": "FindMode"
         },
         "INTERPOLATION_CUBIC": {
-          "description": "Cubic interpolation. This looks smoother than linear interpolation, but is more expensive to interpolate. Stick to `INTERPOLATION_LINEAR` for complex 3D animations imported from external software, even if it requires using a higher animation framerate in return.",
+          "description": "Cubic interpolation. This looks smoother than linear interpolation, but is more expensive to interpolate. Stick to `INTERPOLATION_LINEAR` for complex 3D animations imported from external software, even if it requires using a higher animation framerate in return.\n\n**Note:** If the last and first keys have different values and are close to the ends of the track, a huge overshoot in interpolation may occur if `track_set_interpolation_loop_wrap` is set to `true`.",
           "enum": "InterpolationType"
         },
         "INTERPOLATION_CUBIC_ANGLE": {
@@ -15062,7 +15062,7 @@
           "description": "The path to the text editor executable used to edit text files if `text_editor/external/use_external_editor` is `true`."
         },
         "text_editor/external/use_external_editor": {
-          "description": "If `true`, uses an external editor instead of the built-in Script Editor. See also `text_editor/external/exec_path` and `text_editor/external/exec_flags`."
+          "description": "If `true`, uses an external editor instead of the built-in Script Editor. See also `text_editor/external/exec_path` and `text_editor/external/exec_flags`.\n\n`note`Even with this option disabled, it is possible to open specific files with the external editor configured in the above settings by right-clicking a file in the FileSystem dock and selecting **Open in External Program**.[/note]"
         },
         "text_editor/help/class_reference_examples": {
           "description": "Controls which multi-line code blocks should be displayed in the editor help. This setting does not affect single-line code literals in the editor help."
@@ -17683,19 +17683,19 @@
           "description": "The height of the shape, in meters. This is only used when the shape type is `\"capsule\"` or `\"cylinder\"`. This value should not be negative, and for `\"capsule\"` it should be at least twice the radius."
         },
         "importer_mesh": {
-          "description": "The `ImporterMesh` resource of the shape. This is only used when the shape type is `\"hull\"` (convex hull) or `\"trimesh\"` (concave trimesh)."
+          "description": "The `ImporterMesh` resource of the shape. This is only used when the shape type is `\"convex\"` (convex hull) or `\"trimesh\"` (concave trimesh)."
         },
         "is_trigger": {
           "description": "If `true`, indicates that this shape is a trigger. For Godot, this means that the shape should be a child of an `Area3D` node.\n\nThis is the only variable not used in the `to_node` method, it's intended to be used alongside when deciding where to add the generated node as a child."
         },
         "mesh_index": {
-          "description": "The index of the shape's mesh in the glTF file. This is only used when the shape type is `\"hull\"` (convex hull) or `\"trimesh\"` (concave trimesh)."
+          "description": "The index of the shape's mesh in the glTF file. This is only used when the shape type is `\"convex\"` (convex hull) or `\"trimesh\"` (concave trimesh)."
         },
         "radius": {
           "description": "The radius of the shape, in meters. This is only used when the shape type is `\"capsule\"`, `\"cylinder\"`, or `\"sphere\"`. This value should not be negative."
         },
         "shape_type": {
-          "description": "The type of shape this shape represents. Valid values are `\"box\"`, `\"capsule\"`, `\"cylinder\"`, `\"sphere\"`, `\"hull\"`, and `\"trimesh\"`."
+          "description": "The type of shape this shape represents. Valid values are `\"box\"`, `\"capsule\"`, `\"cylinder\"`, `\"sphere\"`, `\"convex\"`, and `\"trimesh\"`."
         },
         "size": {
           "description": "The size of the shape, in meters. This is only used when the shape type is `\"box\"`, and it represents the `\"diameter\"` of the box. This value should not be negative."
@@ -18113,7 +18113,7 @@
           "description": "The number of draw passes when rendering particles."
         },
         "draw_skin": {
-          "description": ""
+          "description": "Defines a skin to use with particle trails when `trail_enabled` is enabled. It will apply this skin to a skinned mesh assigned as a draw pass. This should be left empty if using `RibbonTrailMesh` or `TubeTrailMesh`.\n\n**Note:** Bones will be positioned in the trail in order based on the ID of the bone, no matter their position in the skeleton. Bone `0`, followed by Bone `1`, followed by Bone `2`, etc. When making a skinned mesh for this purpose, care should be taken that the bones are evenly spaced and facing away from the following bone, or the result will look incorrect. This means that if each parent bone points toward its child, that is 180 degrees off from what it should be, and could result in a trail that looks \"inside-out.\""
         },
         "emitting": {
           "description": "If `true`, particles are being emitted. `emitting` can be used to start and stop particles from emitting. However, if `one_shot` is `true` setting `emitting` to `true` will not restart the emission cycle unless all active particles have finished processing. Use the `finished` signal to be notified once all active particles finish processing.\n\n**Note:** For `one_shot` emitters, due to the particles being computed on the GPU, there may be a short period after receiving the `finished` signal during which setting this to `true` will not restart the emission cycle.\n\n**Tip:** If your `one_shot` emitter needs to immediately restart emitting particles once `finished` signal is received, consider calling `restart` instead of setting `emitting`."
@@ -18161,7 +18161,7 @@
           "description": "Path to another `GPUParticles3D` node that will be used as a subemitter (see `ParticleProcessMaterial.sub_emitter_mode`). Subemitters can be used to achieve effects such as fireworks, sparks on collision, bubbles popping into water drops, and more.\n\n**Note:** When `sub_emitter` is set, the target `GPUParticles3D` node will no longer emit particles on its own."
         },
         "trail_enabled": {
-          "description": "If `true`, enables particle trails using a mesh skinning system. Designed to work with `RibbonTrailMesh` and `TubeTrailMesh`.\n\n**Note:** `BaseMaterial3D.use_particle_trails` must also be enabled on the particle mesh's material. Otherwise, setting `trail_enabled` to `true` will have no effect.\n\n**Note:** Unlike `GPUParticles2D`, the number of trail sections and subdivisions is set in the `RibbonTrailMesh` or the `TubeTrailMesh`'s properties."
+          "description": "If `true`, enables particle trails using a mesh skinning system. Designed to work with `RibbonTrailMesh` and `TubeTrailMesh` or with a custom skinned mesh if `draw_skin` is set.\n\n**Note:** `BaseMaterial3D.use_particle_trails` must also be enabled on the particle mesh's material. Otherwise, setting `trail_enabled` to `true` will have no effect.\n\n**Note:** Unlike `GPUParticles2D`, the number of trail sections and subdivisions is set in the `RibbonTrailMesh` or the `TubeTrailMesh`'s properties. If `draw_skin` is set, the number of trail sections will be based on the number of bones in the skin."
         },
         "trail_lifetime": {
           "description": "The amount of time the particle's trail should represent (in seconds). Only effective if `trail_enabled` is `true`."
@@ -19279,7 +19279,7 @@
           "description": "Emitted when this `GraphEdit` captures a `ui_cut` action (`Ctrl + X` by default). In general, this signal indicates that the selected `GraphElement`s should be cut."
         },
         "delete_nodes_request": {
-          "description": "Emitted when this `GraphEdit` captures a `ui_graph_delete` action (`Delete` by default).\n\n`nodes` is an array of node names that should be removed. These usually include all selected nodes."
+          "description": "Emitted when this `GraphEdit` captures a `ui_graph_delete` action (`Delete` by default, or `Backspace`/`Delete` on macOS).\n\n`nodes` is an array of node names that should be removed. These usually include all selected nodes."
         },
         "disconnection_request": {
           "description": "Emitted to the GraphEdit when the connection between `from_port` of `from_node` `GraphNode` and `to_port` of `to_node` `GraphNode` is attempted to be removed."
@@ -22210,7 +22210,7 @@
           "enum": "BakeMode"
         },
         "BAKE_STATIC": {
-          "description": "Light is taken into account in static baking (`VoxelGI`, `LightmapGI`, SDFGI (`Environment.sdfgi_enabled`)). The light can be moved around or modified, but its global illumination will not update in real-time.\n\n**Note:** The light is not baked in `LightmapGI` if `editor_only` is `true`.\n\n**Note:** When using `LightmapGI`, both the direct and indirect light are baked. Since direct light is baked, the light doesn't display a specular lobe on static lightmapped meshes. Shadows on static lightmapped meshes will also look less detailed, but the light still casts shadows that can be displayed on dynamic objects. Since real-time light computations are skipped on static lightmapped meshes, this bake mode improves runtime performance compared to `BAKE_DYNAMIC` and `BAKE_DISABLED`.",
+          "description": "Light is taken into account in static baking (`VoxelGI`, `LightmapGI`, SDFGI (`Environment.sdfgi_enabled`)). The light can be moved around or modified, but its global illumination will not update in real-time.\n\n**Note:** The light is not baked in `LightmapGI` if `editor_only` is `true`.\n\n**Note:** When using `LightmapGI`, both the direct and indirect light are baked. Since direct light is baked, the light doesn't display a specular lobe by default on static lightmapped meshes (`LightmapGI.specular_intensity` can be enabled to get an approximation). The light will also not be able to cast shadows for dynamic objects onto static objects, although dynamic objects can still receive real-time shadows from other static or dynamic objects. Since real-time light computations are skipped on static lightmapped meshes, this bake mode improves runtime performance compared to `BAKE_DYNAMIC` and `BAKE_DISABLED`.",
           "enum": "BakeMode"
         },
         "PARAM_ATTENUATION": {
@@ -22766,8 +22766,8 @@
       "signals": {},
       "themeItems": {}
     },
-    "Line3D": {
-      "brief": "A node to draw 3D lines in space.\n\n**Note:** This class currently has no functionality and only serves as a base class for `Trail3D`.",
+    "LineBase3D": {
+      "brief": "A base class to draw a 3D line in space.",
       "constants": {
         "MATERIAL_MODE_ADD": {
           "description": "Assign a built-in additive material to the line.",
@@ -22786,7 +22786,7 @@
           "enum": "MaterialMode"
         },
         "MESH_ALIGNMENT_BILLBOARD": {
-          "description": "Align the normal of each section of the Line3D to face the camera.\n\nSee also `SpriteBase3D.billboard` and `BaseMaterial3D.BillboardMode`",
+          "description": "Align the normal of each section of the LineBase3D to face the camera.\n\nSee also `SpriteBase3D.billboard` and `BaseMaterial3D.BillboardMode`",
           "enum": "MeshAlignment"
         },
         "MESH_ALIGNMENT_LOCAL": {
@@ -32292,9 +32292,6 @@
         "application/run/print_header": {
           "description": "If `true`, the engine header is printed in the console on startup. This header describes the current version of the engine, as well as the renderer being used. This behavior can also be disabled on the command line with the `--no-header` option."
         },
-        "application/run/use_game_mode": {
-          "description": "If `true`, the engine will request [GameMode](https://github.com/FeralInteractive/gamemode) to be activated. This allows optimizing system performance during gameplay, e.g. by using a specific CPU governor or forcing a high GPU power state. The GameMode daemon needs to be installed and running on the system to work (typically available as `gamemode` in Linux distribution repositories).\n\n**Note:** This setting does not affect the editor itself, although it affects projects being run from the editor.\n\n**Note:** This setting is available only on Linux."
-        },
         "audio/buses/channel_disable_threshold_db": {
           "description": "Audio buses will disable automatically when sound goes below a given dB threshold for a given time. This saves CPU as effects assigned to that bus will no longer do any processing."
         },
@@ -32973,10 +32970,10 @@
           "description": "What to use to separate node name from number. This is mostly an editor setting."
         },
         "editor/naming/scene_name_casing": {
-          "description": "When generating scene file names from scene root node, set the type of casing to use in this project. This is mostly an editor setting."
+          "description": "When generating scene file names from scene root node, set the type of casing to use in this project. This is mostly an editor setting. Uses the same options as `ScriptLanguage.ScriptNameCasing`."
         },
         "editor/naming/script_name_casing": {
-          "description": "When generating script file names from the selected node, set the type of casing to use in this project. This is mostly an editor setting."
+          "description": "When generating script file names from the selected node, set the type of casing to use in this project. This is mostly an editor setting. See `ScriptLanguage.ScriptNameCasing` for possible values."
         },
         "editor/run/main_run_args": {
           "description": "The command-line arguments to append to Godot's own command line when running the project. This doesn't affect the editor itself.\n\nIt is possible to make another executable run Godot by using the `%command%` placeholder. The placeholder will be replaced with Godot's own command line. Program-specific arguments should be placed *before* the placeholder, whereas Godot-specific arguments should be placed *after* the placeholder.\n\nFor example, this can be used to force the project to run on the dedicated GPU in an NVIDIA Optimus system on Linux:\n\n```text\nprime-run %command%\n```"
@@ -33139,6 +33136,9 @@
         },
         "input/ui_graph_delete": {
           "description": "Default `InputEventAction` to delete a `GraphNode` in a `GraphEdit`.\n\n**Note:** Default `ui_*` actions cannot be removed as they are necessary for the internal logic of several `Control`s. The events assigned to the action can however be modified."
+        },
+        "input/ui_graph_delete.macos": {
+          "description": "macOS specific override for the shortcut to delete a `GraphNode` in a `GraphEdit`."
         },
         "input/ui_graph_duplicate": {
           "description": "Default `InputEventAction` to duplicate a `GraphNode` in a `GraphEdit`.\n\n**Note:** Default `ui_*` actions cannot be removed as they are necessary for the internal logic of several `Control`s. The events assigned to the action can however be modified."
@@ -33361,6 +33361,9 @@
         },
         "input_devices/compatibility/legacy_just_pressed_behavior": {
           "description": "If `true`, `Input.is_action_just_pressed` and `Input.is_action_just_released` will only return `true` if the action is still in the respective state, i.e. an action that is pressed *and* released on the same frame will be missed.\n\nIf `false`, no input will be lost.\n\n**Note:** You should in nearly all cases prefer the `false` setting. The legacy behavior is to enable supporting old projects that rely on the old logic, without changes to script."
+        },
+        "input_devices/compatibility/windows/disable_raw_event_bulk_processing": {
+          "description": "If `true`, disables bulk processing of raw input, enable it if you want to process `WM_INPUT` messages directly. Enabling this setting will significantly decrease performance with high polling rate devices.\n\n**Note:** This property is implemented only on Windows."
         },
         "input_devices/joypads/ignore_joypad_on_unfocused_application": {
           "description": "If `true`, joypad input (including motion sensors) and LED light changes will be ignored and joypad vibration will be stopped when the application is not focused."
@@ -42463,23 +42466,23 @@
       "brief": "",
       "constants": {
         "SCRIPT_NAME_CASING_AUTO": {
-          "description": "",
+          "description": "Used by `ProjectSettings.editor/naming/script_name_casing` to set the default script name casing to the script language's preferred casing.",
           "enum": "ScriptNameCasing"
         },
         "SCRIPT_NAME_CASING_CAMEL_CASE": {
-          "description": "",
+          "description": "Used by `ProjectSettings.editor/naming/script_name_casing` to set the default script name casing to `camelCase`.",
           "enum": "ScriptNameCasing"
         },
         "SCRIPT_NAME_CASING_KEBAB_CASE": {
-          "description": "",
+          "description": "Used by `ProjectSettings.editor/naming/script_name_casing` to set the default script name casing to `kebab-case`.",
           "enum": "ScriptNameCasing"
         },
         "SCRIPT_NAME_CASING_PASCAL_CASE": {
-          "description": "",
+          "description": "Used by `ProjectSettings.editor/naming/script_name_casing` to set the default script name casing to `PascalCase`.",
           "enum": "ScriptNameCasing"
         },
         "SCRIPT_NAME_CASING_SNAKE_CASE": {
-          "description": "",
+          "description": "Used by `ProjectSettings.editor/naming/script_name_casing` to set the default script name casing to `snake_case`.",
           "enum": "ScriptNameCasing"
         }
       },
@@ -44051,13 +44054,13 @@
           "description": "If `true`, the `SpinBox` will be editable. Otherwise, it will be read only."
         },
         "format": {
-          "description": "The formatting of the displayed numeric value, using the same rules as `String`'s `%` operator (see [GDScript format strings](https://docs.godotengine.org/en/4.8/tutorials/scripting/gdscript/gdscript_format_string.html)). If empty, the value is displayed with no special formatting. If the format string is invalid, the `SpinBox` will display `\"ERROR\"`, with the error message available as a configuration warning.\n\nThe following format strings can be used as examples:\n\n- `\"(%s)\"` displays as a number in parentheses (e.g. `(6.9)`).\n\n- `\"%d ms\"` displays as an integer with milliseconds unit (e.g. `420 ms`).\n\n- `\"%0.2f%%\"` displays as a percentage, with 2 decimal places of precision (e.g. `21.37%`)."
+          "description": "The formatting of the displayed numeric value, using the same rules as `String`'s `%` operator (see [GDScript format strings](https://docs.godotengine.org/en/4.8/tutorials/scripting/gdscript/gdscript_format_string.html)). If empty, the value is displayed with no special formatting. If the format string is invalid, the `SpinBox` will display `\"<Invalid>\"`, with the error message available as a configuration warning.\n\nThe following format strings can be used as examples:\n\n- `\"(%s)\"` displays as a number in parentheses (e.g. `(6.9)`).\n\n- `\"%d ms\"` displays as an integer with milliseconds unit (e.g. `420 ms`).\n\n- `\"%0.2f%%\"` displays as a percentage, with 2 decimal places of precision (e.g. `21.37%`)."
         },
         "format_auto_translate_mode": {
           "description": "Auto-translation mode for the `format`. Useful when the format has a word that can be translated."
         },
         "plural_format": {
-          "description": "Plural version of `format`. Used only if `format` is not empty and `format_auto_translate_mode` is not disabled. See also `Object.tr_n`."
+          "description": "Plural version of `format`. Used only if `format` is not empty and `format_auto_translate_mode` is not disabled. If either `format` or this contain `%s` the other must also use it. See also `Object.tr_n`."
         },
         "prefix": {
           "deprecated": "Use `format` instead.",
@@ -44727,9 +44730,9 @@
       "themeItems": {}
     },
     "StatusIndicator": {
-      "brief": "Application status indicator (aka notification area icon).\n\n**Note:** Status indicator is implemented on macOS and Windows.",
+      "brief": "Application status indicator (also known as notification area icon, or tray icon).",
       "constants": {},
-      "description": "",
+      "description": "Displays an icon in the system tray when visible. The icon and tooltip can be customized, and the indicator also supports custom menu.\n\n**Note:** Status indicator is implemented on macOS and Windows.",
       "members": {
         "icon": {
           "description": "Status indicator icon."
@@ -45587,7 +45590,7 @@
           "description": "If `true`, tabs overflowing this node's width will be hidden, displaying two navigation buttons instead. Otherwise, this node's minimum size is updated so that all tabs are visible."
         },
         "current_tab": {
-          "description": "The current tab index. When set, this index's `Control` node's `visible` property is set to `true` and all others are set to `false`.\n\nA value of `-1` means that no tab is selected."
+          "description": "The current tab index. When set, this index's `Control` node's `visible` property is set to `true` and all others are set to `false`.\n\nA value of `-1` means that no tab is selected.\n\n**Note:** Setting this property before the `TabContainer` is in the scene tree will not switch the current tab, even if the index is within bounds (but the property will still be assigned). The actual switch will happen when the container enters the tree."
         },
         "deselect_enabled": {
           "description": "If `true`, all tabs can be deselected so that no tab is selected. Click on the `current_tab` to deselect it.\n\nOnly the tab header will be shown if no tabs are selected."
@@ -47243,7 +47246,7 @@
           "enum": "StretchMode"
         }
       },
-      "description": "A control that displays a texture, for example an icon inside a GUI. The texture's placement can be controlled with the `stretch_mode` property. It can scale, tile, or stay centered inside its bounding rectangle.",
+      "description": "A control that displays a texture, for example an icon inside a GUI. The texture's placement can be controlled with the `stretch_mode` property. It can scale, tile, or stay centered inside its bounding rectangle.\n\nBy default, the minimum size of `TextureRect` is equal to the assigned `texture`'s size. If you want it to be smaller, set `expand_mode` to `EXPAND_IGNORE_SIZE`.",
       "members": {
         "expand_mode": {
           "description": "Defines how minimum size is determined based on the texture's size.",
@@ -48001,7 +48004,7 @@
           "description": "Whether to limit the trail by lifetime or length."
         },
         "material": {
-          "description": "The material to assign to the trail mesh when `material_mode` is `Line3D.MATERIAL_MODE_CUSTOM`.\n\n**Tip:** To preserve billboarding, use the following shader as a base:\n\n```\nshader_type spatial;\nrender_mode blend_mix, depth_draw_never, unshaded, skip_vertex_transform, cull_disabled;\n\nvoid vertex() {\n\t// Billboarding code for trails\n\t// CUSTOM0 contains the tangent of the trail and the width.\n\tif (dot(CUSTOM0.xyz, CUSTOM0.xyz) > 0.0) {\n\t\tvec3 p = (inverse(MODELVIEW_MATRIX) * vec4(0.0, 0.0, 0.0, 1.0)).xyz;\n\t\tp = VERTEX - p;\n\t\tvec3 t = CUSTOM0.xyz;\n\t\tvec3 binormal = normalize(cross(p, t));\n\t\tvec3 normal = normalize(cross(t, binormal));\n\t\tvec3 tangent = normalize(cross(binormal, normal));\n\t\tVERTEX += CUSTOM0.w * binormal;\n\t\tNORMAL = normal;\n\t\tTANGENT = tangent;\n\t\tBINORMAL = binormal;\n\t}\n}\n\nvoid fragment() {\n\tALBEDO = COLOR.rgb;\n\tALPHA = COLOR.a;\n}\n```"
+          "description": "The material to assign to the trail mesh when `material_mode` is `LineBase3D.MATERIAL_MODE_CUSTOM`.\n\n**Tip:** To preserve billboarding, use the following shader as a base:\n\n```\nshader_type spatial;\nrender_mode blend_mix, depth_draw_never, unshaded, skip_vertex_transform, cull_disabled;\n\nvoid vertex() {\n\t// Billboarding code for trails\n\t// CUSTOM0 contains the tangent of the trail and the width.\n\tif (dot(CUSTOM0.xyz, CUSTOM0.xyz) > 0.0) {\n\t\tvec3 p = (inverse(MODELVIEW_MATRIX) * vec4(0.0, 0.0, 0.0, 1.0)).xyz;\n\t\tp = VERTEX - p;\n\t\tvec3 t = CUSTOM0.xyz;\n\t\tvec3 binormal = normalize(cross(p, t));\n\t\tvec3 normal = normalize(cross(t, binormal));\n\t\tvec3 tangent = normalize(cross(binormal, normal));\n\t\tVERTEX += CUSTOM0.w * binormal;\n\t\tNORMAL = normal;\n\t\tTANGENT = tangent;\n\t\tBINORMAL = binormal;\n\t}\n}\n\nvoid fragment() {\n\tALBEDO = COLOR.rgb;\n\tALPHA = COLOR.a;\n}\n```"
         },
         "material_mode": {
           "description": "The material mode for the trail."
@@ -48010,7 +48013,7 @@
           "description": "The maximum length of the trail when `limit_mode` is `LIMIT_MODE_MAX_LENGTH`."
         },
         "mesh_alignment": {
-          "description": "Alignment of the trail. Possible options are `Line3D.MESH_ALIGNMENT_LOCAL` for a 3D line, and `Line3D.MESH_ALIGNMENT_BILLBOARD` for a billboarded line."
+          "description": "Alignment of the trail. Possible options are `LineBase3D.MESH_ALIGNMENT_LOCAL` for a 3D line, and `LineBase3D.MESH_ALIGNMENT_BILLBOARD` for a billboarded line."
         },
         "min_section_length": {
           "description": "Minimum required distance before adding a new section."
@@ -53164,19 +53167,19 @@
           "description": "If `true`, the WebXR Layers API won't be used even when the browser supports it.\n\nGodot falls back to this mode automatically when the browser doesn't support WebXR Layers and the polyfill isn't in use.\n\nThis doesn't have any effect on the interface when already initialized."
         },
         "enabled_features": {
-          "description": "A comma-separated list of features that were successfully enabled by `XRInterface.initialize` when setting up the WebXR session.\n\nThis may include features requested by setting `required_features` and `optional_features`, and will only be available after `session_started` has been emitted.\n\n**Note:** This may not be support by all web browsers, in which case it will be an empty string."
+          "description": "A comma-separated list of features that were successfully enabled by `XRInterface.initialize` when setting up the WebXR session.\n\nThis may include features requested by setting `required_features` and `optional_features`, and will only be available after `session_started` has been emitted.\n\n**Note:** This may not be supported by all web browsers, in which case it will be an empty string."
         },
         "optional_features": {
-          "description": "A comma-seperated list of optional features used by `XRInterface.initialize` when setting up the WebXR session.\n\nIf a user's browser or device doesn't support one of the given features, initialization will continue, but you won't be able to use the requested feature.\n\nThis doesn't have any effect on the interface when already initialized.\n\nSee the MDN documentation on [WebXR's session features](https://developer.mozilla.org/en-US/docs/Web/API/XRSystem/requestSession#session_features) for a list of possible values."
+          "description": "A comma-separated list of optional features used by `XRInterface.initialize` when setting up the WebXR session.\n\nIf a user's browser or device doesn't support one of the given features, initialization will continue, but you won't be able to use the requested feature.\n\nThis doesn't have any effect on the interface when already initialized.\n\nSee the MDN documentation on [WebXR's session features](https://developer.mozilla.org/en-US/docs/Web/API/XRSystem/requestSession#session_features) for a list of possible values."
         },
         "reference_space_type": {
           "description": "The reference space type (from the list of requested types set in the `requested_reference_space_types` property), that was ultimately used by `XRInterface.initialize` when setting up the WebXR session.\n\nPossible values come from [WebXR's XRReferenceSpaceType](https://developer.mozilla.org/en-US/docs/Web/API/XRReferenceSpaceType). If you want to use a particular reference space type, it must be listed in either `required_features` or `optional_features`."
         },
         "requested_reference_space_types": {
-          "description": "A comma-seperated list of reference space types used by `XRInterface.initialize` when setting up the WebXR session.\n\nThe reference space types are requested in order, and the first one supported by the user's device or browser will be used. The `reference_space_type` property contains the reference space type that was ultimately selected.\n\nThis doesn't have any effect on the interface when already initialized.\n\nPossible values come from [WebXR's XRReferenceSpaceType](https://developer.mozilla.org/en-US/docs/Web/API/XRReferenceSpaceType). If you want to use a particular reference space type, it must be listed in either `required_features` or `optional_features`."
+          "description": "A comma-separated list of reference space types used by `XRInterface.initialize` when setting up the WebXR session.\n\nThe reference space types are requested in order, and the first one supported by the user's device or browser will be used. The `reference_space_type` property contains the reference space type that was ultimately selected.\n\nThis doesn't have any effect on the interface when already initialized.\n\nPossible values come from [WebXR's XRReferenceSpaceType](https://developer.mozilla.org/en-US/docs/Web/API/XRReferenceSpaceType). If you want to use a particular reference space type, it must be listed in either `required_features` or `optional_features`."
         },
         "required_features": {
-          "description": "A comma-seperated list of required features used by `XRInterface.initialize` when setting up the WebXR session.\n\nIf a user's browser or device doesn't support one of the given features, initialization will fail and `session_failed` will be emitted.\n\nThis doesn't have any effect on the interface when already initialized.\n\nSee the MDN documentation on [WebXR's session features](https://developer.mozilla.org/en-US/docs/Web/API/XRSystem/requestSession#session_features) for a list of possible values."
+          "description": "A comma-separated list of required features used by `XRInterface.initialize` when setting up the WebXR session.\n\nIf a user's browser or device doesn't support one of the given features, initialization will fail and `session_failed` will be emitted.\n\nThis doesn't have any effect on the interface when already initialized.\n\nSee the MDN documentation on [WebXR's session features](https://developer.mozilla.org/en-US/docs/Web/API/XRSystem/requestSession#session_features) for a list of possible values."
         },
         "session_mode": {
           "description": "The session mode used by `XRInterface.initialize` when setting up the WebXR session.\n\nThis doesn't have any effect on the interface when already initialized.\n\nPossible values come from [WebXR's XRSessionMode](https://developer.mozilla.org/en-US/docs/Web/API/XRSessionMode), including: `\"immersive-vr\"`, `\"immersive-ar\"`, and `\"inline\"`."
@@ -55551,7 +55554,7 @@
     }
   },
   "format": 1,
-  "godot": "4.8.0-beta2",
+  "godot": "4.8.0",
   "license": "Copyright (c) 2014-present Godot Engine contributors (see AUTHORS.md).\nCopyright (c) 2007-2014 Juan Linietsky, Ariel Manzur.\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.",
-  "source": "Converted from Godot 4.8.0-beta2 doc/classes and modules/*/doc_classes"
+  "source": "Converted from Godot 4.8.0 doc/classes and modules/*/doc_classes"
 }
