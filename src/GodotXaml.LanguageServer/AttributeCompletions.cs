@@ -10,7 +10,7 @@ namespace GodotXaml.LanguageServer;
 /// The attribute names a start tag takes, less those it already has: on a class element of known class, its stored
 /// properties, its signals when it is a node (a property of the same name wins), its theme overrides and the format's
 /// attributes of its kind; on an instance, an override, a scene tag or an unknown class, the format's attributes alone.
-/// A property element and an unknown prefix take none.
+/// The document's root also takes the format's root attributes. A property element and an unknown prefix take none.
 /// </summary>
 /// <param name="scope">The document.</param>
 /// <param name="context">The attribute name's or the start tag's context.</param>
@@ -29,9 +29,12 @@ internal sealed partial class AttributeCompletions(CompletionScope scope, XscnCu
         IEnumerable<CompletionCandidate>? all = scope.ShapeOf(context) switch
         {
             ElementShape.ClassElement => ClassElement(),
-            ElementShape.FormatElement when context.ElementName is "Scene" && context.Class is { } cls => Format("Scene").Concat(Members(cls, false)),
-            ElementShape.FormatElement when context.ElementName is { } name && XscnFormatVocabulary.Elements.Contains(name) => Format(name),
-            ElementShape.SceneTag => Format(XscnFormatVocabulary.Node),
+            ElementShape.FormatElement when context.ElementName is "Scene" && context.Class is { } cls => SceneElement(cls),
+            ElementShape.FormatElement when context.ElementName is { } name && XscnFormatVocabulary.Elements.Contains(name) => Format(
+                name,
+                IsRootInstance(name)
+            ),
+            ElementShape.SceneTag => Format(XscnFormatVocabulary.Node, context.Ancestors.IsEmpty),
             _ => null,
         };
         if (all is null)
@@ -43,13 +46,27 @@ internal sealed partial class AttributeCompletions(CompletionScope scope, XscnCu
         return all.Where(c => !written.Contains(c.Label));
     }
 
-    private IEnumerable<CompletionCandidate> Format(string elementKind) => scope.Keywords(XscnFormatVocabulary.AttributesFor(elementKind));
+    // The reader takes the format's root attributes on the document root alone.
+    private IEnumerable<CompletionCandidate> Format(string elementKind, bool isRoot)
+    {
+        IEnumerable<string> attributes = XscnFormatVocabulary.AttributesFor(elementKind);
+        if (isRoot)
+        {
+            attributes = attributes.Concat(XscnFormatVocabulary.RootAttributes);
+        }
+
+        return scope.Keywords(attributes);
+    }
+
+    private IEnumerable<CompletionCandidate> SceneElement(GodotClassInfo cls) => Format("Scene", false).Concat(Members(cls, false));
+
+    private bool IsRootInstance(string name) => name == "Instance" && context.Ancestors.IsEmpty;
 
     // The format's attributes first, so a property or signal named like one (Script, Name) does not replace it.
     private IEnumerable<CompletionCandidate> ClassElement()
     {
         string kind = KindOf();
-        IEnumerable<CompletionCandidate> format = Format(kind);
+        IEnumerable<CompletionCandidate> format = Format(kind, context.Ancestors.IsEmpty);
         return context.Class is { } cls ? format.Concat(Members(cls, kind == XscnFormatVocabulary.Node)) : format;
     }
 

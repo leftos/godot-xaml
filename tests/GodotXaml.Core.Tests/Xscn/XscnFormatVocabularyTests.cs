@@ -71,6 +71,18 @@ public sealed partial class XscnFormatVocabularyTests
         Assert.DoesNotContain(result.Diagnostics, d => d.Code is XscnCodes.UnknownFormatAttribute or XscnCodes.XmlSyntax);
     }
 
+    [Theory]
+    [InlineData(XscnDocumentKind.Scene, "Control")]
+    [InlineData(XscnDocumentKind.Resource, "Theme")]
+    public void EveryRootAttributeIsAcceptedOnARoot(XscnDocumentKind kind, string root)
+    {
+        string attributes = string.Join(" ", XscnFormatVocabulary.RootAttributes.Select(a => $"{a}=\"4.7\""));
+
+        XscnParseResult result = XscnParser.Parse($"<{root} {X} {attributes} />", kind, Real);
+
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code == XscnCodes.UnknownFormatAttribute);
+    }
+
     [Fact]
     public void TheReservedAttributesSitOnlyWhereTheReaderTakesThem()
     {

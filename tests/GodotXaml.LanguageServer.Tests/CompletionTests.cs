@@ -188,6 +188,50 @@ public sealed class CompletionTests
     }
 
     [Fact]
+    public async Task TheRootIsOfferedXGodot()
+    {
+        JsonElement result = await CompleteAsync($"<Control xmlns:x=\"{FormatNamespace}\" Name=\"Root\" x:|");
+
+        Assert.Contains("x:Godot", Labels(result));
+    }
+
+    [Fact]
+    public async Task AResourceRootIsOfferedXGodot()
+    {
+        JsonElement result = await CompleteAsync($"<Theme xmlns:x=\"{FormatNamespace}\" x:|", ResourceUri);
+
+        Assert.Contains("x:Godot", Labels(result));
+    }
+
+    [Fact]
+    public async Task ARootIsOfferedXGodotUnderTheDocumentsFormatPrefix()
+    {
+        JsonElement result = await CompleteAsync($"<Control xmlns:y=\"{FormatNamespace}\" Name=\"Root\" y:|");
+
+        List<string> labels = Labels(result);
+        Assert.Contains("y:Godot", labels);
+        Assert.DoesNotContain("x:Godot", labels);
+    }
+
+    [Fact]
+    public async Task AChildElementIsNotOfferedXGodot()
+    {
+        JsonElement result = await CompleteAsync(Root("<Button x:|"));
+
+        Assert.DoesNotContain("x:Godot", Labels(result));
+    }
+
+    [Fact]
+    public async Task ARootThatAlreadyHasXGodotIsNotOfferedItAgain()
+    {
+        JsonElement result = await CompleteAsync($"<Control xmlns:x=\"{FormatNamespace}\" x:Godot=\"4.7\" x:|");
+
+        List<string> labels = Labels(result);
+        Assert.DoesNotContain("x:Godot", labels);
+        Assert.Contains("x:Groups", labels);
+    }
+
+    [Fact]
     public async Task TheUidTableTakesOnlyUids()
     {
         JsonElement result = await CompleteAsync(Root("<x:Uids>\n    <|\n  </x:Uids>"));
