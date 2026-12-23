@@ -48,6 +48,7 @@ static func steps(generator) -> Array[Callable]:
 		mesh_library_category.bind(generator),
 		bone_modifiers_48.bind(generator),
 		visual_shader_group.bind(generator),
+		animation_tree_48.bind(generator),
 	]
 
 
@@ -217,3 +218,98 @@ static func _group_node(id: int) -> VisualShaderNode:
 	var constant := VisualShaderNodeFloatConstant.new()
 	constant.constant = id * 0.5
 	return constant
+
+
+## An AnimationTree on a blend tree that holds a blend space, a one shot, a state machine and a
+## nested blend tree, with a stored parameter in each. AnimationTree::_update_properties_for_node
+## (animation_tree.cpp) lists a node's own parameters, then its children's, and Godot 4.8 adds
+## observer to the one shot, the transition and the blend spaces. The names a scene's text cannot
+## order otherwise are chosen to fit: a blend tree's nodes are added in name order after output,
+## and blend points sort in index order.
+static func animation_tree_48(generator) -> String:
+	var root: Node = generator._root("Node")
+	var tree: AnimationTree = generator._add(root, "Tree", "AnimationTree")
+	var blend := _with_id(AnimationNodeBlendTree.new(), "r00t0") as AnimationNodeBlendTree
+	blend.add_node("pose", _pose_space(), Vector2(0, 0))
+	blend.add_node("shot", _with_id(AnimationNodeOneShot.new(), "sh0t0"), Vector2(200, 0))
+	blend.add_node("states", _state_machine(), Vector2(0, 200))
+	blend.add_node("sub", _sub_tree(), Vector2(0, 400))
+	blend.connect_node("shot", 0, "pose")
+	blend.connect_node("shot", 1, "states")
+	blend.connect_node("output", 0, "shot")
+	tree.tree_root = blend
+	var values := {
+		"pose/blend_position": Vector2(0.25, 0.5),
+		"pose/aim/strength/blend_amount": 0.75,
+		"shot/active": true,
+		"shot/internal_active": true,
+		"shot/request": AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE,
+		"states/conditions/go": true,
+		"states/Run/blend_position": 0.5,
+		"sub/space/blend_position": 0.375,
+		"sub/switch/current_state": "second",
+		"sub/switch/transition_request": "second",
+		"sub/switch/current_index": 1,
+	}
+	for key: String in values:
+		tree.set("parameters/" + key, values[key])
+	return generator._save_scene("animation_tree_48", root)
+
+
+## The node with the fixed sub-resource id <class>_<suffix>.
+static func _with_id(node: Resource, suffix: String) -> Resource:
+	node.resource_scene_unique_id = "%s_%s" % [node.get_class(), suffix]
+	return node
+
+
+## A BlendSpace2D whose first point is a blend tree with a parameter of its own.
+static func _pose_space() -> AnimationNodeBlendSpace2D:
+	var aim := _with_id(AnimationNodeBlendTree.new(), "a1m00") as AnimationNodeBlendTree
+	aim.add_node("strength", _with_id(AnimationNodeBlend2.new(), "str3n"), Vector2(0, 0))
+	aim.connect_node("output", 0, "strength")
+	var space := _with_id(AnimationNodeBlendSpace2D.new(), "p0s30") as AnimationNodeBlendSpace2D
+	space.add_blend_point(aim, Vector2(-1, 0), -1, &"aim")
+	space.add_blend_point(_clip("idle", "1dl30"), Vector2(1, 0), -1, &"idle")
+	space.add_blend_point(_clip("walk", "w4lk0"), Vector2(0, 1), -1, &"walk")
+	return space
+
+
+## A state machine that enters its Run state, a BlendSpace1D, on the condition go.
+static func _state_machine() -> AnimationNodeStateMachine:
+	var machine := _with_id(AnimationNodeStateMachine.new(), "st4t3") as AnimationNodeStateMachine
+	machine.add_node("Run", _line_space("run", "run00"), Vector2(400, 100))
+	var enter := AnimationNodeStateMachineTransition.new()
+	_with_id(enter, "3nt3r")
+	enter.advance_mode = AnimationNodeStateMachineTransition.ADVANCE_MODE_AUTO
+	enter.advance_condition = &"go"
+	machine.add_transition("Start", "Run", enter)
+	return machine
+
+
+## A blend tree of a BlendSpace1D wired into a two-input Transition.
+static func _sub_tree() -> AnimationNodeBlendTree:
+	var switch := _with_id(AnimationNodeTransition.new(), "sw1tc") as AnimationNodeTransition
+	switch.input_count = 2
+	switch.set_input_name(0, "first")
+	switch.set_input_name(1, "second")
+	var sub := _with_id(AnimationNodeBlendTree.new(), "sub00") as AnimationNodeBlendTree
+	sub.add_node("space", _line_space("jog", "sp4c3"), Vector2(0, 0))
+	sub.add_node("switch", switch, Vector2(200, 0))
+	sub.connect_node("switch", 0, "space")
+	sub.connect_node("output", 0, "switch")
+	return sub
+
+
+## A BlendSpace1D of two clips.
+static func _line_space(prefix: String, suffix: String) -> AnimationNodeBlendSpace1D:
+	var space := _with_id(AnimationNodeBlendSpace1D.new(), suffix) as AnimationNodeBlendSpace1D
+	space.add_blend_point(_clip(prefix + "_a", prefix + "_a"), -1.0, -1, &"a")
+	space.add_blend_point(_clip(prefix + "_b", prefix + "_b"), 1.0, -1, &"b")
+	return space
+
+
+## An AnimationNodeAnimation of the named animation.
+static func _clip(animation: StringName, suffix: String) -> AnimationNodeAnimation:
+	var clip := _with_id(AnimationNodeAnimation.new(), suffix) as AnimationNodeAnimation
+	clip.animation = animation
+	return clip

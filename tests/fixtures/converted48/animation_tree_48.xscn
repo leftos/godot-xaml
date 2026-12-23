@@ -1,0 +1,108 @@
+<Node
+    xmlns:x="https://github.com/leftos/godot-xaml/format/1"
+    x:Godot="4.8"
+    Name="Root"
+    x:UniqueId="14220976">
+  <x:Resources>
+    <AnimationNodeBlend2 x:Key="AnimationNodeBlend21" />
+    <AnimationNodeBlendTree
+        x:Key="AnimationNodeBlendTree1"
+        node_connections='[&amp;"output", 0, &amp;"strength"]'>
+      <x:Prop Name="nodes/strength/node" Value="{AnimationNodeBlend21}" />
+      <x:Prop Name="nodes/strength/position" Value="Vector2(0, 0)" />
+    </AnimationNodeBlendTree>
+    <AnimationNodeAnimation x:Key="AnimationNodeAnimation1" Animation="idle" />
+    <AnimationNodeAnimation x:Key="AnimationNodeAnimation2" Animation="walk" />
+    <AnimationNodeBlendSpace2D x:Key="AnimationNodeBlendSpace2D1">
+      <x:Prop Name="blend_point_0/name" Value='&amp;"aim"' />
+      <x:Prop Name="blend_point_0/node" Value="{AnimationNodeBlendTree1}" />
+      <x:Prop Name="blend_point_0/pos" Value="Vector2(-1, 0)" />
+      <x:Prop Name="blend_point_1/name" Value='&amp;"idle"' />
+      <x:Prop Name="blend_point_1/node" Value="{AnimationNodeAnimation1}" />
+      <x:Prop Name="blend_point_1/pos" Value="Vector2(1, 0)" />
+      <x:Prop Name="blend_point_2/name" Value='&amp;"walk"' />
+      <x:Prop Name="blend_point_2/node" Value="{AnimationNodeAnimation2}" />
+      <x:Prop Name="blend_point_2/pos" Value="Vector2(0, 1)" />
+    </AnimationNodeBlendSpace2D>
+    <AnimationNodeOneShot x:Key="AnimationNodeOneShot1" />
+    <AnimationNodeAnimation x:Key="AnimationNodeAnimation3" Animation="run_a" />
+    <AnimationNodeAnimation x:Key="AnimationNodeAnimation4" Animation="run_b" />
+    <AnimationNodeBlendSpace1D x:Key="AnimationNodeBlendSpace1D1">
+      <x:Prop Name="blend_point_0/name" Value='&amp;"a"' />
+      <x:Prop Name="blend_point_0/node" Value="{AnimationNodeAnimation3}" />
+      <x:Prop Name="blend_point_0/pos" Value="-1.0" />
+      <x:Prop Name="blend_point_1/name" Value='&amp;"b"' />
+      <x:Prop Name="blend_point_1/node" Value="{AnimationNodeAnimation4}" />
+      <x:Prop Name="blend_point_1/pos" Value="1.0" />
+    </AnimationNodeBlendSpace1D>
+    <AnimationNodeStateMachineTransition
+        x:Key="AnimationNodeStateMachineTransition1"
+        AdvanceCondition="go"
+        AdvanceMode="Auto" />
+    <AnimationNodeStateMachine
+        x:Key="AnimationNodeStateMachine1"
+        transitions='["Start", "Run", SubResource("AnimationNodeStateMachineTransition1")]'>
+      <x:Prop Name="states/Run/node" Value="{AnimationNodeBlendSpace1D1}" />
+      <x:Prop Name="states/Run/position" Value="Vector2(400, 100)" />
+    </AnimationNodeStateMachine>
+    <AnimationNodeAnimation x:Key="AnimationNodeAnimation5" Animation="jog_a" />
+    <AnimationNodeAnimation x:Key="AnimationNodeAnimation6" Animation="jog_b" />
+    <AnimationNodeBlendSpace1D x:Key="AnimationNodeBlendSpace1D2">
+      <x:Prop Name="blend_point_0/name" Value='&amp;"a"' />
+      <x:Prop Name="blend_point_0/node" Value="{AnimationNodeAnimation5}" />
+      <x:Prop Name="blend_point_0/pos" Value="-1.0" />
+      <x:Prop Name="blend_point_1/name" Value='&amp;"b"' />
+      <x:Prop Name="blend_point_1/node" Value="{AnimationNodeAnimation6}" />
+      <x:Prop Name="blend_point_1/pos" Value="1.0" />
+    </AnimationNodeBlendSpace1D>
+    <AnimationNodeTransition x:Key="AnimationNodeTransition1">
+      <x:Prop Name="input_0/auto_advance" Value="false" />
+      <x:Prop Name="input_0/break_loop_at_end" Value="false" />
+      <x:Prop Name="input_0/name" Value='"first"' />
+      <x:Prop Name="input_0/reset" Value="true" />
+      <x:Prop Name="input_1/auto_advance" Value="false" />
+      <x:Prop Name="input_1/break_loop_at_end" Value="false" />
+      <x:Prop Name="input_1/name" Value='"second"' />
+      <x:Prop Name="input_1/reset" Value="true" />
+    </AnimationNodeTransition>
+    <AnimationNodeBlendTree
+        x:Key="AnimationNodeBlendTree2"
+        node_connections='[&amp;"output", 0, &amp;"switch", &amp;"switch", 0, &amp;"space"]'>
+      <x:Prop Name="nodes/space/node" Value="{AnimationNodeBlendSpace1D2}" />
+      <x:Prop Name="nodes/space/position" Value="Vector2(0, 0)" />
+      <x:Prop Name="nodes/switch/node" Value="{AnimationNodeTransition1}" />
+      <x:Prop Name="nodes/switch/position" Value="Vector2(200, 0)" />
+    </AnimationNodeBlendTree>
+  </x:Resources>
+  <AnimationTree Name="Tree" x:UniqueId="2109765248">
+    <x:Prop Name="parameters/pose/aim/strength/blend_amount" Value="0.75" />
+    <x:Prop Name="parameters/pose/blend_position" Value="Vector2(0.25, 0.5)" />
+    <x:Prop Name="parameters/pose/observer" Value="null" />
+    <x:Prop Name="parameters/shot/active" Value="true" />
+    <x:Prop Name="parameters/shot/internal_active" Value="true" />
+    <x:Prop Name="parameters/shot/observer" Value="null" />
+    <x:Prop Name="parameters/shot/request" Value="1" />
+    <x:Prop Name="parameters/states/Run/blend_position" Value="0.5" />
+    <x:Prop Name="parameters/states/Run/observer" Value="null" />
+    <x:Prop Name="parameters/states/conditions/go" Value="true" />
+    <x:Prop Name="parameters/sub/space/blend_position" Value="0.375" />
+    <x:Prop Name="parameters/sub/space/observer" Value="null" />
+    <x:Prop Name="parameters/sub/switch/current_index" Value="1" />
+    <x:Prop Name="parameters/sub/switch/current_state" Value='"second"' />
+    <x:Prop Name="parameters/sub/switch/observer" Value="null" />
+    <x:Prop Name="parameters/sub/switch/transition_request" Value='"second"' />
+    <AnimationTree.TreeRoot>
+      <AnimationNodeBlendTree
+          node_connections='[&amp;"output", 0, &amp;"shot", &amp;"shot", 0, &amp;"pose", &amp;"shot", 1, &amp;"states"]'>
+        <x:Prop Name="nodes/pose/node" Value="{AnimationNodeBlendSpace2D1}" />
+        <x:Prop Name="nodes/pose/position" Value="Vector2(0, 0)" />
+        <x:Prop Name="nodes/shot/node" Value="{AnimationNodeOneShot1}" />
+        <x:Prop Name="nodes/shot/position" Value="Vector2(200, 0)" />
+        <x:Prop Name="nodes/states/node" Value="{AnimationNodeStateMachine1}" />
+        <x:Prop Name="nodes/states/position" Value="Vector2(0, 200)" />
+        <x:Prop Name="nodes/sub/node" Value="{AnimationNodeBlendTree2}" />
+        <x:Prop Name="nodes/sub/position" Value="Vector2(0, 400)" />
+      </AnimationNodeBlendTree>
+    </AnimationTree.TreeRoot>
+  </AnimationTree>
+</Node>

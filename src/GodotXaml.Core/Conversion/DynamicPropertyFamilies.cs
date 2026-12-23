@@ -17,7 +17,8 @@ namespace GodotXaml.Core.Conversion;
 /// how Godot creates its entries on load (<see cref="EntryCreation"/>): in any order; sized first by a count property ranked
 /// before the family, named on the row; listed by number in a fixed key order; or in any order but listed in a key order a
 /// sibling property's value chooses (a VisualShader's flags/ by its mode); or in any order but placed by the row's own ranker
-/// (a TileSetAtlasSource's tiles, alternatives and TileData keys). A family listed by number in a fixed key order has its
+/// (a TileSetAtlasSource's tiles, alternatives and TileData keys); or in any order but listed node path by node path, each
+/// path's keys in a fixed order (an AnimationTree's parameters). A family listed by number in a fixed key order has its
 /// entries created either on one key (the creating key, which then comes first in the key order, with entries in numeric
 /// order, which a family that appends at the next index (Animation tracks, replication properties, TileSet patterns) needs)
 /// or on any key (TileMap layers, MeshLibrary items, TileSet layers). Such a pattern names each entry's number in an
@@ -62,6 +63,22 @@ internal static class DynamicPropertyFamilies
     // scene/animation/animation_blend_space_1d.cpp and animation_blend_space_2d.cpp, _get_property_list; each _set adds a
     // point only on its node.
     private static readonly string[] BlendPointKeys = ["node", "pos", "name"];
+
+    // The parameters Godot stores and whose place the alphabetical order loses or could lose, merged from each node class's
+    // get_parameter_list: AnimationNodeOneShot and AnimationNodeTransition (scene/animation/animation_blend_tree.cpp), and
+    // AnimationNodeBlendSpace1D and 2D (animation_blend_space_1d.cpp, animation_blend_space_2d.cpp). No class lists two of
+    // them in another order, and observer is Godot 4.8's.
+    private static readonly string[] AnimationParameterKeys =
+    [
+        "active",
+        "internal_active",
+        "request",
+        "current_state",
+        "transition_request",
+        "current_index",
+        "blend_position",
+        "observer",
+    ];
 
     // scene/animation/animation_blend_tree.cpp, AnimationNodeTransition::_get_property_list.
     private static readonly string[] TransitionInputKeys = ["name", "auto_advance", "break_loop_at_end", "reset"];
@@ -491,8 +508,9 @@ internal static class DynamicPropertyFamilies
         // scene/animation/animation_player.cpp, AnimationPlayer::_get_property_list
         Row.AnyOrder("AnimationPlayer", @"^next/"),
         Row.AnyOrder("AnimationPlayer", @"^blend_times\z"),
-        // scene/animation/animation_tree.cpp, AnimationTree::_get_property_list (AnimationTree::_update_properties)
-        Row.AnyOrder("AnimationTree", @"^parameters/"),
+        // scene/animation/animation_tree.cpp, AnimationTree::_get_property_list: _update_properties_for_node lists a node's own
+        // parameters, then its children's
+        Row.ByPath("AnimationTree", @"^parameters/", AnimationParameterKeys),
         // scene/2d/audio_listener_2d.cpp, AudioListener2D::_get_property_list
         Row.AnyOrder("AudioListener2D", @"^current\z"),
         // scene/3d/audio_listener_3d.cpp, AudioListener3D::_get_property_list
@@ -817,10 +835,11 @@ internal static class DynamicPropertyFamilies
 
     // A row's pattern is its own literal when it is a prefix (^literal) or an exact name (^literal\z) and holds no pattern
     // syntax, so an ordinal comparison agrees with the pattern without running it. A row with a key order keeps its pattern,
-    // since a literal cannot place a key.
+    // since a literal cannot place a key, but for a by-path row, whose key is read from the rest of the name.
     private static (string Text, LiteralMatch Kind)? LiteralOf(Row entry)
     {
-        if (entry.KeyOrder.Length > 0 || entry.SubKeyOrder.Length > 0 || LiteralBody(entry.Pattern) is not { } body)
+        bool keyedByPattern = entry.Creation != EntryCreation.ByPath && (entry.KeyOrder.Length > 0 || entry.SubKeyOrder.Length > 0);
+        if (keyedByPattern || LiteralBody(entry.Pattern) is not { } body)
         {
             return null;
         }
@@ -1288,6 +1307,18 @@ internal static class DynamicPropertyFamilies
         /// be read keeps source order; the row carries no key order, mode sibling or ranker.
         /// </summary>
         BySource,
+
+        /// <summary>
+        /// Each name sets its value on its own, as in <see cref="AnyOrder"/>, but Godot lists the names by walking a tree of
+        /// nodes, a node's own keys before its children's (an AnimationTree's parameters/). The row's pattern is a literal
+        /// prefix, and the rest of a name is a node path and a key: the last segment, or <c>conditions/&lt;name&gt;</c>. A name
+        /// ranks by its path's place among the section's paths of the family, compared segment by segment by code point with a
+        /// path before those it starts, then by its key's place in the row's key order; conditions and keys the order lacks go
+        /// after the listed ones, in source order. Siblings Godot lists in another order (a blend tree's nodes in the order
+        /// they were added, a blend space's points by index, a custom node's children) still go by code point, since only the
+        /// tree's own resource can hold that order. The row carries no sibling or ranker.
+        /// </summary>
+        ByPath,
     }
 
     /// <summary>What a <see cref="EntryCreation.BySource"/> family reads from its sibling property's resource.</summary>
@@ -1339,7 +1370,7 @@ internal static class DynamicPropertyFamilies
     /// <param name="SizedBy">The count property's name for a <see cref="EntryCreation.SizedFirst"/> family; null otherwise.</param>
     /// <param name="KeyOrder">
     /// The keys of one entry in the declaring class's order (for a one-key <see cref="EntryCreation.OnKey"/> family, the creating
-    /// key first); empty for a family without keys.
+    /// key first), or of one node path of a <see cref="EntryCreation.ByPath"/> family; empty for a family without keys.
     /// </param>
     /// <param name="SubKeyOrder">
     /// The keys of one nested entry in the declaring class's order; empty for a family without nested keys.
@@ -1388,8 +1419,8 @@ internal static class DynamicPropertyFamilies
 
     // A table row: a class, its family's pattern and how Godot creates the family's entries. Only the factories make one, so
     // every row states its kind: in any order, sized first by a named count property, on one key with its key order, in an
-    // order a sibling property chooses, placed by its own ranker, sorted by name, or in the order of a list another resource
-    // holds.
+    // order a sibling property chooses, placed by its own ranker, sorted by name, in the order of a list another resource
+    // holds, or node path by node path.
     private sealed record Row
     {
         private Row(
@@ -1473,5 +1504,10 @@ internal static class DynamicPropertyFamilies
         // property holds; the pattern is a literal prefix, and the name after it is looked up in the list.
         public static Row BySource(string cls, string pattern, string sourceBy, SourceRead read) =>
             new(cls, pattern, EntryCreation.BySource, null, [], [], null, [], null, null) { SourceBy = sourceBy, SourceRead = read };
+
+        // A family whose names Godot sets in any order but lists node path by node path, each path's keys in the key order;
+        // the pattern is a literal prefix.
+        public static Row ByPath(string cls, string pattern, string[] keyOrder) =>
+            new(cls, pattern, EntryCreation.ByPath, null, keyOrder, [], null, [], null, null);
     }
 }

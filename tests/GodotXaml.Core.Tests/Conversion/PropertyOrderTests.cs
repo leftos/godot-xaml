@@ -3854,4 +3854,203 @@ public sealed class PropertyOrderTests
             PropertyNames(scene.Nodes[0].Properties)
         );
     }
+
+    // AnimationNodeTransition::get_parameter_list (animation_blend_tree.cpp, Godot 4.7) lists current_state, transition_request and
+    // current_index, the last after a name it precedes alphabetically.
+    [Fact]
+    public void ATransitionListsItsRequestBeforeItsCurrentIndex()
+    {
+        TscnDocument scene = Back(
+            $$"""
+            <AnimationTree {{X}} Name="Root">
+              <x:Prop Name="parameters/current_index" Value="1" />
+              <x:Prop Name="parameters/current_state" Value='"walk"' />
+              <x:Prop Name="parameters/transition_request" Value='"walk"' />
+            </AnimationTree>
+            """
+        );
+
+        Assert.Equal(
+            ["parameters/current_state", "parameters/transition_request", "parameters/current_index"],
+            PropertyNames(scene.Nodes[0].Properties)
+        );
+    }
+
+    // AnimationNodeOneShot::get_parameter_list (animation_blend_tree.cpp) lists active, internal_active, request and, from Godot 4.8,
+    // observer.
+    [Fact]
+    public void AOneShotListsItsObserverLast()
+    {
+        TscnDocument scene = Back(
+            $$"""
+            <AnimationTree {{X}} Name="Root">
+              <x:Prop Name="parameters/shot/active" Value="true" />
+              <x:Prop Name="parameters/shot/internal_active" Value="true" />
+              <x:Prop Name="parameters/shot/observer" Value="null" />
+              <x:Prop Name="parameters/shot/request" Value="1" />
+            </AnimationTree>
+            """
+        );
+
+        Assert.Equal(
+            ["parameters/shot/active", "parameters/shot/internal_active", "parameters/shot/request", "parameters/shot/observer"],
+            PropertyNames(scene.Nodes[0].Properties)
+        );
+    }
+
+    // AnimationTree::_update_properties_for_node (animation_tree.cpp) lists a node's own parameters, then its children's.
+    [Fact]
+    public void AnAnimationNodesOwnParametersComeBeforeItsChildrens()
+    {
+        TscnDocument scene = Back(
+            $$"""
+            <AnimationTree {{X}} Name="Root">
+              <x:Prop Name="parameters/a/B/x" Value="1.0" />
+              <x:Prop Name="parameters/a/blend_amount" Value="0.5" />
+            </AnimationTree>
+            """
+        );
+
+        Assert.Equal(["parameters/a/blend_amount", "parameters/a/B/x"], PropertyNames(scene.Nodes[0].Properties));
+    }
+
+    // A space sorts before the slash, so the names compared whole would put the node named "a b" before the one named a.
+    [Fact]
+    public void AnimationNodePathsCompareSegmentBySegment()
+    {
+        TscnDocument scene = Back(
+            $$"""
+            <AnimationTree {{X}} Name="Root">
+              <x:Prop Name="parameters/a b/x" Value="1.0" />
+              <x:Prop Name="parameters/a/x" Value="1.0" />
+            </AnimationTree>
+            """
+        );
+
+        Assert.Equal(["parameters/a/x", "parameters/a b/x"], PropertyNames(scene.Nodes[0].Properties));
+    }
+
+    // A condition is its state machine's own parameter, so it precedes the parameters of a state named before "conditions".
+    [Fact]
+    public void AnimationConditionsComeAfterTheListedKeysInSourceOrder()
+    {
+        TscnDocument scene = Back(
+            $$"""
+            <AnimationTree {{X}} Name="Root">
+              <x:Prop Name="parameters/states/Run/blend_position" Value="1.0" />
+              <x:Prop Name="parameters/states/conditions/b" Value="true" />
+              <x:Prop Name="parameters/states/conditions/a" Value="true" />
+              <x:Prop Name="parameters/states/request" Value="1" />
+            </AnimationTree>
+            """
+        );
+
+        Assert.Equal(
+            ["parameters/states/request", "parameters/states/conditions/b", "parameters/states/conditions/a", "parameters/states/Run/blend_position"],
+            PropertyNames(scene.Nodes[0].Properties)
+        );
+    }
+
+    // A custom node's parameters come from its script, in an order the names do not tell.
+    [Fact]
+    public void AnUnknownAnimationParameterGoesAfterTheListedKeysInSourceOrder()
+    {
+        TscnDocument scene = Back(
+            $$"""
+            <AnimationTree {{X}} Name="Root">
+              <x:Prop Name="parameters/zzz" Value="1.0" />
+              <x:Prop Name="parameters/aaa" Value="1.0" />
+              <x:Prop Name="parameters/observer" Value="null" />
+              <x:Prop Name="parameters/active" Value="true" />
+            </AnimationTree>
+            """
+        );
+
+        Assert.Equal(["parameters/active", "parameters/observer", "parameters/zzz", "parameters/aaa"], PropertyNames(scene.Nodes[0].Properties));
+    }
+
+    // A node named as a listed key is a path, not that key.
+    [Fact]
+    public void AnAnimationNodeNamedRequestIsAPath()
+    {
+        TscnDocument scene = Back(
+            $$"""
+            <AnimationTree {{X}} Name="Root">
+              <x:Prop Name="parameters/request/request" Value="1" />
+              <x:Prop Name="parameters/request/active" Value="true" />
+              <x:Prop Name="parameters/request" Value="1" />
+            </AnimationTree>
+            """
+        );
+
+        Assert.Equal(["parameters/request", "parameters/request/active", "parameters/request/request"], PropertyNames(scene.Nodes[0].Properties));
+    }
+
+    // A state machine can name a condition active; it is still the machine's own, not a parameter of a state named conditions.
+    [Fact]
+    public void AConditionNamedLikeAListedKeyIsACondition()
+    {
+        TscnDocument scene = Back(
+            $$"""
+            <AnimationTree {{X}} Name="Root">
+              <x:Prop Name="parameters/conditions/active" Value="true" />
+              <x:Prop Name="parameters/conditions/go" Value="true" />
+              <x:Prop Name="parameters/idle/blend_position" Value="1.0" />
+              <x:Prop Name="parameters/run/blend_position" Value="1.0" />
+            </AnimationTree>
+            """
+        );
+
+        Assert.Equal(
+            ["parameters/conditions/active", "parameters/conditions/go", "parameters/idle/blend_position", "parameters/run/blend_position"],
+            PropertyNames(scene.Nodes[0].Properties)
+        );
+    }
+
+    // The same rule holds for a state machine below the root.
+    [Fact]
+    public void ANestedConditionNamedLikeAListedKeyIsACondition()
+    {
+        TscnDocument scene = Back(
+            $$"""
+            <AnimationTree {{X}} Name="Root">
+              <x:Prop Name="parameters/states/conditions/active" Value="true" />
+              <x:Prop Name="parameters/states/conditions/go" Value="true" />
+              <x:Prop Name="parameters/states/idle/blend_position" Value="1.0" />
+              <x:Prop Name="parameters/states/run/blend_position" Value="1.0" />
+            </AnimationTree>
+            """
+        );
+
+        Assert.Equal(
+            [
+                "parameters/states/conditions/active",
+                "parameters/states/conditions/go",
+                "parameters/states/idle/blend_position",
+                "parameters/states/run/blend_position",
+            ],
+            PropertyNames(scene.Nodes[0].Properties)
+        );
+    }
+
+    // The last two segments are the condition, so the node before them can itself be named conditions. A condition named as a
+    // listed key keeps its source place among the conditions.
+    [Fact]
+    public void AConditionOfANodeNamedConditionsBelongsToThatNode()
+    {
+        TscnDocument scene = Back(
+            $$"""
+            <AnimationTree {{X}} Name="Root">
+              <x:Prop Name="parameters/conditions/conditions/go" Value="true" />
+              <x:Prop Name="parameters/conditions/go" Value="true" />
+              <x:Prop Name="parameters/conditions/active" Value="true" />
+            </AnimationTree>
+            """
+        );
+
+        Assert.Equal(
+            ["parameters/conditions/go", "parameters/conditions/active", "parameters/conditions/conditions/go"],
+            PropertyNames(scene.Nodes[0].Properties)
+        );
+    }
 }

@@ -1,0 +1,113 @@
+[gd_scene format=3]
+
+[sub_resource type="AnimationNodeBlend2" id="AnimationNodeBlend2_str3n"]
+
+[sub_resource type="AnimationNodeBlendTree" id="AnimationNodeBlendTree_a1m00"]
+nodes/strength/node = SubResource("AnimationNodeBlend2_str3n")
+nodes/strength/position = Vector2(0, 0)
+node_connections = [&"output", 0, &"strength"]
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_1dl30"]
+animation = &"idle"
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_w4lk0"]
+animation = &"walk"
+
+[sub_resource type="AnimationNodeBlendSpace2D" id="AnimationNodeBlendSpace2D_p0s30"]
+blend_point_0/node = SubResource("AnimationNodeBlendTree_a1m00")
+blend_point_0/pos = Vector2(-1, 0)
+blend_point_0/name = &"aim"
+blend_point_1/node = SubResource("AnimationNodeAnimation_1dl30")
+blend_point_1/pos = Vector2(1, 0)
+blend_point_1/name = &"idle"
+blend_point_2/node = SubResource("AnimationNodeAnimation_w4lk0")
+blend_point_2/pos = Vector2(0, 1)
+blend_point_2/name = &"walk"
+
+[sub_resource type="AnimationNodeOneShot" id="AnimationNodeOneShot_sh0t0"]
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_run_a"]
+animation = &"run_a"
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_run_b"]
+animation = &"run_b"
+
+[sub_resource type="AnimationNodeBlendSpace1D" id="AnimationNodeBlendSpace1D_run00"]
+blend_point_0/node = SubResource("AnimationNodeAnimation_run_a")
+blend_point_0/pos = -1.0
+blend_point_0/name = &"a"
+blend_point_1/node = SubResource("AnimationNodeAnimation_run_b")
+blend_point_1/pos = 1.0
+blend_point_1/name = &"b"
+
+[sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_3nt3r"]
+advance_mode = 2
+advance_condition = &"go"
+
+[sub_resource type="AnimationNodeStateMachine" id="AnimationNodeStateMachine_st4t3"]
+states/Run/node = SubResource("AnimationNodeBlendSpace1D_run00")
+states/Run/position = Vector2(400, 100)
+transitions = ["Start", "Run", SubResource("AnimationNodeStateMachineTransition_3nt3r")]
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_jog_a"]
+animation = &"jog_a"
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_jog_b"]
+animation = &"jog_b"
+
+[sub_resource type="AnimationNodeBlendSpace1D" id="AnimationNodeBlendSpace1D_sp4c3"]
+blend_point_0/node = SubResource("AnimationNodeAnimation_jog_a")
+blend_point_0/pos = -1.0
+blend_point_0/name = &"a"
+blend_point_1/node = SubResource("AnimationNodeAnimation_jog_b")
+blend_point_1/pos = 1.0
+blend_point_1/name = &"b"
+
+[sub_resource type="AnimationNodeTransition" id="AnimationNodeTransition_sw1tc"]
+input_0/name = "first"
+input_0/auto_advance = false
+input_0/break_loop_at_end = false
+input_0/reset = true
+input_1/name = "second"
+input_1/auto_advance = false
+input_1/break_loop_at_end = false
+input_1/reset = true
+
+[sub_resource type="AnimationNodeBlendTree" id="AnimationNodeBlendTree_sub00"]
+nodes/space/node = SubResource("AnimationNodeBlendSpace1D_sp4c3")
+nodes/space/position = Vector2(0, 0)
+nodes/switch/node = SubResource("AnimationNodeTransition_sw1tc")
+nodes/switch/position = Vector2(200, 0)
+node_connections = [&"output", 0, &"switch", &"switch", 0, &"space"]
+
+[sub_resource type="AnimationNodeBlendTree" id="AnimationNodeBlendTree_r00t0"]
+nodes/pose/node = SubResource("AnimationNodeBlendSpace2D_p0s30")
+nodes/pose/position = Vector2(0, 0)
+nodes/shot/node = SubResource("AnimationNodeOneShot_sh0t0")
+nodes/shot/position = Vector2(200, 0)
+nodes/states/node = SubResource("AnimationNodeStateMachine_st4t3")
+nodes/states/position = Vector2(0, 200)
+nodes/sub/node = SubResource("AnimationNodeBlendTree_sub00")
+nodes/sub/position = Vector2(0, 400)
+node_connections = [&"output", 0, &"shot", &"shot", 0, &"pose", &"shot", 1, &"states"]
+
+[node name="Root" type="Node" unique_id=14220976]
+
+[node name="Tree" type="AnimationTree" parent="." unique_id=2109765248]
+tree_root = SubResource("AnimationNodeBlendTree_r00t0")
+parameters/pose/blend_position = Vector2(0.25, 0.5)
+parameters/pose/observer = null
+parameters/pose/aim/strength/blend_amount = 0.75
+parameters/shot/active = true
+parameters/shot/internal_active = true
+parameters/shot/request = 1
+parameters/shot/observer = null
+parameters/states/conditions/go = true
+parameters/states/Run/blend_position = 0.5
+parameters/states/Run/observer = null
+parameters/sub/space/blend_position = 0.375
+parameters/sub/space/observer = null
+parameters/sub/switch/current_state = "second"
+parameters/sub/switch/transition_request = "second"
+parameters/sub/switch/current_index = 1
+parameters/sub/switch/observer = null

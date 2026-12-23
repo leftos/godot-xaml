@@ -63,7 +63,7 @@ Inside it, read the `GXP0006` warnings, which name each file and line that build
 godot-xaml convert --project path/to/game --back
 ```
 
-This does the same the other way. A converted project round-trips: back to `.tscn`, it loads as the same scenes, with Godot's property order restored. The exceptions are the order among a script's exports and inside a Theme or TileSet's properties, which an `.xscn` does not keep.
+This does the same the other way. A converted project round-trips: back to `.tscn`, it loads as the same scenes, with Godot's property order restored. The exceptions are the order among a script's exports, inside a Theme or TileSet's properties and among some of an AnimationTree's parameters, which an `.xscn` does not keep ([limitations](limitations.md)).
 
 ## Single files
 

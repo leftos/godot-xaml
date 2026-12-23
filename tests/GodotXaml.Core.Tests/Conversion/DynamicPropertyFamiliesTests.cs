@@ -277,6 +277,19 @@ public sealed class DynamicPropertyFamiliesTests
         Assert.Empty(Offenders(row => row.Family.Creation == EntryCreation.ByName && !IsLiteralPrefixAlone(row.Family)));
     }
 
+    // A by-path family places each name by its node path among the section's paths of the family, then by its key, so its
+    // pattern is a literal prefix with no groups, and it carries a distinct key order and no nested order, count property,
+    // sibling or ranker.
+    [Fact]
+    public void AByPathFamilyIsALiteralPrefixWithAKeyOrderAlone()
+    {
+        Assert.Contains(All, row => row.Family.Creation == EntryCreation.ByPath);
+        Assert.Empty(Offenders(row => row.Family.Creation == EntryCreation.ByPath && !IsLiteralPrefixWithKeys(row.Family)));
+    }
+
+    private static bool IsLiteralPrefixWithKeys(DynamicFamily family) =>
+        !family.KeyOrder.IsEmpty && IsDistinct(family.KeyOrder) && IsLiteralPrefixAlone(family with { KeyOrder = [] });
+
     private static bool IsLiteralPrefixAlone(DynamicFamily family) =>
         family.Literal is { Kind: LiteralMatch.Prefix } && !Has(family, "index") && !Has(family, "key") && !IsNested(family) && HasNoOrders(family);
 

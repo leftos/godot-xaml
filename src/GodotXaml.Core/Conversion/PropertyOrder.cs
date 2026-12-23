@@ -27,12 +27,17 @@ namespace GodotXaml.Core.Conversion;
 /// class the row names when it names one; the metadata must hold that class only then. A family Godot lists sorted by name
 /// (an instance's shader parameters) goes by code point among the section's names of it, and a family Godot lists in
 /// another resource's order (a ShaderMaterial's parameters, a MeshInstance3D's blend shapes) goes in the list the
-/// conversion's <see cref="SourceOrders"/> reads from its sibling's resource, keeping source order when there is none.
+/// conversion's <see cref="SourceOrders"/> reads from its sibling's resource, keeping source order when there is none. A
+/// family Godot lists by walking a tree of nodes (an AnimationTree's parameters) goes node path by node path, a node's own
+/// keys in the row's key order before its children's.
 /// </summary>
 internal sealed class PropertyOrder(GodotMetadata metadata)
 {
     private const string MetadataPrefix = "metadata/";
     private const string ScriptProperty = "script";
+
+    // AnimationNodeStateMachine::get_parameter_list (animation_node_state_machine.cpp) names a condition conditions/<name>.
+    private const string ConditionsSegment = "conditions";
 
     private readonly Dictionary<string, ClassOrder> tables = new(StringComparer.Ordinal);
 
@@ -109,7 +114,8 @@ internal sealed class PropertyOrder(GodotMetadata metadata)
     // matches by an ordinal comparison, which costs less than its regex. A ranked family's ranker places the name, from the
     // match and its row's class list. A by-name family's literal prefix names it, and its place among the section's names
     // of the family places it. A by-source family's literal prefix names it too, and the place of the rest of the name in
-    // the list its sibling's resource holds places it.
+    // the list its sibling's resource holds places it. A by-path family's literal prefix names it as well, and its node path's
+    // place among the section's paths of the family, then its key's place in the row's key order, places it.
     private static Rank? RankIn(
         DynamicPropertyFamilies.DynamicFamily family,
         Rank slot,
@@ -121,6 +127,7 @@ internal sealed class PropertyOrder(GodotMetadata metadata)
         {
             DynamicPropertyFamilies.EntryCreation.ByName => RankByName(family, slot, name, context),
             DynamicPropertyFamilies.EntryCreation.BySource => RankBySource(family, slot, name, context),
+            DynamicPropertyFamilies.EntryCreation.ByPath => RankByPath(family, slot, name, context),
             _ => RankByPattern(family, slot, classKeys, name, context),
         };
 
@@ -134,6 +141,47 @@ internal sealed class PropertyOrder(GodotMetadata metadata)
                 Entry = context.SourcePlaceOf(sourceBy, read, name[prefix.Text.Length..]),
             }
             : null;
+
+    private static Rank? RankByPath(DynamicPropertyFamilies.DynamicFamily family, Rank slot, string name, RankContext context)
+    {
+        if (family.Literal is not { } prefix || !MatchesLiteral(prefix, name))
+        {
+            return null;
+        }
+
+        (string path, int key) = SplitPath(name[prefix.Text.Length..], family.KeyLookup);
+        return slot with { Entry = context.PathPlaceOf(prefix, family.KeyLookup, path), Key = key };
+    }
+
+    // A by-path name's node path (empty for the root node) and its key's place. The key is the last segment, or the last two
+    // for a condition, whose name can be anything, a listed key's included, and so takes the place after the listed keys.
+    private static (string Path, int Key) SplitPath(string rest, ImmutableArray<(string Key, int Index)> keyOrder)
+    {
+        int slash = rest.LastIndexOf('/');
+        string path = slash < 0 ? string.Empty : rest[..slash];
+        int parent = path.LastIndexOf('/');
+        return path.AsSpan(parent + 1).SequenceEqual(ConditionsSegment)
+            ? (path[..Math.Max(parent, 0)], keyOrder.Length)
+            : (path, PlaceOf(keyOrder, rest.AsSpan(slash + 1)));
+    }
+
+    // Two node paths segment by segment by code point, a path before the paths it starts.
+    private static int ComparePaths(string left, string right)
+    {
+        string[] leftSegments = left.Split('/');
+        string[] rightSegments = right.Split('/');
+        int shared = Math.Min(leftSegments.Length, rightSegments.Length);
+        for (int index = 0; index < shared; index++)
+        {
+            int comparison = GodotKeyOrder.CompareCodePoints(leftSegments[index], rightSegments[index]);
+            if (comparison != 0)
+            {
+                return comparison;
+            }
+        }
+
+        return leftSegments.Length - rightSegments.Length;
+    }
 
     private static Rank? RankByPattern(
         DynamicPropertyFamilies.DynamicFamily family,
@@ -338,14 +386,15 @@ internal sealed class PropertyOrder(GodotMetadata metadata)
         ImmutableArray<(DynamicPropertyFamilies.DynamicFamily Family, Rank Slot, ImmutableArray<(string Key, int Index)> ClassKeys)> Families
     );
 
-    // The section one sort ranks, for a family whose key order a sibling property chooses, a family sorted by name and a
-    // family ordered by a list its sibling's resource holds; each is read on first need only, so a section whose names no
-    // such family places never reads it.
+    // The section one sort ranks, for a family whose key order a sibling property chooses, a family sorted by name or by
+    // node path and a family ordered by a list its sibling's resource holds; each is read on first need only, so a section
+    // whose names no such family places never reads it.
     private sealed class RankContext(ImmutableArray<XscnProperty> properties, SourceOrders sources)
     {
         private string? modeBy;
         private long mode;
         private Dictionary<string, Dictionary<string, int>>? namePlaces;
+        private Dictionary<string, Dictionary<string, int>>? pathPlaces;
         private string? sourceBy;
         private SourceList? sourceList;
 
@@ -382,30 +431,50 @@ internal sealed class PropertyOrder(GodotMetadata metadata)
             namePlaces ??= new Dictionary<string, Dictionary<string, int>>(StringComparer.Ordinal);
             if (!namePlaces.TryGetValue(prefix.Text, out Dictionary<string, int>? places))
             {
-                places = PlacesByName(prefix);
+                places = PlacesOf(
+                    properties.Select(property => property.GodotName).Where(candidate => MatchesLiteral(prefix, candidate)),
+                    GodotKeyOrder.CompareCodePoints
+                );
                 namePlaces.Add(prefix.Text, places);
             }
 
             return places[name];
         }
 
-        private Dictionary<string, int> PlacesByName((string Text, DynamicPropertyFamilies.LiteralMatch Kind) prefix)
+        // Each distinct text's place in the comparison's order.
+        private static Dictionary<string, int> PlacesOf(IEnumerable<string> texts, Comparison<string> comparison)
         {
-            List<string> names =
-            [
-                .. properties
-                    .Select(property => property.GodotName)
-                    .Where(name => MatchesLiteral(prefix, name))
-                    .Distinct(StringComparer.Ordinal)
-                    .Order(Comparer<string>.Create(GodotKeyOrder.CompareCodePoints)),
-            ];
-            Dictionary<string, int> places = new(names.Count, StringComparer.Ordinal);
-            for (int index = 0; index < names.Count; index++)
+            List<string> sorted = [.. texts.Distinct(StringComparer.Ordinal).Order(Comparer<string>.Create(comparison))];
+            Dictionary<string, int> places = new(sorted.Count, StringComparer.Ordinal);
+            for (int index = 0; index < sorted.Count; index++)
             {
-                places.Add(names[index], index);
+                places.Add(sorted[index], index);
             }
 
             return places;
+        }
+
+        // The node path's place among the paths of the section's names the literal prefix names, in the order Godot walks them.
+        public int PathPlaceOf(
+            (string Text, DynamicPropertyFamilies.LiteralMatch Kind) prefix,
+            ImmutableArray<(string Key, int Index)> keyOrder,
+            string path
+        )
+        {
+            pathPlaces ??= new Dictionary<string, Dictionary<string, int>>(StringComparer.Ordinal);
+            if (!pathPlaces.TryGetValue(prefix.Text, out Dictionary<string, int>? places))
+            {
+                places = PlacesOf(
+                    properties
+                        .Select(property => property.GodotName)
+                        .Where(name => MatchesLiteral(prefix, name))
+                        .Select(name => SplitPath(name[prefix.Text.Length..], keyOrder).Path),
+                    ComparePaths
+                );
+                pathPlaces.Add(prefix.Text, places);
+            }
+
+            return places[path];
         }
 
         // The integer value of the last property of that name holding one, since each set replaces the last (a VisualShader's

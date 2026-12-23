@@ -69,7 +69,7 @@ public sealed class SceneRoundTripTests
     }
 
     // Godot 4.8's saves of the dynamic property families it added.
-    public static TheoryData<string> Fixtures48 => new("popup_indeterminate", "bone_modifiers_48");
+    public static TheoryData<string> Fixtures48 => new("popup_indeterminate", "bone_modifiers_48", "animation_tree_48");
 
     [Theory]
     [MemberData(nameof(Fixtures48))]

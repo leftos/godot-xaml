@@ -91,13 +91,14 @@ A 4.8 fixture joins `SceneForwardTests.Scenes48` and its twins `SceneBackTests.F
 
 ## Cases under Godot 4.8
 
-Written to `tests/fixtures/tscn48/` by `-FourEight`, each holding a dynamic property family that Godot 4.8 added, with entries past ten:
+Written to `tests/fixtures/tscn48/` by `-FourEight`, each holding a dynamic property family, or a key of one, that Godot 4.8 added; numbered entry lists run past ten:
 
 - `theme_sounds.tres`: a Theme of 12 types, each with a sound, a colour and an icon, so the way back must keep `sounds/` in the Theme's one sorted list.
 - `popup_indeterminate.tscn`: a PopupMenu and a MenuButton of 12 items each, some `indeterminate`, so the way back must list that key between `checked` and `id`.
 - `mesh_library_category.tres`: a MeshLibrary of 12 items, each with a `category` and every other key off its default, so the way back must list `category` between `name` and `mesh`.
 - `bone_modifiers_48.tscn`: a Skeleton3D of a 12-bone chain with a `skin_scale` per bone, holding a CopyTransformModifier3D and a ConvertTransformModifier3D (`global`), a FABRIK3D of 12 limited joints (`use_rest_for_limitation`) and a BoneSpaceAdjuster3D of 12 settings, so the way back must keep each class's key order and set `setting_size` before the adjuster's settings.
 - `visual_shader_group.tres`: a Resource holding a VisualShaderGroup of 12 input and 12 output ports with nodes at ids 2 to 12 and connections, so the way back must set the ports before the nodes, each node's `node` first and the connections last.
+- `animation_tree_48.tscn`: an AnimationTree on a blend tree that holds a BlendSpace2D, a OneShot, a state machine and a nested blend tree, with stored parameters and 4.8's `observer`, so the way back must list each node's own parameters before its children's and one node's keys in Godot's order.
 
 `godot/compare.ps1` proves these pairs in Godot only under a 4.8 engine (see `docs/DEVELOPMENT.md`, Godot-side harnesses): it then copies each with its golden in `tests/fixtures/converted48/`.
 
