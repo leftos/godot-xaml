@@ -20,6 +20,10 @@ public sealed class BundledMetadataTests
     [Fact]
     public void ListsTheVersionsTheAssemblyCarries() => Assert.Equal(["4.7", "4.8"], GodotMetadata.BundledVersions);
 
+    [Fact]
+    public void OldestFirstOrdersVersionsByNumberAndPutsOtherNamesLast() =>
+        Assert.Equal(["4.7", "4.8", "4.10", "a", "x"], GodotMetadata.OldestFirst(["x", "4.10", "a", "4.7", "4.8"]));
+
     [Theory]
     [InlineData("4.7")]
     [InlineData("4.8")]

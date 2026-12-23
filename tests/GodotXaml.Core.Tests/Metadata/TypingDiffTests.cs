@@ -17,7 +17,7 @@ public sealed class TypingDiffTests
             GodotMetadata.BundledVersions.Count >= 1,
             "This test compares consecutive bundled metadata versions; the assembly carries none, so there is nothing to compare."
         );
-        IReadOnlyList<string> versions = [.. GodotMetadata.BundledVersions.Order(StringComparer.Ordinal)];
+        IReadOnlyList<string> versions = GodotMetadata.BundledVersions;
         for (int i = 1; i < versions.Count; i++)
         {
             ImmutableArray<TypingChange> changes = TypingDiff.Between(

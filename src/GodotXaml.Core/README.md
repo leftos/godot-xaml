@@ -7,7 +7,7 @@ The core of godot-xaml: it reads and writes Godot's XAML-style `.xscn` scenes an
 The engine's classes, properties, enums and defaults ship inside this assembly, one file per Godot version:
 
 ```csharp
-IReadOnlyList<string> versions = GodotMetadata.BundledVersions;   // "4.7"
+IReadOnlyList<string> versions = GodotMetadata.BundledVersions;   // "4.7", "4.8", oldest first
 GodotMetadata metadata = GodotMetadata.LoadBundled("4.7");
 ```
 

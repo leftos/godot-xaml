@@ -95,14 +95,17 @@ public sealed class GodotMetadata
         return dot > 0 && dot < text.Length - 1 && text.Remove(dot, 1).All(char.IsAsciiDigit);
     }
 
-    /// <summary>The Godot versions whose metadata this assembly carries, by minor version (<c>4.7</c>).</summary>
+    /// <summary>The Godot versions whose metadata this assembly carries, by minor version (<c>4.7</c>), oldest first.</summary>
     public static IReadOnlyList<string> BundledVersions { get; } =
     [
-        .. typeof(GodotMetadata)
-            .Assembly.GetManifestResourceNames()
-            .Where(n => n.StartsWith(BundledResourcePrefix, StringComparison.Ordinal) && n.EndsWith(BundledResourceSuffix, StringComparison.Ordinal))
-            .Select(n => n[BundledResourcePrefix.Length..^BundledResourceSuffix.Length])
-            .Order(StringComparer.Ordinal),
+        .. OldestFirst(
+            typeof(GodotMetadata)
+                .Assembly.GetManifestResourceNames()
+                .Where(n =>
+                    n.StartsWith(BundledResourcePrefix, StringComparison.Ordinal) && n.EndsWith(BundledResourceSuffix, StringComparison.Ordinal)
+                )
+                .Select(n => n[BundledResourcePrefix.Length..^BundledResourceSuffix.Length])
+        ),
     ];
 
     /// <summary>Loads the metadata of a Godot version this assembly carries.</summary>
@@ -146,6 +149,21 @@ public sealed class GodotMetadata
         ArgumentNullException.ThrowIfNull(versions);
         return versions.Where(version => System.Version.TryParse(version, out _)).MaxBy(version => System.Version.Parse(version))
             ?? throw new InvalidOperationException("No metadata version is carried.");
+    }
+
+    /// <summary>The versions, oldest first by <see cref="System.Version"/>.</summary>
+    /// <param name="versions">The versions to order (<c>4.7</c>, <c>4.10</c>).</param>
+    /// <returns>
+    /// The versions whose text parses as a <see cref="System.Version"/> in ascending order, then the other names in ordinal order.
+    /// </returns>
+    internal static IEnumerable<string> OldestFirst(IEnumerable<string> versions)
+    {
+        ArgumentNullException.ThrowIfNull(versions);
+        List<string> names = [.. versions];
+        return names
+            .Where(name => System.Version.TryParse(name, out _))
+            .OrderBy(System.Version.Parse)
+            .Concat(names.Where(name => !System.Version.TryParse(name, out _)).Order(StringComparer.Ordinal));
     }
 
     /// <summary>
