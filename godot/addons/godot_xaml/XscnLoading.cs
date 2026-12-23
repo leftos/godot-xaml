@@ -356,8 +356,10 @@ internal static class XscnLoading
 
         XscnDocument rewritten = XscnPathRewriter.Rewrite(document, full).Document;
         GodotMetadata metadata = XscnMetadata.For(document.Godot, path);
-        // A document the writer refuses (a rename target holding a character XML forbids) throws here; RenameDependencies
-        // catches it, pushes the error and returns Error.Failed.
+        // A document the writer refuses throws here: a plain-text field such as x:Instance's Scene or an x:Uid's Path throws
+        // when its path holds a character XML forbids, while a property's file path is written as x:Prop, so the rename succeeds
+        // unless an x:Uids entry still names the file. RenameDependencies catches the throw, pushes the error and returns
+        // Error.Failed.
         string text = XscnWriter.Write(XscnRenameUids.Retarget(rewritten, targets), metadata);
         if (text == XscnWriter.Write(document, metadata))
         {

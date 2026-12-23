@@ -51,6 +51,59 @@ public sealed class XscnPathRewriterTests
         Assert.Contains("Texture=\"res://art/t.xres\"", Write(rewritten), StringComparison.Ordinal);
     }
 
+    // A renamed file property stays an attribute unless its own new path cannot be one, whatever the other renames do.
+    [Theory]
+    [InlineData("res://theme.xres", "res://moved.xres", ThemeMoved)]
+    [InlineData("res://theme.xres", "res://mo\u0001ved.xres", ThemeAsProp)]
+    [InlineData("res://box.xres", "res://mo\u0001ved.xres", BoxAsProp)]
+    public void ARenamedFilePropertyIsAPropOnlyWhenXmlCannotHoldItsNewPath(string from, string to, string expected)
+    {
+        XscnDocument document = Parse(
+            $"""
+            <Control {X} Name="Root" Theme="res://theme.xres">
+              <Panel Name="P" ThemeOverrideStyles.panel="res://box.xres" />
+            </Control>
+            """
+        );
+
+        string written = Write(Rewrite(document, (from, to)).Document);
+
+        Assert.Equal(expected, written);
+        Assert.Equal(Write(document), Write(Rewrite(Parse(written), (to, from)).Document));
+    }
+
+    private const string ThemeMoved = $"""
+        <Control
+            {X}
+            x:Godot="4.7"
+            Name="Root"
+            Theme="res://moved.xres">
+          <Panel Name="P" ThemeOverrideStyles.panel="res://box.xres" />
+        </Control>
+
+        """;
+
+    private const string ThemeAsProp = $"""
+        <Control {X} x:Godot="4.7" Name="Root">
+          <x:Prop Name="theme" Value='Resource("res://mo\u0001ved.xres")' />
+          <Panel Name="P" ThemeOverrideStyles.panel="res://box.xres" />
+        </Control>
+
+        """;
+
+    private const string BoxAsProp = $"""
+        <Control
+            {X}
+            x:Godot="4.7"
+            Name="Root"
+            Theme="res://theme.xres">
+          <Panel Name="P">
+            <x:Prop Name="theme_override_styles/panel" Value='Resource("res://mo\u0001ved.xres")' />
+          </Panel>
+        </Control>
+
+        """;
+
     [Fact]
     public void RewritesAPathInsideValueText()
     {
