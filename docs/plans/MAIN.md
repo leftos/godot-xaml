@@ -4,7 +4,7 @@
 
 ## Do first
 
-- [/] GXAML-326 The editor can die in a garbage collection race while a scene loads · release vNext — Urgent · Godot addon
+- [ ] GXAML-335 The headless checks die at random while a check makes its C# logger · release vNext — Urgent · Godot addon
 - [ ] GXAML-307 Preview: keep a scripts-off document out of the editor around it · release vNext — High · Godot addon
 
 ## Core format
@@ -27,14 +27,18 @@
 - [ ] GXAML-267 Find the 5 RefCounted objects the headless checks leak at exit
 - [ ] GXAML-284 Split XscnSaveRoute.Save under the complexity limit
 - [ ] GXAML-301 Preview: a shader #include can load a project script with scripts off · release vNext
+  - [ ] GXAML-331 Preview: refuse a string that names a file that could run code · release vNext
+  - [ ] GXAML-332 Preview: accept a string that names a clean resource or shader include · release vNext
+  - [ ] GXAML-333 Prove that a scripts-off preview judges every path Godot asks for · release vNext
+- [ ] GXAML-334 Preview: watch what Godot loads while a scripts-off preview is built · release vNext+1
 - [ ] GXAML-302 Preview: RichTextLabel BBCode can load a scripted resource with scripts off · release vNext
-- [ ] GXAML-317 Preview: empty a NodePath that leaves its own scene (sub-issue of GXAML-307) · release vNext
+- [/] GXAML-317 Preview: empty a NodePath that leaves its own scene (sub-issue of GXAML-307) · release vNext
 - [ ] GXAML-319 Editor check: a scripts-off preview leaves the project and the open scene alone (sub-issue of GXAML-307) · release vNext
-- [/] GXAML-328 Preview: pause every node of a scripts-off preview (sub-issue of GXAML-307) · release vNext
 - [ ] GXAML-310 export.ps1: fail an export or probe run whose Godot crashed after its lines
 - [ ] GXAML-323 Preview: a scene tile whose scene holds nothing crashes the editor
 - [ ] GXAML-324 A malformed built-in scene crashes the editor when a file is opened
 - [ ] GXAML-327 Preview: add a camera to a 3D scene that has none · release vNext+1
+- [ ] GXAML-336 Preview: a SpinBox's plural format can run a translation's rule with scripts off (Godot 4.8)
 
 ## Agent tooling
 
@@ -60,7 +64,7 @@
 
 - [ ] GXAML-18 Visual Studio: edit node properties from the Properties window
 - [ ] GXAML-19 Visual Studio: full visual designer for .xscn
-- [ ] GXAML-159 Propose a scene-groups hook for custom loaders to Godot
+- [!] GXAML-159 Propose a scene-groups hook for custom loaders to Godot
 
 ## Backlog
 
@@ -69,6 +73,7 @@
 ## Design files
 
 - [editor-extensions.md](editor-extensions.md) — GXAML-15, GXAML-16, GXAML-225, GXAML-226, GXAML-227, GXAML-230, GXAML-231, Editor support
+- [godot-proposal-scene-groups.md](godot-proposal-scene-groups.md) — GXAML-159
 - [language-server.md](language-server.md) — GXAML-276
-- [preview-scripts-off-guard.md](preview-scripts-off-guard.md) — GXAML-301, GXAML-302, GXAML-307, GXAML-317, GXAML-319
+- [preview-scripts-off-guard.md](preview-scripts-off-guard.md) — GXAML-301, GXAML-302, GXAML-307, GXAML-317, GXAML-319, GXAML-334
 - [v1-design.md](v1-design.md) — GXAML-18, GXAML-19, Agent tooling, Core format, Editor support, Godot addon

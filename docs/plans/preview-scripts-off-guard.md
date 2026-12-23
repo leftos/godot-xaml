@@ -16,6 +16,8 @@ Orchestrator decisions, open to the owner:
 
 Owner ruling on the parsers: the ports of Godot's comment stripper, tokenizer and BBCode path scan live in the core library, `src/GodotXaml.Core`, as plain string code with one variant per Godot version. The core's xUnit suite replays them against paths recorded from each Godot version, and the preview's judge in the addon calls them.
 
+Owner ruling on the release: the judge ships alone in this release (GXAML-331 to GXAML-333), and the guard in the one after it (GXAML-334).
+
 Owner ruling on the order: GXAML-306 and GXAML-307 come first in the next release, right after GXAML-294.
 
 Order of work: the rest of GXAML-307; the judge with GXAML-301 and GXAML-302; the guard. One at a time, since all of them edit the same addon files.
