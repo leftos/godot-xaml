@@ -551,7 +551,31 @@ What the rule needs beside it:
 - A node name that a path reads as something else (empty, `.`, `..`, a leading `%`, or holding `/` or `:`) is refused with GXC0121, in text and in a `_bundled`: Godot puts names unchecked into paths it makes itself (`BoneAttachment3D::_update_external_skeleton_cache`, `scene/3d/bone_attachment_3d.cpp`). The editor saves no such name.
 - A file root's empty name is allowed, since `PackedScene.pack` with `ResourceSaver.save` writes one for a root that was never named, and nothing makes a path through it.
 
-The allowing setting is `godot_xaml/preview_server/allow_scripts`. With scripts off, the strip covers the text's own scripts, every scene and text resource file the text or its files reference at any depth, and the script types of typed containers, and leaves no connection, no animation that plays, no translating RichTextLabel and no NodePath that leaves its scene. A file path inside a plain string is not judged yet (GXAML-301).
+**Text that names a file.** A shader's code makes Godot load each file it `#include`s, and BBCode each file an `[img]`, `[font]` or `[dropcap]` names, as the property is set, so a script among them runs.
+
+The owner's ruling: with scripts off, the preview refuses a shader include or a BBCode path that names a file that could run code, with GXC0121 naming the path. Another: this release closes both with the judge of the text alone, and the guard over Godot's loads comes after it. Allowing scripts lifts the refusal. `XscnPreviewStrings` judges, called by `XscnPreviewInstances.Judged` for the document and each scene and text resource file it copies, before anything is stripped.
+
+The Godot facts it rests on:
+
+- An include's path is simplified, joined to the including file's folder when it is relative, and loaded with no type hint (`process_include`, `servers/rendering/shader_preprocessor.cpp`). BBCode tags load as `RichTextLabel` parses its text (`scene/gui/rich_text_label.cpp`).
+- A relative include starts in the addon's temp folder for a sub-resource's shader, in `res://` for a `[resource]`'s, and in the document's folder for a shader set again after the load, as measured on 4.7.2 and 4.8.0. The text loader gives a sub-resource the path `<file>::<id>` before it sets its code (`scene/resources/resource_format_text.cpp`), so an id could choose the folder.
+- `ProjectSettings::localize_path` calls itself once per segment of a path and simplifies the whole path each time.
+- On Windows Godot puts `\\?\` before an absolute path with no drive (`FileAccessWindows::fix_path`, `drivers/windows/file_access_windows.cpp`), so a first part such as `UNC` or `pipe` opens a share or a pipe.
+
+Orchestrator decisions, open to the owner:
+
+- Every property value at any depth, every property name and every node name is read by both finders, whatever the class, the property or `bbcode_enabled`. The ids, uids and paths of resource references are judged as references, not as text.
+- On `text`, `bbcode_text` and `code`, on any class and in each node of a `_bundled`, a value Godot would join or print into text is refused: a container, a NodePath, a resource reference. A resource's text starts with its `resource_name`, so no single string shows what results. Strings, null and fixed-size values stay.
+- A relative include is judged against those folders and no others, which is complete only because a sub-resource id holding `/`, `\` or `:` is refused, on every document judged. Godot writes no such id.
+- Every file Godot may load for a path (each translation target, the path, and each one's `.remap` target) is judged by itself, since no stripped copy stands in for a file a text names. A path with `::` is judged as the file before it too.
+- A path is safe when it names nothing: no file, `.import` or `.remap` for any of those. A uid nothing registers loads nothing.
+- A kept file is safe, except a `.gdshader` or `.gdshaderinc`, whose own includes are not read. A script, a scene, any text resource (clean or not) and every kind the preview refuses elsewhere are refused.
+- A network share or a pipe is refused by the path's text, before any call that could open it: `//`, `pipe:`, or an absolute path whose first part is a bare word. The addon's own temp folder, which can be `/tmp/…`, is exempt from the last.
+- A path too long to check is refused: an absolute one, or one with a `.` or `..` segment, past a limit on its slashes, and a text past the finders' own limits. So is a path Godot's C# API would change: one starting with U+FEFF or U+FFFE, or holding U+0000 or a lone surrogate.
+
+A `VisualShader`'s strings are read like any other text: the core's rule for them (`GodotVisualShaderStrings`), which covers what Godot joins before it strips comments, is not applied (GXAML-332). The guard is not built (GXAML-334; [`plans/preview-scripts-off-guard.md`](plans/preview-scripts-off-guard.md)).
+
+The allowing setting is `godot_xaml/preview_server/allow_scripts`. With scripts off, the strip covers the text's own scripts, every scene and text resource file the text or its files reference at any depth, and the script types of typed containers, and leaves no connection, no animation that plays, no translating RichTextLabel and no NodePath that leaves its scene. A file a text names is judged, not stripped (Text that names a file, above).
 
 A socket that hands text to an in-editor instantiate would otherwise run any `[Tool]` script class of the project, with the text choosing which and with which properties (a C# class without `[Tool]` is a placeholder in the editor; `modules/mono/csharp_script.h`, `is_tool`).
 
@@ -685,9 +709,9 @@ The owner's ruling: the ports of Godot's readers that list the paths a string co
 
 Neither speaks for a `VisualShader`: Godot joins its nodes' strings, replaces port names and only then strips comments, so a comment in one string hides nothing for certain. The core holds a rule of its own for them (`GodotVisualShaderStrings`), listed in [`plans/preview-scripts-off-guard.md`](plans/preview-scripts-off-guard.md), "Invariants and sites".
 
-A container set on a property Godot reads as BBCode or shader code is to be refused rather than read, because Godot joins it into one text and a path can be split over its items.
+A container set on a property Godot reads as BBCode or shader code is refused rather than read, because Godot joins it into one text and a path can be split over its items.
 
-Nothing calls these finders or the `VisualShader` rule yet.
+The preview's judge calls the two finders ("The preview server": Text that names a file). Nothing calls the `VisualShader` rule yet.
 
 ## Name
 

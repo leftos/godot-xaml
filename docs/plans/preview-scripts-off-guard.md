@@ -2,7 +2,9 @@
 
 Design for GXAML-301 (a shader `#include` can load a project script with scripts off), GXAML-302 (RichTextLabel BBCode can load a scripted resource), GXAML-306 (refuse editor-only and extension classes) and GXAML-307 (keep a scripts-off document out of the editor around it). It comes from a design review over the measurements in GXAML-301's comments ("the map" below: the case table, the grammars, the include bases).
 
-Built: the class refusal (`XscnPreviewClasses`), the translation containment, the preview's own 3D world with the default sun and sky (`XscnPreviewWorld`), the dropped properties (`XscnPreviewReach`), the emptied NodePaths (`XscnPreviewPaths`), and the two path finders of the core (`src/GodotXaml.Core/LoadPaths/`), which the addon does not call yet. The judge and the guard are not built.
+Built: the class refusal (`XscnPreviewClasses`), the translation containment, the preview's own 3D world with the default sun and sky (`XscnPreviewWorld`), the dropped properties (`XscnPreviewReach`), the emptied NodePaths (`XscnPreviewPaths`), the two path finders of the core (`src/GodotXaml.Core/LoadPaths/`) and the judge over them (`XscnPreviewStrings`).
+
+The judge does not yet accept a clean text resource or shader file or apply the `VisualShader` rule (GXAML-332), and its proof against Godot's recorded loads (GXAML-333) and the guard (GXAML-334) are not built.
 
 The engine behaviour is read from source, and [Probes](#probes) records what runs on 4.7.2 and 4.8 showed.
 
@@ -20,7 +22,7 @@ Owner ruling on the release: the judge ships alone in this release (GXAML-331 to
 
 Owner ruling on the order: GXAML-306 and GXAML-307 come first in the next release, right after GXAML-294.
 
-Order of work: the judge with GXAML-301 and GXAML-302; the guard. One at a time, since all of them edit the same addon files.
+Order of work: GXAML-332, GXAML-333, then the guard (GXAML-334). One at a time, since all of them edit the same addon files.
 
 ## Why translation is contained
 
@@ -66,9 +68,9 @@ Unarmed or off the main thread, `_RecognizePath` returns false after one volatil
 
 ## Invariants and sites
 
-1. Every string in every home is judged by both grammars, never by class or `bbcode_enabled`: `XscnPreviewInstances.Judged` (`:94`) and each stripped copy (`:394`), over `XscnPreviewText.PropertyAndBindValues`.
+1. Every string in every home is judged by both grammars, never by class or `bbcode_enabled`: `XscnPreviewStrings`, called by `XscnPreviewInstances.Judged` for the document and each stripped copy. A connection's bound values go with the connection.
 2. Include candidates are judged under every known tokenizer variant (4.7.2 and 4.8), whatever engine runs. This replaces the map's invariant 3: a union needs no version switch and fails closed.
-3. One classifier: the judge and the guard both call `XscnPreviewReferences.Classification` (`:435`) on `PlaceholderPath` (`:347`); the guard never re-enters `ResourceLoader`.
+3. One classifier, `XscnPreviewReferences`: the judge resolves with `PlaceholderPath` and classifies each of `LoadedFiles` by `ClassificationInPlace`; the guard is to use the same classifier and never re-enters `ResourceLoader`.
 4. A candidate naming no file, sidecar or remap is safe (map decision 1).
 5. A VisualShader's strings are judged by a rule of their own (`GodotVisualShaderStrings`), since Godot joins them, replaces port names, and only then strips comments, so a comment in one string hides nothing for certain:
    - A port name, a parameter name, or a name inside a property's name is an ASCII identifier. An enum name holds no double quote, backslash, `#`, `*` or line break.
@@ -76,7 +78,7 @@ Unarmed or off the main thread, `_RecognizePath` returns false after one volatil
    - Every other string of a `VisualShader`, a `VisualShaderGroup` or one of their nodes holds no double quote, and a property that takes text has a String or a StringName or is refused: Godot turns any other value into text, and a resource's text starts with its unescaped name. A container that holds a string or an object is refused too.
    - Anything else is refused with GXC0121. The cost: an `#include` inside a `VisualShaderNodeExpression`, and a quoted word in a comment, are refused.
 
-   On any class, a container set on `text`, `bbcode_text` or `code` is refused: Godot joins it into one text, so a path can be split over its items, a resource's unescaped name included, and Godot never saves one there. No other property hands a container's text to a loader.
+   On any class, a value on `text`, `bbcode_text` or `code` that Godot would join or print into text (a container, a NodePath, a resource reference) is refused: Godot makes one text of it, so a path can be split over its items, a resource's unescaped name included, and Godot never saves one there. No other property hands a container's text to a loader.
 6. The guard is armed only on the scripts-off path, on the main thread, from before `XscnPreviewScene.LoadAndInstantiate` (`:106`) until `host.AddChild(viewport)` (`XscnPreviewServer.cs:780`) returns, and disarmed in `finally`. A canary proves it at both ends.
 
    Open: a scene tile is built later than that, in `TileMapLayer`'s deferred update, so the guard as designed does not see what a tile's text asks for (row "Scene tile" below).
@@ -138,7 +140,7 @@ All the map's case-table rows, plus one per gap:
 
 ## Siblings: one structure
 
-- **Judges**: an ordered list run by `Judged` over one document walk: text Godot reads differently, references, classes and `Object()` values (GXAML-306), then strings (GXAML-301, GXAML-302). GXAML-306 goes before strings, because refusing every `Object()` removes the inline-Object include base and every string home inside an `Object()` value.
+- **Judges**: an ordered list run by `Judged` over one document walk: text Godot reads differently, classes and `Object()` values (GXAML-306) with node names, then strings (GXAML-301, GXAML-302), then references. GXAML-306 goes before strings, because refusing every `Object()` removes the inline-Object include base and every string home inside an `Object()` value.
 - **Build scope**: switches the main translation domain off around `LoadAndInstantiate`, and arms the guard from there until `host.AddChild(viewport)` returns, with a canary at both ends.
 - **Show scope** in the server: the private translation domain, and GXAML-307's windows and 3D world.
 

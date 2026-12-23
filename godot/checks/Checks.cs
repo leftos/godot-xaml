@@ -341,6 +341,15 @@ public partial class Checks : Node
             ("C158", ASecondSaveOfAFileWithNoIdsChangesNothing),
             // A logger's script stays alive between loggers, so making one never meets a script that is being freed.
             ("C272", TheLoggersScriptOutlivesTheLogger),
+            // With scripts off, text that makes Godot load a file that could run code is refused before anything is built.
+            ("C273", APreviewRefusesAShaderIncludeThatCouldRunCode),
+            ("C274", APreviewJudgesARelativeIncludeAgainstEveryFolder),
+            ("C275", APreviewRefusesBbcodeThatCouldRunCode),
+            ("C276", APreviewRefusesAValueGodotJoinsIntoText),
+            ("C277", APreviewJudgesTextInEveryHome),
+            ("C278", APreviewJudgesTheFilesLoadedInAPathsPlace),
+            ("C279", APreviewRefusesANetworkOrPipePath),
+            ("C280", AnAllowedPreviewKeepsItsText),
             // The scene format only the 4.8 betas read is refused; a 4.8 marker on a file without it refuses nothing.
             ("C159", AFileInTheBetaSceneFormatIsRefused),
             ("C161", AFourEightMarkedFileWithoutTheConstructsLoadsInAnOlderGodot),

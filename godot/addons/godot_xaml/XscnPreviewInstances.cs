@@ -22,7 +22,8 @@ namespace GodotXaml.Addon;
 /// built-in scene whose <c>_bundled</c> names a placeholder or cannot be read (<see cref="XscnPreviewBundled"/>), a
 /// document that would make a class Godot's own runtime does not define for its place or holds an <c>Object()</c> value
 /// (<see cref="XscnPreviewClasses"/>), one with a node name that a path reads as something else
-/// (<see cref="XscnPreviewPaths.NameRefusals"/>), and a document with text Godot would read back as other text (<see cref="XscnPreviewText"/>). A
+/// (<see cref="XscnPreviewPaths.NameRefusals"/>), one with text that makes Godot load a file that could run code
+/// (<see cref="XscnPreviewStrings"/>), and a document with text Godot would read back as other text (<see cref="XscnPreviewText"/>). A
 /// <c>Resource()</c> value is loaded by its path, never a copy: one that names a script
 /// is made null, and one that names a file the preview would copy or refuse is refused. A referenced resource whose header
 /// type is a Script class is a script, never copied, and a script ext_resource is never copied. Disposing deletes the copies. Main
@@ -42,6 +43,8 @@ internal sealed class XscnPreviewInstances : IDisposable
     // Each resolved path's classification, made once per preview: the redirect, the refusal and the strip read the same
     // answer.
     private readonly Dictionary<string, PreviewClassification> classifications = new(StringComparer.Ordinal);
+
+    private readonly XscnPreviewStrings.Verdicts textVerdicts = new();
 
     private readonly List<ConversionIssue> issues = [];
 
@@ -96,15 +99,8 @@ internal sealed class XscnPreviewInstances : IDisposable
     // The document stripped, its references pointed at stripped copies, with an issue for each thing in it that cannot be.
     private TscnDocument Judged(TscnDocument document, string location)
     {
-        // First, since every later judgement is of the document's text; nothing of a document that fails is kept.
-        if (XscnPreviewText.ReadsDifferently(document))
-        {
-            Failed(location, $"{location} holds text Godot reads differently from this tool, which the preview cannot check");
-            return new TscnDocument { Kind = document.Kind };
-        }
-
-        // Before anything reads further, so no Object() value but a node's instance= is left to judge or strip.
-        string[] refusals = [.. XscnPreviewClasses.Refusals(document, location), .. XscnPreviewPaths.NameRefusals(document, location)];
+        // Nothing of a document that fails here is kept.
+        string[] refusals = WholeRefusals(document, location);
         if (refusals.Length > 0)
         {
             foreach (string message in refusals)
@@ -132,6 +128,21 @@ internal sealed class XscnPreviewInstances : IDisposable
         // stripped values are judged again.
         RefuseBundledPlaceholders(stripped, location);
         return stripped;
+    }
+
+    // Why nothing of the document can be stripped, copied or built, from the first judge that refuses it: each later one
+    // relies on what those before it let through.
+    private string[] WholeRefusals(TscnDocument document, string location)
+    {
+        // First, since every later judgement is of the document's text.
+        if (XscnPreviewText.ReadsDifferently(document))
+        {
+            return [$"{location} holds text Godot reads differently from this tool, which the preview cannot check"];
+        }
+
+        // Before anything reads further, so no Object() value but a node's instance= is left to judge or strip.
+        string[] named = [.. XscnPreviewClasses.Refusals(document, location), .. XscnPreviewPaths.NameRefusals(document, location)];
+        return named.Length > 0 ? named : [.. XscnPreviewStrings.Refusals(document, location, textVerdicts)];
     }
 
     // A node whose instance= is anything but an ExtResource instances what the value builds as written (packed_scene.cpp,
@@ -329,8 +340,11 @@ internal sealed class XscnPreviewInstances : IDisposable
             _ => Refusal(new PreviewClassification(kind), resolved),
         };
 
-    // A refusal of a file the importer loads names that file, as a remap target's does.
-    private static string? Refusal(PreviewClassification classification, string resolved) =>
+    /// <summary>Why a file of the classification cannot be loaded with scripts off, as it is on disk.</summary>
+    /// <param name="classification">The file's classification; a file the importer loads is named, as a remap target is.</param>
+    /// <param name="resolved">How the message names the file.</param>
+    /// <returns>The reason, or null for a kind each caller words itself: a kept file, a script and a text file.</returns>
+    internal static string? Refusal(PreviewClassification classification, string resolved) =>
         classification is { ImportTarget: { } target, ImportTargetClassification: { } inner }
             ? $"{resolved} is imported to {target}: {Refusal(inner, target)}"
             : KindRefusal(classification, resolved);

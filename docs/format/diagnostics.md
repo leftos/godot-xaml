@@ -357,6 +357,18 @@ The message is `<location> holds a node named "<name>", which Godot reads as a p
 
 A document refused for a class, an `Object(...)` value or a node name shows only those messages until they are fixed.
 
+With scripts off the preview also refuses text that names a file that could run code, by a shader `#include` or by BBCode's `[img]`, `[font]` or `[dropcap]`, in any property value or name and any node name, of the text and of every scene and text resource it references.
+
+The message is `<location>: <place> has text in <property> that makes Godot load a file by <#include or BBCode>: <why>`, with `has a property name` or `has a name` in place of `has text in <property>` for those two. The place is a node, a sub-resource or the resource.
+
+`<why>` names the path and says it `is a script`, `is a scene the preview cannot strip in place`, `is a text resource, which may hold a script` or `is a shader file whose own includes the preview does not read`, or gives the message of the file's own kind, as above and below. A file loaded through a remap or a translation is named `<file>, loaded in place of <path>`.
+
+It can also be `<path> is a network or pipe path` (`//…`, `pipe:`, or an absolute path whose first part is a bare word) or `a path Godot reads differently from this tool`. A path that names no file is not refused. A text or path too long to check gives `<location>: <place> has text in <property> too long to check` (or `a property name`, `a name`).
+
+A value on `text`, `bbcode_text` or `code` that Godot would join or print into text (an array, a dictionary, a NodePath, a resource reference) gives `<location>: <place> has a value in <property> that Godot would join into text the preview cannot check`; in a `_bundled`, the place ends in `'s node <index>`.
+
+A sub-resource id holding `/`, `\` or `:` gives `<location> holds a sub-resource with the id "<id>", which Godot reads as part of a path`. The messages here that do not say how to lift the refusal themselves end `; turn on godot_xaml/preview_server/allow_scripts to preview it`. Remove the name or value, or allow scripts for the preview.
+
 A file holding text Godot reads differently from this tool gives `<location> holds text Godot reads differently from this tool, which the preview cannot check`: a string starting with U+FEFF or U+FFFE, a quote, backslash or line break in a header field such as a `type` or an `id`, or U+0007 or U+000B in a name, a path, a `StringName` or a `NodePath`.
 
 The preview shows no scene.

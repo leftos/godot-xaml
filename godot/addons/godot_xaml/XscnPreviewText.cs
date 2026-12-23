@@ -38,6 +38,9 @@ internal static class XscnPreviewText
 
         // String::c_escape_multiline, only the quote and the backslash.
         Multiline,
+
+        // As Multiline, for the id, uid or path of a resource reference, which is no text of the document.
+        Reference,
     }
 
     /// <summary>Whether Godot reads any string of the document as other text than the document holds.</summary>
@@ -65,6 +68,15 @@ internal static class XscnPreviewText
     /// <returns>Each property's value and each connection's bound arguments.</returns>
     internal static IEnumerable<GodotValue> PropertyAndBindValues(TscnDocument document) =>
         Properties(document).Select(property => property.Value).Concat(document.Connections.SelectMany(connection => connection.Binds));
+
+    /// <summary>
+    /// Every text in the value, at any depth: each String, StringName, NodePath, PackedStringArray item, dictionary key and
+    /// property name in it, but not what a resource reference names its resource by.
+    /// </summary>
+    /// <param name="value">The value.</param>
+    /// <returns>The texts, as the document holds them.</returns>
+    internal static IEnumerable<string> Texts(GodotValue value) =>
+        Strings(value).Where(written => written.Form != Form.Reference).Select(written => written.Text);
 
     private static IEnumerable<GodotValue> Values(TscnDocument document) =>
         PropertyAndBindValues(document).Concat(document.Nodes.Select(node => node.Instance).OfType<GodotValue>());
@@ -110,8 +122,8 @@ internal static class XscnPreviewText
             GodotStringName name => Written(Form.CEscaped, name.Value),
             GodotNodePath path => Written(Form.CEscaped, path.Path),
             GodotPackedStrings strings => Written(Form.CEscaped, [.. strings.Items]),
-            GodotResourceRef reference => Written(Form.Multiline, reference.Id),
-            GodotPathRef reference => Written(Form.Multiline, reference.Uid, reference.Path),
+            GodotResourceRef reference => Written(Form.Reference, reference.Id),
+            GodotPathRef reference => Written(Form.Reference, reference.Uid, reference.Path),
             _ => [],
         };
 

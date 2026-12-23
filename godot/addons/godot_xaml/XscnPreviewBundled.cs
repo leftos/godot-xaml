@@ -106,6 +106,24 @@ internal static class XscnPreviewBundled
             .SelectMany(scene => scene.Nodes.Select((node, index) => NameOf(scene, node, index)))
             .OfType<string>();
 
+    /// <summary>The properties of each node the <c>_bundled</c> values of a resource of the class hold.</summary>
+    /// <param name="type">The resource's class, or null when the text names none.</param>
+    /// <param name="properties">The resource's properties.</param>
+    /// <returns>
+    /// Each property's node by its index in its scene, its name and its value; none of a property whose name or value names
+    /// nothing, or of a value that cannot be read, since <see cref="Refusals"/> refuses both.
+    /// </returns>
+    internal static IEnumerable<(int Node, string Name, GodotValue Value)> NodeProperties(string? type, ImmutableArray<TscnProperty> properties) =>
+        IsPackedScene(type) ? Bundled(properties).Select(Read).OfType<BundledScene>().SelectMany(PropertiesOf) : [];
+
+    private static IEnumerable<(int Node, string Name, GodotValue Value)> PropertiesOf(BundledScene scene) =>
+        from entry in scene.Nodes.Select((node, index) => (Node: node, Index: index))
+        from property in entry.Node.Properties
+        let name = scene.Name(property.Name & PropertyNameMask)
+        let value = scene.Variant(property.Value)
+        where name is not null && value is not null
+        select (entry.Index, name, value);
+
     // The root's empty name is allowed: nothing makes a path through it.
     private static string? NameOf(BundledScene scene, BundledNode node, int index)
     {

@@ -78,6 +78,11 @@ internal sealed record PreviewClassification(PreviewReferenceKind Kind)
     internal string? Reason { get; init; }
 }
 
+/// <summary>A file Godot may load for a path a text names, as it is on disk.</summary>
+/// <param name="Path">The file's path.</param>
+/// <param name="UnsafeReason">Why the file's <c>.remap</c> sidecar cannot be followed; null when it can, or for the file itself.</param>
+internal readonly record struct PreviewLoadedFile(string Path, string? UnsafeReason);
+
 /// <summary>
 /// Classifies an ext_resource by the file it resolves to, not by its declared type, which is the converter's guess: the
 /// file the text loader loads is the one its registered uid names, and the text sets that uid through <c>x:Uids</c>. A
@@ -365,7 +370,7 @@ internal static partial class XscnPreviewReferences
 
     // String::is_absolute_path (core/string/ustring.cpp): a leading separator, or ":/" or ":\" anywhere, which a scheme's
     // "://" contains.
-    private static bool IsAbsolutePath(string path) =>
+    internal static bool IsAbsolutePath(string path) =>
         path.Length > 0
         && (path[0] is '/' or '\\' || path.Contains(":/", StringComparison.Ordinal) || path.Contains(":\\", StringComparison.Ordinal));
 
@@ -433,6 +438,11 @@ internal static partial class XscnPreviewReferences
     /// <param name="path">The resolved path.</param>
     /// <returns>The classification.</returns>
     internal static PreviewClassification Classification(string path) => Classified(path, followRemaps: true);
+
+    /// <summary>What the preview makes of a file by itself, no remap of it followed.</summary>
+    /// <param name="path">The file's path, one of <see cref="LoadedFiles"/>'s.</param>
+    /// <returns>The classification.</returns>
+    internal static PreviewClassification ClassificationInPlace(string path) => Classified(path, followRemaps: false);
 
     private static PreviewClassification Classified(string path, bool followRemaps)
     {
@@ -566,25 +576,15 @@ internal static partial class XscnPreviewReferences
             return own;
         }
 
-        List<string> candidates = [.. TranslationTargets(path), path];
-        foreach (string candidate in candidates)
+        foreach (string candidate in Originals(path))
         {
-            string loaded;
-            if (FileAccess.FileExists(candidate + ".remap"))
+            (string? target, string? unsafeReason) = SidecarTarget(candidate);
+            if (unsafeReason is not null)
             {
-                (string? target, string? unsafeReason) = RemapSidecarPath(candidate);
-                if (unsafeReason is not null)
-                {
-                    return new PreviewClassification(PreviewReferenceKind.UnsafeSidecar) { Reason = unsafeReason };
-                }
-
-                loaded = target ?? candidate;
-            }
-            else
-            {
-                loaded = candidate;
+                return new PreviewClassification(PreviewReferenceKind.UnsafeSidecar) { Reason = unsafeReason };
             }
 
+            string loaded = target ?? candidate;
             if (loaded == path)
             {
                 continue;
@@ -599,6 +599,39 @@ internal static partial class XscnPreviewReferences
 
         return own;
     }
+
+    /// <summary>
+    /// Every file Godot may load for a path: each translation target and the path, and for each of them the file its
+    /// <c>.remap</c> sidecar names. Unlike a reference's, none can be a stripped copy.
+    /// </summary>
+    /// <param name="path">The resolved path.</param>
+    /// <returns>
+    /// The files, given one at a time: a file's sidecar is looked for only when the next is asked for, so a caller that
+    /// stops at a path it will not touch keeps the disk from being asked about it.
+    /// </returns>
+    internal static IEnumerable<PreviewLoadedFile> LoadedFiles(string path)
+    {
+        foreach (string original in Originals(path))
+        {
+            yield return new PreviewLoadedFile(original, UnsafeReason: null);
+            (string? target, string? unsafeReason) = SidecarTarget(original);
+            if (unsafeReason is not null)
+            {
+                yield return new PreviewLoadedFile(original, unsafeReason);
+            }
+            else if (target is not null)
+            {
+                yield return new PreviewLoadedFile(target, UnsafeReason: null);
+            }
+        }
+    }
+
+    // The paths whose .remap sidecar Godot looks for as it loads the path.
+    private static List<string> Originals(string path) => [.. TranslationTargets(path), path];
+
+    // What the path's .remap sidecar names, as RemapSidecarPath gives it; neither when it has no sidecar.
+    private static (string? Path, string? UnsafeReason) SidecarTarget(string path) =>
+        FileAccess.FileExists(path + ".remap") ? RemapSidecarPath(path) : (null, null);
 
     private static bool IsSafeInPlaceOf(PreviewReferenceKind target, PreviewReferenceKind original) =>
         target == PreviewReferenceKind.Kept

@@ -46,6 +46,11 @@ What godot-xaml does not do, or does differently from a `.tscn`.
 - **With scripts off the live preview refuses some scenes that run in the game.** A `[Tool]` scene of yours that holds an editor-API node, a scene or resource that uses a native extension's class, one with a `CameraTexture`, and one with an `Object(...)` value (Godot saves one for metadata holding a plain object) are refused with [`GXC0121`](../format/diagnostics.md#gxc0121-instance-not-stripped), as is a scene with a built-in scene nested in another as a sub-resource, or one saved while a file its built-in scene instances was missing.
 
   Allowing scripts previews them ([Live preview server](editor.md#live-preview-server)).
+- **With scripts off the live preview refuses text that names a file that could run code.** A shader `#include`, or a BBCode `[img]`, `[font]` or `[dropcap]`, that names a script, a scene, a `.tres` or `.xres` resource, a shader file, or anything else the preview would not load, is refused with [`GXC0121`](../format/diagnostics.md#gxc0121-instance-not-stripped), wherever the text sits, even in a label with BBCode off.
+
+  That includes a harmless resource or shader include named this way. Images and names of files that do not exist preview. Also refused are a network or pipe path, an array, dictionary, `NodePath` or resource set as a `text`, `bbcode_text` or `code` value, a sub-resource id holding `/`, `\` or `:`, and a text or path too long to check.
+
+  Allowing scripts previews them.
 - **With scripts off the live preview can leave out an override.** An override whose target was renamed or moved in its own scene is missing from the preview, in a built-in scene too, though Godot itself can find it by its node id.
 - **With scripts off some links between nodes do not work in the live preview.** A link (a `NodePath`) that climbs two or more levels, out of an instanced scene, or up from an inline resource or an animation track does not work in the picture, and nor does an absolute one.
 
