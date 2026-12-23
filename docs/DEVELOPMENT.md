@@ -7,8 +7,8 @@ How to build, test and check godot-xaml on a development machine, from the repo 
 | Tool | Version | Notes |
 |---|---|---|
 | .NET SDK | 10.0.401 (`global.json`, `rollForward: latestFeature`) | `global.json` sets the test runner to Microsoft.Testing.Platform, so `run.ps1 test` runs `dotnet test --solution GodotXaml.slnx` |
-| Godot | 4.7.2 .NET, the console build on Windows (`Godot_console.exe`) | the GUI build loses Godot's output and exit code; the addon project builds on `Godot.NET.Sdk/4.7.2`. Which script reads which variable is under [The Godot binary](#the-godot-binary) |
-| Godot source | 4.7.2 | `F:\Godot\src-4.7.2`: engine behaviour is cited from it. `F:\Godot\repo` is a stale 4.5.1 checkout; never cite it |
+| Godot | 4.7.2 and 4.8 stable .NET, the console builds on Windows (`F:\Godot\Godot_console.exe` is 4.7.2; 4.8's is under `F:\Godot\4.8-stable\`) | the GUI build loses Godot's output and exit code; the addon project builds on `Godot.NET.Sdk/4.7.2`, and `build-addon.yml` also builds it on 4.8.0. Which script reads which variable is under [The Godot binary](#the-godot-binary) |
+| Godot source | 4.7.2 and 4.8 stable | `F:\Godot\src-4.7.2` and `F:\Godot\src-4.8-stable`: engine behaviour is cited from them |
 | CSharpier | 1.3.0, a local tool (`.config/dotnet-tools.json`) | `dotnet tool restore`; `run.ps1 format-check` and `format` restore it first |
 | gdformat, gdlint | gdtoolkit, on `PATH` | the pre-commit hooks for the GDScript under `tools/` |
 | uv | any | runs `tools/linelength.py` for the C# line-length hook |
@@ -70,14 +70,14 @@ The fixture generators (`tools/scene-fixtures/generate.ps1`, `tools/value-fixtur
 
 A Godot run whose arguments carry `--import`, `--export-release`, `--export-debug`, `--export-pack`, `--export-patch`, `-e` or `--editor` can make Godot's C# tooling rewrite the project's top-level `*.csproj` and leave `*.csproj.old*` backups. `Invoke-GodotStreaming` leaves the csproj byte-identical and the backups as found: it writes changed bytes back and prints `RESTORED <file>`, deletes only the backups the run created, and prints `WARNING leftover <file>: ...` for a backup that was already there. This covers `checks.ps1`, `compare.ps1`, `export.ps1`, `editor-checks.ps1` and `compare-project.ps1` on a user's project. A killed run (gate timeout, stall kill) skips the restore, so restore the csproj by hand then.
 
-A proof run under Godot 4.8 passes the gate's `--godot=4.8.0`, which runs it on a builder with that engine; without it a builder uses its pinned Godot 4.7.2 and would test 4.7.2. It covers `checks.ps1`, `compare.ps1`, `export.ps1`, `editor-checks.ps1`, `test-compare-project.ps1` and `tools/scene-fixtures/generate.ps1`. It refuses `--local`, and picks the engine only, not the `Godot.NET.Sdk`.
+A proof run under Godot 4.8 passes the gate's `--godot=4.8.0`, written as one word (with a space the gate says `--godot needs a value`), which runs it on a builder with that engine; without it a builder uses its pinned Godot 4.7.2 and would test 4.7.2. It covers `checks.ps1`, `compare.ps1`, `export.ps1`, `editor-checks.ps1`, `test-compare-project.ps1` and `tools/scene-fixtures/generate.ps1`. It refuses `--local`, and picks the engine only, not the `Godot.NET.Sdk`.
 ```
 pwsh -NoProfile -File tools/gate.ps1 run --godot=4.8.0 --no-markers --stall 600 --log .tmp/compare48.log --slot light --timeout 1500 -- pwsh -NoProfile -File godot/compare.ps1
 ```
 
 To use the 4.8 engine on this PC instead, set `GODOT_PATH` to its console binary and pass `--local` with its `--reason`. `godot/test-checks.ps1`'s stub Godot answers `--version` with 4.7.2.
 
-`compare.ps1` and `checks.ps1` read the engine's `--version`: under 4.8 or newer the compare prints `COMPARE set 4.7+4.8` and also runs the `tests/fixtures/converted48/` goldens against their `tests/fixtures/tscn48/` sources, otherwise `COMPARE set 4.7`; a version that does not parse stops it.
+`compare.ps1` reads the engine's `--version`: under 4.8 or newer it prints `COMPARE set 4.7+4.8` and also runs the `tests/fixtures/converted48/` goldens against their `tests/fixtures/tscn48/` sources, otherwise `COMPARE set 4.7`; a version that does not parse stops it.
 
 ### Headless addon checks
 

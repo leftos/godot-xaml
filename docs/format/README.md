@@ -1,6 +1,6 @@
 # The `.xscn` and `.xres` formats
 
-This is the reference for the files godot-xaml reads and writes: `.xscn` for a scene, the counterpart of a `.tscn`, and `.xres` for a resource, the counterpart of a `.tres`. It describes format version 1, for Godot 4.7.
+This is the reference for the files godot-xaml reads and writes: `.xscn` for a scene, the counterpart of a `.tscn`, and `.xres` for a resource, the counterpart of a `.tres`. It describes format version 1, for Godot 4.7 and 4.8.
 
 Every value type's text is in [values.md](values.md), and every error and warning code in [diagnostics.md](diagnostics.md). For using the files in a project, start with the [guides](../guide/getting-started.md).
 
@@ -91,7 +91,7 @@ A node's groups, its index among an instance's children, and the other things a 
 
 ## Properties
 
-A property is an attribute named by the property's C# name. Its type, from the metadata file of the Godot version (`metadata/godot-4.7.json`), decides how the value is read, never the text itself. So `Text="[b]Bold[/b]"` and `Text="{0} items"` are plain strings that need no escape.
+A property is an attribute named by the property's C# name. Its type, from the metadata file of the Godot version (`metadata/godot-<major>.<minor>.json`), decides how the value is read, never the text itself. So `Text="[b]Bold[/b]"` and `Text="{0} items"` are plain strings that need no escape.
 
 - **A property whose type the metadata knows** is written in compact text: `True`/`False`, numbers, enum names, unquoted strings, vectors and colours as their components, and files as `res://` paths. Every type's form is in [values.md](values.md).
 - **Every other value** is Godot's own value text, exactly as a `.tscn` holds it: transforms, bases, quaternions, arrays, dictionaries and packed arrays (`Transform="Transform2D(1, 0, 0, 1, 0, 0)"`).

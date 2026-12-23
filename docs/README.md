@@ -8,7 +8,7 @@
 - [`ARCHITECTURE.md`](ARCHITECTURE.md): the components, what each owns, and where to start for a change.
 - [`DEVELOPMENT.md`](DEVELOPMENT.md): the toolchain, the `run.ps1` verbs, the hooks, the Godot-side harnesses and regenerating the metadata file.
 - [`DECISIONS.md`](DECISIONS.md): the owner's decisions and the Godot source facts behind them.
-- [`research/2026-11-06-godot-4.8-beta2-metadata.md`](research/2026-11-06-godot-4.8-beta2-metadata.md): the Godot 4.8 beta 2 metadata and hover docs, what changed from 4.7.
+- [`research/2026-12-23-godot-4.8-metadata.md`](research/2026-12-23-godot-4.8-metadata.md): the Godot 4.8 stable metadata and hover docs, what changed from 4.7 and which changes need `upgrade`.
 - [`plans/v1-design.md`](plans/v1-design.md): version 1's components and order of work.
 - [`plans/MAIN.md`](plans/MAIN.md): a snapshot of the Linear plan (team GXAML), generated, never edited by hand.
 

@@ -1,5 +1,5 @@
 extends SceneTree
-## Asserts known Godot 4.7 facts about a metadata file written by dump.gd.
+## Asserts known facts, true in Godot 4.7 and 4.8, about a metadata file written by dump.gd.
 ##
 ## Run: godot --headless --path tools/metadata-dump --script res://check.gd --
 ##     --file <absolute path>

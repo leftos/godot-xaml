@@ -2,7 +2,7 @@
 
 How every Godot value type is written in an `.xscn` or `.xres` attribute. The rest of the format is in [README.md](README.md).
 
-A property's type decides how its value is read, and the text never decides. The type comes from the metadata file of the Godot version (`metadata/godot-4.7.json`). A value has one of two forms:
+A property's type decides how its value is read, and the text never decides. The type comes from the metadata file of the Godot version (`metadata/godot-<major>.<minor>.json`). A value has one of two forms:
 
 - **Compact text**, the short XAML form. It is used for the types in the first table below, on a property the metadata types.
 - **Godot value text**, the text a `.tscn` holds. It is used for every other type, and for every property whose type the format cannot know: a script's properties, `metadata/…`, `shader_parameter/…`, and names that differ in type between classes on an instance or an override.

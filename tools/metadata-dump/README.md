@@ -37,7 +37,7 @@ Keys are sorted, the indent is two spaces, lines end in LF and the file ends wit
 ## Run it
 
 ```
-pwsh -NoProfile -File tools/metadata-dump/dump.ps1 -Godot <path to a Godot 4.7 binary>
+pwsh -NoProfile -File tools/metadata-dump/dump.ps1 -Godot <path to a Godot 4.7 or 4.8 binary>
 ```
 
 `-Godot` falls back to `$env:GODOT_BIN`; on Windows pass the console build (`Godot_console.exe`) so Godot's output and exit code reach the shell. `-OutDir` writes somewhere other than `metadata/`. The extension API file goes to `.tmp/metadata-dump/`.
