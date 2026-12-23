@@ -66,7 +66,7 @@ Unarmed or off the main thread, `_RecognizePath` returns false after one volatil
 2. Include candidates are judged under every known tokenizer variant (4.7.2 and 4.8), whatever engine runs. This replaces the map's invariant 3: a union needs no version switch and fails closed.
 3. One classifier: the judge and the guard both call `XscnPreviewReferences.Classification` (`:435`) on `PlaceholderPath` (`:347`); the guard never re-enters `ResourceLoader`.
 4. A candidate naming no file, sidecar or remap is safe (map decision 1).
-5. A VisualShader string is self-contained: refuse one where the comment stripper or tokenizer ends inside a quote or comment (map decision 2), and judge containers joined as well as by element.
+5. A VisualShader string is never judged as written, since Godot indents, renames, re-quotes and joins its parts first: GXAML-301's description holds the rule for names, enum names, global expressions and every other string. Containers are judged joined as well as by element.
 6. The guard is armed only on the scripts-off path, on the main thread, from before `XscnPreviewScene.LoadAndInstantiate` (`:106`) until `host.AddChild(viewport)` (`XscnPreviewServer.cs:780`) returns, and disarmed in `finally`. A canary proves it at both ends.
 
    Open: a scene tile is built later than that, in `TileMapLayer`'s deferred update, so the guard as designed does not see what a tile's text asks for (row "Scene tile" below).
