@@ -1,6 +1,6 @@
 # Version 1 design
 
-How godot-xaml version 1 is built and in what order. The settled choices are in [`../DECISIONS.md`](../DECISIONS.md); this file holds the components, the order of work and the questions still open. Each Linear issue links the section it builds.
+How godot-xaml version 1 is built and in what order. The settled choices are in [`../DECISIONS.md`](../DECISIONS.md); this file holds the components and the order of work. Each Linear issue links the section it builds.
 
 ## Components
 
@@ -9,7 +9,7 @@ How godot-xaml version 1 is built and in what order. The settled choices are in 
 
   Committed per Godot minor version, so the core needs no running Godot. The core computes C# names from Godot's own naming rules (`modules/mono/utils/naming_utils.cpp`), checked in tests against `GodotSharp.dll` and `GodotSharpEditor.dll` (class, property, signal and enum names).
 - **Godot addon** (`addons/godot_xaml/`, C#): the `ResourceFormatLoader` and `ResourceFormatSaver` for `.xscn`/`.xres`, an export plugin that converts them to binary, and the preview server the Visual Studio pane talks to.
-- **CLI** (`godot-xaml`, .NET tool): `convert`, `check`, `format`, for people, agents and CI.
+- **CLI** (`godot-xaml`, .NET tool): `convert`, `check`, `format`, `upgrade`, for people, agents and CI.
 - **Language server** (.NET): completions, hover, diagnostics and formatting from the core and the metadata; shared by the Visual Studio and VS Code extensions. Packaging is done: six NativeAOT executables, one per platform, built and attached to each release by `.github/workflows/build-server.yml`, the macOS ones signed and notarised.
 - **Visual Studio extension**: the language server plus the preview pane.
 - **VS Code extension**: the language server.
@@ -22,9 +22,3 @@ How godot-xaml version 1 is built and in what order. The settled choices are in 
 4. **Godot addon** on the core: loader, saver, export plugin.
 5. **CLI** and **godot-mcp support**.
 6. **Language server**, then the **VS Code** and **Visual Studio** extensions, then the **preview pane**.
-
-## Open questions
-
-Each is settled with the recommended answer unless the work shows otherwise; the answer goes into `DECISIONS.md`. The format's questions (signals, scripts, overrides, inherited scenes, groups and metadata) are settled there.
-
-- **Preview transport.** Settled in [`DECISIONS.md`](../DECISIONS.md), "The preview server": the Visual Studio pane talks to the open Godot editor's addon over loopback TCP, which renders the text into a `SubViewport` and sends back an image and each node's rectangle (for click-to-select). When no editor is open (a stale or missing discovery file), the pane falls back to a headless-window Godot run, as godot-mcp's `preview_scene` does.

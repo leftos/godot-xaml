@@ -7,7 +7,7 @@ XAML-style `.xscn` scenes and `.xres` resources for Godot 4.7+ .NET, which the G
 - `docs/README.md`: the map and the glossary.
 - The plan is Linear team GXAML, worked in the order the `godot-xaml-nextup` profile names.
 - `docs/DECISIONS.md`: the owner's decisions and the Godot source facts behind them; read it before reversing one.
-- `docs/plans/v1-design.md`: version 1's components, order of work and open questions.
+- `docs/plans/v1-design.md`: version 1's components and order of work.
 - `README.md`: the user-facing page; a change to what the project does or how it installs updates it in the same commit.
 
 ## Architecture
