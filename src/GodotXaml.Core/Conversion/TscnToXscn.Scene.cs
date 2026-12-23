@@ -29,24 +29,24 @@ public static partial class TscnToXscn
         public XscnDocument ConvertScene()
         {
             ImmutableArray<XscnResource> table = Table();
-            XscnNode built = ConvertTree(document.MainScene);
+            XscnNode built = ConvertTree();
             return new XscnDocument(XscnDocumentKind.Scene, Namespaces(built), Uids(), table, built, metadata.Version);
         }
 
-        private XscnNode ConvertTree(TscnScene scene)
+        private XscnNode ConvertTree()
         {
-            SceneElement root = AddRoot(scene);
-            foreach (TscnNode node in scene.Nodes.Skip(1))
+            SceneElement root = AddRoot();
+            foreach (TscnNode node in document.Nodes.Skip(1))
             {
                 AddNode(node);
             }
 
-            foreach (TscnConnection connection in scene.Connections)
+            foreach (TscnConnection connection in document.Connections)
             {
                 AddConnection(connection);
             }
 
-            foreach (TscnEditable editable in scene.Editables)
+            foreach (TscnEditable editable in document.Editables)
             {
                 MarkEditable(editable);
             }
@@ -54,9 +54,9 @@ public static partial class TscnToXscn
             return (XscnNode)root.Build();
         }
 
-        private SceneElement AddRoot(TscnScene scene)
+        private SceneElement AddRoot()
         {
-            TscnNode? node = scene.Nodes.FirstOrDefault();
+            TscnNode? node = document.Nodes.FirstOrDefault();
             string location = node is null ? "[gd_scene]" : NodeLocation(node);
             XscnType? type = null;
             if (node is not null)

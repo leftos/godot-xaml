@@ -121,7 +121,7 @@ public sealed class SceneRoundTripTests
         TscnDocument back = ThroughText(Text, XscnDocumentKind.Scene, metadata);
 
         Assert.DoesNotContain("[resource]", TscnWriter.Write(back), StringComparison.Ordinal);
-        Assert.Equal(source.MainScene.Nodes.Select(node => node.Name), back.MainScene.Nodes.Select(node => node.Name));
+        Assert.Equal(source.Nodes.Select(node => node.Name), back.Nodes.Select(node => node.Name));
         Assert.Equal("PackedScene", Assert.Single(back.SubResources).Type);
     }
 

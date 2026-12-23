@@ -48,61 +48,58 @@ public sealed class TscnWriterTests
                     Id = "1_aaaaa",
                 },
             ],
-            MainScene = new TscnScene
-            {
-                Nodes =
-                [
-                    new TscnNode
-                    {
-                        Name = "Root",
-                        Type = "Node",
-                        UniqueId = 5,
-                    },
-                    new TscnNode
-                    {
-                        Name = "Child \"1\"",
-                        Parent = ".",
-                        ParentIdPath = [5],
-                        Owner = "Inst",
-                        OwnerUidPath = [5, 6],
-                        Index = 2,
-                        UniqueId = 7,
-                        NodePaths = ["target"],
-                        Groups = ["zeta", "alpha"],
-                        Instance = new GodotResourceRef(GodotRefKind.External, "1_aaaaa"),
-                        Properties = [new("with space", new GodotFloat(1))],
-                    },
-                    new TscnNode
-                    {
-                        Name = "Plain",
-                        Type = "Node",
-                        Parent = ".",
-                        Owner = ".",
-                    },
-                ],
-                Connections =
-                [
-                    new TscnConnection
-                    {
-                        Signal = "s",
-                        From = ".",
-                        To = "Plain",
-                        Method = "m",
-                    },
-                    new TscnConnection
-                    {
-                        Signal = "t",
-                        From = ".",
-                        To = "Plain",
-                        Method = "n",
-                        Flags = 3,
-                        Unbinds = 1,
-                        Binds = [new GodotInt(4)],
-                        FromUidPath = [5],
-                    },
-                ],
-                Editables = [new TscnEditable { Path = "Child" }],
-            },
+            Nodes =
+            [
+                new TscnNode
+                {
+                    Name = "Root",
+                    Type = "Node",
+                    UniqueId = 5,
+                },
+                new TscnNode
+                {
+                    Name = "Child \"1\"",
+                    Parent = ".",
+                    ParentIdPath = [5],
+                    Owner = "Inst",
+                    OwnerUidPath = [5, 6],
+                    Index = 2,
+                    UniqueId = 7,
+                    NodePaths = ["target"],
+                    Groups = ["zeta", "alpha"],
+                    Instance = new GodotResourceRef(GodotRefKind.External, "1_aaaaa"),
+                    Properties = [new("with space", new GodotFloat(1))],
+                },
+                new TscnNode
+                {
+                    Name = "Plain",
+                    Type = "Node",
+                    Parent = ".",
+                    Owner = ".",
+                },
+            ],
+            Connections =
+            [
+                new TscnConnection
+                {
+                    Signal = "s",
+                    From = ".",
+                    To = "Plain",
+                    Method = "m",
+                },
+                new TscnConnection
+                {
+                    Signal = "t",
+                    From = ".",
+                    To = "Plain",
+                    Method = "n",
+                    Flags = 3,
+                    Unbinds = 1,
+                    Binds = [new GodotInt(4)],
+                    FromUidPath = [5],
+                },
+            ],
+            Editables = [new TscnEditable { Path = "Child" }],
         };
 
         string expected =
@@ -195,7 +192,7 @@ public sealed class TscnWriterTests
         {
             Kind = TscnKind.Resource,
             Header = new TscnHeader { Type = "Resource" },
-            MainScene = new TscnScene { Nodes = [new TscnNode { Name = "R" }] },
+            Nodes = [new TscnNode { Name = "R" }],
         };
         Assert.Contains("Nodes", Assert.Throws<InvalidOperationException>(() => TscnWriter.Write(document)).Message, StringComparison.Ordinal);
     }
@@ -207,19 +204,16 @@ public sealed class TscnWriterTests
         {
             Kind = TscnKind.Resource,
             Header = new TscnHeader { Type = "Resource" },
-            MainScene = new TscnScene
-            {
-                Connections =
-                [
-                    new TscnConnection
-                    {
-                        Signal = "s",
-                        From = ".",
-                        To = ".",
-                        Method = "m",
-                    },
-                ],
-            },
+            Connections =
+            [
+                new TscnConnection
+                {
+                    Signal = "s",
+                    From = ".",
+                    To = ".",
+                    Method = "m",
+                },
+            ],
         };
         Assert.Contains("Connections", Assert.Throws<InvalidOperationException>(() => TscnWriter.Write(document)).Message, StringComparison.Ordinal);
     }
@@ -231,7 +225,7 @@ public sealed class TscnWriterTests
         {
             Kind = TscnKind.Resource,
             Header = new TscnHeader { Type = "Resource" },
-            MainScene = new TscnScene { Editables = [new TscnEditable { Path = "A" }] },
+            Editables = [new TscnEditable { Path = "A" }],
         };
         Assert.Contains("Editables", Assert.Throws<InvalidOperationException>(() => TscnWriter.Write(document)).Message, StringComparison.Ordinal);
     }
@@ -254,7 +248,7 @@ public sealed class TscnWriterTests
         var document = new TscnDocument
         {
             Kind = TscnKind.Scene,
-            MainScene = new TscnScene { Nodes = [new TscnNode { Name = "R", Groups = ["\U0001F600", new string((char)0xFF21, 1)] }] },
+            Nodes = [new TscnNode { Name = "R", Groups = ["\U0001F600", new string((char)0xFF21, 1)] }],
         };
 
         Assert.Contains("groups=[\"" + (char)0xFF21 + "\", \"\U0001F600\"]", TscnWriter.Write(document), StringComparison.Ordinal);

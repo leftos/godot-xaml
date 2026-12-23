@@ -2974,22 +2974,19 @@ public partial class Checks : Node
                     Id = "2_gdscr",
                 },
             ],
-            MainScene = new TscnScene
-            {
-                Nodes =
-                [
-                    new TscnNode
-                    {
-                        Name = "Root",
-                        Type = "Control",
-                        Properties =
-                        [
-                            new TscnProperty("script", new GodotResourceRef(GodotRefKind.External, "1_gdscr")),
-                            new TscnProperty("metadata/s", new GodotResourceRef(GodotRefKind.External, "2_gdscr")),
-                        ],
-                    },
-                ],
-            },
+            Nodes =
+            [
+                new TscnNode
+                {
+                    Name = "Root",
+                    Type = "Control",
+                    Properties =
+                    [
+                        new TscnProperty("script", new GodotResourceRef(GodotRefKind.External, "1_gdscr")),
+                        new TscnProperty("metadata/s", new GodotResourceRef(GodotRefKind.External, "2_gdscr")),
+                    ],
+                },
+            ],
         };
         TscnDocument stripped = XscnPreviewScene.WithoutScripts(document);
         string[] properties = [.. stripped.Nodes[0].Properties.Select(property => property.Name)];
@@ -3511,18 +3508,15 @@ public partial class Checks : Node
                     Id = "1_uid",
                 },
             ],
-            MainScene = new TscnScene
-            {
-                Nodes =
-                [
-                    new TscnNode
-                    {
-                        Name = "Root",
-                        Type = "Control",
-                        Properties = [new TscnProperty("metadata/s", new GodotResourceRef(GodotRefKind.External, "1_uid"))],
-                    },
-                ],
-            },
+            Nodes =
+            [
+                new TscnNode
+                {
+                    Name = "Root",
+                    Type = "Control",
+                    Properties = [new TscnProperty("metadata/s", new GodotResourceRef(GodotRefKind.External, "1_uid"))],
+                },
+            ],
         };
         using var instances = new XscnPreviewInstances();
         TscnDocument stripped = instances.Stripped(document, BuiltPreviewPath);
@@ -4954,18 +4948,15 @@ public partial class Checks : Node
                     Id = "1_ref",
                 },
             ],
-            MainScene = new TscnScene
-            {
-                Nodes =
-                [
-                    new TscnNode
-                    {
-                        Name = "Root",
-                        Type = "Control",
-                        Properties = [new TscnProperty("metadata/s", new GodotResourceRef(GodotRefKind.External, "1_ref"))],
-                    },
-                ],
-            },
+            Nodes =
+            [
+                new TscnNode
+                {
+                    Name = "Root",
+                    Type = "Control",
+                    Properties = [new TscnProperty("metadata/s", new GodotResourceRef(GodotRefKind.External, "1_ref"))],
+                },
+            ],
         };
 
     // The issues a strip of the document leaves, and the document it returns.
@@ -5249,18 +5240,15 @@ public partial class Checks : Node
         var document = new TscnDocument
         {
             Kind = TscnKind.Scene,
-            MainScene = new TscnScene
-            {
-                Nodes =
-                [
-                    new TscnNode
-                    {
-                        Name = "P",
-                        Type = "Control",
-                        InstancePlaceholder = placeholder,
-                    },
-                ],
-            },
+            Nodes =
+            [
+                new TscnNode
+                {
+                    Name = "P",
+                    Type = "Control",
+                    InstancePlaceholder = placeholder,
+                },
+            ],
         };
         using var instances = new XscnPreviewInstances();
         TscnDocument stripped = instances.Stripped(document, BuiltPreviewPath);
@@ -5335,18 +5323,15 @@ public partial class Checks : Node
                     Id = "1_scene",
                 },
             ],
-            MainScene = new TscnScene
-            {
-                Nodes =
-                [
-                    new TscnNode
-                    {
-                        Name = "P",
-                        Type = "Control",
-                        InstancePlaceholder = climb,
-                    },
-                ],
-            },
+            Nodes =
+            [
+                new TscnNode
+                {
+                    Name = "P",
+                    Type = "Control",
+                    InstancePlaceholder = climb,
+                },
+            ],
         };
         string folder = AddonTempFolder.Get();
         string[] before = Directory.GetFiles(folder);
@@ -5384,7 +5369,7 @@ public partial class Checks : Node
                     Id = "1_outer",
                 },
             ],
-            MainScene = new TscnScene { Nodes = [new TscnNode { Name = "Inst", Instance = new GodotResourceRef(GodotRefKind.External, "1_outer") }] },
+            Nodes = [new TscnNode { Name = "Inst", Instance = new GodotResourceRef(GodotRefKind.External, "1_outer") }],
         };
         string folder = AddonTempFolder.Get();
         using var instances = new XscnPreviewInstances();
@@ -5408,29 +5393,26 @@ public partial class Checks : Node
         var document = new TscnDocument
         {
             Kind = TscnKind.Scene,
-            MainScene = new TscnScene
-            {
-                Nodes =
-                [
-                    new TscnNode { Name = "Root", Type = "Control" },
-                    new TscnNode
-                    {
-                        Name = "P",
-                        Parent = ".",
-                        InstancePlaceholder = childScene,
-                    },
-                ],
-                Connections =
-                [
-                    new TscnConnection
-                    {
-                        Signal = "poked",
-                        From = ".",
-                        To = "P/Child",
-                        Method = "hide",
-                    },
-                ],
-            },
+            Nodes =
+            [
+                new TscnNode { Name = "Root", Type = "Control" },
+                new TscnNode
+                {
+                    Name = "P",
+                    Parent = ".",
+                    InstancePlaceholder = childScene,
+                },
+            ],
+            Connections =
+            [
+                new TscnConnection
+                {
+                    Signal = "poked",
+                    From = ".",
+                    To = "P/Child",
+                    Method = "hide",
+                },
+            ],
         };
         using var instances = new XscnPreviewInstances();
         TscnDocument stripped = instances.Stripped(document, BuiltPreviewPath);
@@ -10459,7 +10441,7 @@ public partial class Checks : Node
                     Id = "1_ref",
                 },
             ],
-            MainScene = new TscnScene { Nodes = [new TscnNode { Name = "Root", Instance = new GodotResourceRef(GodotRefKind.External, "1_ref") }] },
+            Nodes = [new TscnNode { Name = "Root", Instance = new GodotResourceRef(GodotRefKind.External, "1_ref") }],
         };
 
     // Writes the text at the path under the out folder, runs the check, and removes the folder.

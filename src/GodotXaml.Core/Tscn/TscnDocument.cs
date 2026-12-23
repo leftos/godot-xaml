@@ -79,28 +79,6 @@ public sealed record TscnSubResource
     public ImmutableArray<TscnField> Extra { get; init; } = [];
 }
 
-/// <summary>The node, connection and editable sections of a .tscn's scene.</summary>
-public sealed record TscnScene
-{
-    /// <summary>The <c>[node]</c> sections, in order.</summary>
-    public ImmutableArray<TscnNode> Nodes { get; init; } = [];
-
-    /// <summary>The <c>[connection]</c> sections, in order.</summary>
-    public ImmutableArray<TscnConnection> Connections { get; init; } = [];
-
-    /// <summary>The <c>[editable]</c> sections, in order.</summary>
-    public ImmutableArray<TscnEditable> Editables { get; init; } = [];
-
-    /// <summary>The values the saver's format-4 check reads: node properties, node instances and connection binds.</summary>
-    /// <returns>Every node's properties, every instance and every connection bind.</returns>
-    internal IEnumerable<GodotValue> Values() =>
-        Nodes
-            .SelectMany(node => node.Properties)
-            .Select(property => property.Value)
-            .Concat(Nodes.Select(node => node.Instance).OfType<GodotValue>())
-            .Concat(Connections.SelectMany(connection => connection.Binds));
-}
-
 /// <summary>A <c>[node]</c> of a scene, with every header attribute the 4.7.2 and 4.8 savers write.</summary>
 public sealed record TscnNode
 {
@@ -215,17 +193,14 @@ public sealed record TscnDocument
     /// <summary>The <c>[resource]</c> section's properties in a resource file.</summary>
     public ImmutableArray<TscnProperty> ResourceProperties { get; init; } = [];
 
-    /// <summary>The scene's sections; scenes only, and empty in a resource file.</summary>
-    public TscnScene MainScene { get; init; } = new();
+    /// <summary>The scene's <c>[node]</c> sections, in order; scenes only, and empty in a resource file.</summary>
+    public ImmutableArray<TscnNode> Nodes { get; init; } = [];
 
-    /// <summary>The scene's <c>[node]</c> sections, in order; scenes only.</summary>
-    public ImmutableArray<TscnNode> Nodes => MainScene.Nodes;
+    /// <summary>The scene's <c>[connection]</c> sections, in order; scenes only, and empty in a resource file.</summary>
+    public ImmutableArray<TscnConnection> Connections { get; init; } = [];
 
-    /// <summary>The scene's <c>[connection]</c> sections, in order; scenes only.</summary>
-    public ImmutableArray<TscnConnection> Connections => MainScene.Connections;
-
-    /// <summary>The scene's <c>[editable]</c> sections, in order; scenes only.</summary>
-    public ImmutableArray<TscnEditable> Editables => MainScene.Editables;
+    /// <summary>The scene's <c>[editable]</c> sections, in order; scenes only, and empty in a resource file.</summary>
+    public ImmutableArray<TscnEditable> Editables { get; init; } = [];
 
     /// <summary>
     /// A new ext-resource id, <c>&lt;n&gt;_&lt;5 characters&gt;</c> with n one past the current count, as the editor's

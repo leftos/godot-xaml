@@ -120,7 +120,7 @@ internal sealed class XscnPreviewInstances : IDisposable
         TscnDocument redirected = document with
         {
             ExtResources = [.. document.ExtResources.Select(Redirected)],
-            MainScene = document.MainScene with { Nodes = [.. document.Nodes.Select(RedirectedPlaceholder)] },
+            Nodes = [.. document.Nodes.Select(RedirectedPlaceholder)],
         };
         TscnDocument stripped = XscnPreviewScene.WithoutScripts(redirected, KindOf, RefusePathValue);
 

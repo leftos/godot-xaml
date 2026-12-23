@@ -244,20 +244,22 @@ internal static class XscnPreviewScene
         AddScriptReferences(document.ResourceProperties, removedExts, removedSubs);
         var removed = new RemovedResources(removedExts, removedSubs, kindOf, pathValue);
         return WithoutUnknownFields(
-            document with
-            {
-                ExtResources = [.. document.ExtResources.Where(ext => !removedExts.Contains(ext.Id))],
-                // Each _bundled is stilled while its references are still there, then nulled with the rest of the
-                // resource's values: one stilled after nulling loses the External scene it names and is left unstripped.
-                SubResources =
-                [
-                    .. document
-                        .SubResources.Where(sub => !removedSubs.Contains(sub.Id))
-                        .Select(sub => sub with { Properties = StrippedResource(sub.Type, sub.Properties, removed) }),
-                ],
-                ResourceProperties = StrippedResource(document.Header.Type, document.ResourceProperties, removed),
-                MainScene = StrippedScene(document.MainScene, removed),
-            }
+            StrippedScene(
+                document with
+                {
+                    ExtResources = [.. document.ExtResources.Where(ext => !removedExts.Contains(ext.Id))],
+                    // Each _bundled is stilled while its references are still there, then nulled with the rest of the
+                    // resource's values: one stilled after nulling loses the External scene it names and is left unstripped.
+                    SubResources =
+                    [
+                        .. document
+                            .SubResources.Where(sub => !removedSubs.Contains(sub.Id))
+                            .Select(sub => sub with { Properties = StrippedResource(sub.Type, sub.Properties, removed) }),
+                    ],
+                    ResourceProperties = StrippedResource(document.Header.Type, document.ResourceProperties, removed),
+                },
+                removed
+            )
         );
     }
 
@@ -277,17 +279,17 @@ internal static class XscnPreviewScene
     // The scene with no script: each node's script removed, its values and instance nulled where they name a removed
     // resource, its paths that leave the scene emptied and its animation stopped, no connection, and no tag field the model
     // does not hold.
-    private static TscnScene StrippedScene(TscnScene scene, RemovedResources removed)
+    private static TscnDocument StrippedScene(TscnDocument document, RemovedResources removed)
     {
         // The text loader parses a node's instance= as a value too, a Resource() path loading as it is parsed.
         ImmutableArray<TscnNode> nodes =
         [
-            .. scene
+            .. document
                 .Nodes.Select(Stilled)
                 .Select(node => node with { Instance = node.Instance is { } instance ? Nulled(instance, removed) : null, Extra = [] })
                 .Select(WithoutRecovery),
         ];
-        return scene with
+        return document with
         {
             // The root is the node with no parent.
             Nodes =
@@ -302,7 +304,7 @@ internal static class XscnPreviewScene
             // A connection calls any method of a node, and some built-in ones load a file, scripts included
             // (Node::_duplicate, scene/main/node.cpp), so which nodes lost a script does not say which are safe.
             Connections = [],
-            Editables = [.. scene.Editables.Select(editable => editable with { Extra = [] })],
+            Editables = [.. document.Editables.Select(editable => editable with { Extra = [] })],
         };
     }
 

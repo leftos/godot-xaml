@@ -93,7 +93,9 @@ public static partial class TscnReader
                 ExtResources = [.. _extResources],
                 SubResources = [.. _subResources],
                 ResourceProperties = [.. _resourceProperties],
-                MainScene = _main.ToScene(),
+                Nodes = [.. _main.Nodes],
+                Connections = [.. _main.Connections],
+                Editables = [.. _main.Editables],
             };
         }
 
@@ -363,13 +365,5 @@ public static partial class TscnReader
         public List<TscnConnection> Connections { get; } = [];
 
         public List<TscnEditable> Editables { get; } = [];
-
-        public TscnScene ToScene() =>
-            new()
-            {
-                Nodes = [.. Nodes],
-                Connections = [.. Connections],
-                Editables = [.. Editables],
-            };
     }
 }

@@ -56,7 +56,6 @@
 - **Latest-wins**: the preview server keeps one pending render per connection and document; a newer request supersedes an older one, which answers the cancelled error.
 - **Left file**: a file `convert --project` keeps as text because Godot loads it before any addon (`StartupFiles`).
 - **`macos-signing` environment**: the GitHub environment that alone holds the `MACOS_*` signing secrets; only `main` and `v*` tags may deploy to it, which relies on the ruleset "Release tags: owner only" (only the admin creates, updates or deletes a `v*` tag). Only the `sign-macos` job of `build-server.yml` names it.
-- **Main scene**: a `.tscn`'s own node, connection and editable sections, held as the `TscnScene` in `TscnDocument.MainScene`.
 - **Marker**: the `x:Godot="<major>.<minor>"` attribute on the root of an `.xscn` or `.xres`, naming the Godot version whose metadata the writer wrote the file with (`XscnDocument.Godot`).
 - **Metadata dump**: the tool in `tools/metadata-dump/` that walks `ClassDB` in a headless Godot run and writes the metadata file.
 - **Metadata file**: `metadata/godot-<major>.<minor>.json`, the per-Godot-version file of every class's own properties (Godot name, type, enum or flags type, hint, default), the defaults it changes for inherited properties (`defaultOverrides`), enums and, for `Control` and `Window` classes, the theme-override items (name, type, hint), dumped from `ClassDB`, so tools outside Godot know what the backing integers mean. C# names are computed by the core, not stored.

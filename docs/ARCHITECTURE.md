@@ -283,7 +283,7 @@ Each component gets an entry here in the commit that adds its project.
 
   Enum member names come from `GodotEnumNames` (`Names/`, internal), a port of Godot's enum naming in `bindings_generator.cpp`: shared prefix stripping, the FLAG/FLAGS and digit rules, and the global `Error` enum's forced prefix.
 - **Fixture generator** (`tools/value-fixtures/`): a headless Godot 4.7.2 project that writes `tests/fixtures/values/{canonical,loose,floats,format4}/`, Godot's own bytes, never edited by hand. It shares no files with the C# core.
-- **Tscn** (`src/GodotXaml.Core/Tscn/`, namespace `GodotXaml.Core.Tscn`): the `.tscn`/`.tres` document model. `TscnReader.Read` gives a `TscnDocument` (header, ext and sub resources, resource properties, and `MainScene`, the file's own `TscnScene` of nodes, connections and editables, which `Nodes`, `Connections` and `Editables` project) with values as `GodotValue`s; `TscnWriter.Write` writes it back byte-identical for files Godot 4.7.2 wrote.
+- **Tscn** (`src/GodotXaml.Core/Tscn/`, namespace `GodotXaml.Core.Tscn`): the `.tscn`/`.tres` document model. `TscnReader.Read` gives a `TscnDocument` (header, ext and sub resources, resource properties, and the scene's `Nodes`, `Connections` and `Editables`) with values as `GodotValue`s; `TscnWriter.Write` writes it back byte-identical for files Godot 4.7.2 wrote.
 
   `TscnWriter.FormatOf` picks format 3 or 4 as Godot's saver does. `TscnDocument.NewExtResourceId` and `NewSubResourceId` mint ids from a caller's seed in Godot's id alphabet.
 

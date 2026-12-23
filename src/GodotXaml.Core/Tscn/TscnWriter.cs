@@ -36,7 +36,7 @@ public static class TscnWriter
         }
         else
         {
-            WriteNodes(context, document.MainScene);
+            WriteNodes(context, document);
         }
 
         return context.Text.ToString();
@@ -48,12 +48,7 @@ public static class TscnWriter
     {
         bool resource = document.Kind == TscnKind.Resource;
         (string Field, bool Present)[] misplaced = resource
-            ?
-            [
-                ("Nodes", !document.MainScene.Nodes.IsEmpty),
-                ("Connections", !document.MainScene.Connections.IsEmpty),
-                ("Editables", !document.MainScene.Editables.IsEmpty),
-            ]
+            ? [("Nodes", !document.Nodes.IsEmpty), ("Connections", !document.Connections.IsEmpty), ("Editables", !document.Editables.IsEmpty)]
             : [("ResourceProperties", !document.ResourceProperties.IsEmpty)];
         foreach ((string field, bool present) in misplaced)
         {
@@ -86,12 +81,16 @@ public static class TscnWriter
         return quote ? "\"" + GodotStringEscape.CEscapeMultiline(name) + "\"" : name;
     }
 
+    // The values the saver's format-4 check reads: sub-resource, resource and node properties, node instances and
+    // connection binds.
     private static IEnumerable<GodotValue> AllValues(TscnDocument document) =>
         document
             .SubResources.SelectMany(sub => sub.Properties)
             .Concat(document.ResourceProperties)
+            .Concat(document.Nodes.SelectMany(node => node.Properties))
             .Select(property => property.Value)
-            .Concat(document.MainScene.Values());
+            .Concat(document.Nodes.Select(node => node.Instance).OfType<GodotValue>())
+            .Concat(document.Connections.SelectMany(connection => connection.Binds));
 
     // :1800-1820.
     private static void WriteHeader(StringBuilder text, TscnDocument document, int format)
@@ -140,21 +139,21 @@ public static class TscnWriter
 
     // 4.8 :1721-1866 (4.7.2 :2010-2151): the nodes with a blank line between each, then the connections and the
     // editables, each block after a blank line.
-    private static void WriteNodes(Context context, TscnScene scene)
+    private static void WriteNodes(Context context, TscnDocument document)
     {
-        for (int i = 0; i < scene.Nodes.Length; i++)
+        for (int i = 0; i < document.Nodes.Length; i++)
         {
-            TscnNode node = scene.Nodes[i];
+            TscnNode node = document.Nodes[i];
             context.Text.Append("[node").Append(TscnNodeHeader.Write(node, context.Options)).Append(Extra(node.Extra)).Append("]\n");
             WriteProperties(context, node.Properties);
-            if (i < scene.Nodes.Length - 1)
+            if (i < document.Nodes.Length - 1)
             {
                 context.Text.Append('\n');
             }
         }
 
-        WriteBlock(context.Text, scene.Connections.Select(connection => TscnNodeHeader.Connection(connection, context.Options)));
-        WriteBlock(context.Text, scene.Editables.Select(editable => "[editable " + Escaped("path", editable.Path) + Extra(editable.Extra) + "]"));
+        WriteBlock(context.Text, document.Connections.Select(connection => TscnNodeHeader.Connection(connection, context.Options)));
+        WriteBlock(context.Text, document.Editables.Select(editable => "[editable " + Escaped("path", editable.Path) + Extra(editable.Extra) + "]"));
     }
 
     // :2100-2103, 2146-2149: one blank line before the first line of a block, none between.

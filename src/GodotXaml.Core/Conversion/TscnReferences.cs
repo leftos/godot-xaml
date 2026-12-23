@@ -152,13 +152,13 @@ internal sealed class TscnReferences
         }
 
         CountProperties(document.ResourceProperties, document.Header.Type, null, "[resource]");
-        CountScene(document.MainScene);
+        CountScene(document);
     }
 
     // The scene's node instances, node properties and connection binds.
-    private void CountScene(TscnScene scene)
+    private void CountScene(TscnDocument document)
     {
-        foreach (TscnNode node in scene.Nodes)
+        foreach (TscnNode node in document.Nodes)
         {
             string location = $"[node name=\"{node.Name}\"]";
             if (node.Instance is { } instance)
@@ -169,7 +169,7 @@ internal sealed class TscnReferences
             CountProperties(node.Properties, node.Type, null, location);
         }
 
-        foreach (TscnConnection connection in scene.Connections)
+        foreach (TscnConnection connection in document.Connections)
         {
             string location = $"[connection signal=\"{connection.Signal}\" from=\"{connection.From}\"]";
             foreach (GodotValue bind in connection.Binds)

@@ -64,21 +64,17 @@ public static partial class XscnToTscn
 
             ReportUnusedEntries();
             TscnDocument minted = MintIds(new TscnDocument { Kind = TscnKind.Scene });
-            TscnDocument converted = minted with { MainScene = SceneOf(placed) };
-            return converted with
-            {
-                Header = new TscnHeader { Uid = options.Uid, Format = TscnWriter.FormatOf(converted) },
-            };
-        }
-
-        // The sections the placed scene writes: its nodes, its connections and its editable instances.
-        private TscnScene SceneOf(List<PlacedElement> placed) =>
-            new()
+            TscnDocument converted = minted with
             {
                 Nodes = [.. placed.Where(WritesNode).Select(SceneNode)],
                 Connections = [.. placed.SelectMany(SceneConnections)],
                 Editables = [.. placed.Where(element => element.Element.Editable).Select(element => new TscnEditable { Path = element.Path })],
             };
+            return converted with
+            {
+                Header = new TscnHeader { Uid = options.Uid, Format = TscnWriter.FormatOf(converted) },
+            };
+        }
 
         // An override's path is relative to the instance it is a direct child of (DECISIONS "Overrides inside an
         // instance are named by path"); elsewhere it is reported and taken under its parent all the same.

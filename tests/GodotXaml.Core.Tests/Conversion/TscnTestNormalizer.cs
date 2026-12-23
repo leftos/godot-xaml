@@ -45,22 +45,6 @@ internal static class TscnTestNormalizer
         ImmutableArray<TscnProperty> Properties(ImmutableArray<TscnProperty> properties) =>
             [.. properties.Select(property => property with { Value = Rewrite(property.Value) })];
 
-        TscnScene Scene(TscnScene scene) =>
-            scene with
-            {
-                Nodes =
-                [
-                    .. scene.Nodes.Select(node =>
-                        node with
-                        {
-                            Instance = node.Instance is { } instance ? Rewrite(instance) : null,
-                            Properties = Properties(node.Properties),
-                        }
-                    ),
-                ],
-                Connections = [.. scene.Connections.Select(connection => connection with { Binds = [.. connection.Binds.Select(Rewrite)] })],
-            };
-
         return document with
         {
             ExtResources = [.. document.ExtResources.Select(ext => ext with { Id = extIds.GetValueOrDefault(ext.Id, ext.Id) })],
@@ -75,7 +59,17 @@ internal static class TscnTestNormalizer
                 ),
             ],
             ResourceProperties = Properties(document.ResourceProperties),
-            MainScene = Scene(document.MainScene),
+            Nodes =
+            [
+                .. document.Nodes.Select(node =>
+                    node with
+                    {
+                        Instance = node.Instance is { } instance ? Rewrite(instance) : null,
+                        Properties = Properties(node.Properties),
+                    }
+                ),
+            ],
+            Connections = [.. document.Connections.Select(connection => connection with { Binds = [.. connection.Binds.Select(Rewrite)] })],
         };
     }
 
