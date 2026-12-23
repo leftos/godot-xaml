@@ -20,7 +20,7 @@ Owner ruling on the release: the judge ships alone in this release (GXAML-331 to
 
 Owner ruling on the order: GXAML-306 and GXAML-307 come first in the next release, right after GXAML-294.
 
-Order of work: the rest of GXAML-307; the judge with GXAML-301 and GXAML-302; the guard. One at a time, since all of them edit the same addon files.
+Order of work: the judge with GXAML-301 and GXAML-302; the guard. One at a time, since all of them edit the same addon files.
 
 ## Why translation is contained
 
@@ -139,7 +139,7 @@ All the map's case-table rows, plus one per gap:
 ## Siblings: one structure
 
 - **Judges**: an ordered list run by `Judged` over one document walk: text Godot reads differently, references, classes and `Object()` values (GXAML-306), then strings (GXAML-301, GXAML-302). GXAML-306 goes before strings, because refusing every `Object()` removes the inline-Object include base and every string home inside an `Object()` value.
-- **Build scope**: switches the main translation domain off around `LoadAndInstantiate`, and arms the guard from there until `host.AddChild(viewport)` returns, with a canary at both ends. GXAML-307's `resource_path` registration belongs here; it asks the same thing, what the build left in the editor's cache.
+- **Build scope**: switches the main translation domain off around `LoadAndInstantiate`, and arms the guard from there until `host.AddChild(viewport)` returns, with a canary at both ends.
 - **Show scope** in the server: the private translation domain, and GXAML-307's windows and 3D world.
 
 No abstraction beyond that list and two scope types.
@@ -176,7 +176,7 @@ Each ran on 4.7.2 and 4.8 in a windowed editor, and both engines gave the same a
 
 ## The editor around the preview, measured (GXAML-306, GXAML-307)
 
-Measured in a real editor on Godot 4.7.2 and 4.8 through the preview server; tables, sites and the check outline are in GXAML-307's comments. All four claims of GXAML-307 hold, and more was found:
+Measured in a real editor on Godot 4.7.2 and 4.8 through the preview server; tables and sites are in GXAML-307's comments. All four claims of GXAML-307 hold, and more was found:
 
 - A `resource_path` in the document registers its resource under a project path, and the user's next ordinary scene save writes it out: existing `.tres` files were overwritten and new files created.
 - `RemoteTransform2D`, `RemoteTransform3D` or `BoneAttachment3D` can move nodes of the scene the user has open, and the next save writes the change.
@@ -202,4 +202,4 @@ The values are `Node3DEditor::_load_default_preview_settings`'s and `_preview_se
 - Sky: a procedural sky, top colour (0.385, 0.454, 0.55), ground colour (0.2, 0.169, 0.133), the horizon computed from the two, energy 1.
 - Environment: linear tonemapping, glow on except under the Compatibility renderer, no ambient occlusion, no global illumination.
 
-The editor check must mark the open scene unsaved and save it after the hostile previews, with no garbage collection between: the project files were written at that save, so a check without it passes today.
+Editor check E19 (`check_preview_leaves_project`, `tools/editor-checks/addons/editor_checks/preview_checks.gd`) holds the preview to this in a real editor: it marks the open scene unsaved and saves it after the hostile previews, with no garbage collection between, since the project files are written at that save.

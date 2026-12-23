@@ -1,0 +1,9 @@
+[gd_scene format=3]
+
+[node name="E19" type="Node2D"]
+
+[node name="Victim" type="Node2D" parent="."]
+position = Vector2(10, 20)
+
+[node name="Victim3D" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 2, 3)

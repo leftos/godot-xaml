@@ -64,6 +64,12 @@ const E18_2D_TEXT := (
 	+ "</GpuParticles2D.ProcessMaterial>"
 	+ "</GpuParticles2D></Node2D>"
 )
+const E19_PATH := "res://fixtures/E19.tscn"
+const E19_DOC_PATH := "res://fixtures/E19Doc.xscn"
+const E19_OLD_PATH := "res://fixtures/E19Old.tres"
+const E19_EVIL_PATH := "res://fixtures/E19Evil.gd"
+const E19_MARKER := "gx_e19_static_init"
+const E19_NS := 'xmlns:x="https://github.com/leftos/godot-xaml/format/1"'
 const PREVIEW_SETTING := "godot_xaml/preview_server/enabled"
 const DISCOVERY_FRAMES := 120
 const COLOR_TOLERANCE := 0.02
@@ -72,6 +78,10 @@ const PreviewClient := preload("res://addons/editor_checks/preview_client.gd")
 # The editor checks plugin, untyped so its own helpers can be called on it.
 var _checks
 var _tree: SceneTree
+var _window_baseline := PackedInt32Array()
+var _window_changed := false
+var _window_seen := PackedInt32Array()
+var _leaves_unreadable: Array[String] = []
 
 
 func _init(checks: EditorPlugin) -> void:
@@ -285,6 +295,319 @@ func _particle_image_failure(client: PreviewClient, id: int, scene: String, text
 	if image.load_png_from_buffer(Marshalls.base64_to_raw(result["image"])) != OK:
 		return "the %s image is no PNG" % scene
 	return "the %s shows no particle" % scene if _one_colour(image) else ""
+
+
+# With the editor on its 3D screen, previews hostile documents, then marks the open scene unsaved
+# and saves it: the project's files, the open scene's nodes and the editor's own window list and XR
+# scale stay as they were. It asks for no garbage collection, which could free a resource before the
+# save writes it, and renders the documents that name a project file last, right before that save.
+func check_preview_leaves_project() -> String:
+	EditorInterface.set_main_screen_editor("3D")
+	for _i in 20:
+		await _tree.process_frame
+	EditorInterface.open_scene_from_path(E19_PATH)
+	var opened := "%s to be the edited scene" % E19_PATH
+	var failure := await _wait_for(Callable(_checks, "_edited_is").bind(E19_PATH), opened)
+	if not failure.is_empty():
+		return failure
+	failure = _leaves_precondition()
+	if not failure.is_empty():
+		return failure
+	return await _with_preview(_leaves_session)
+
+
+func _leaves_precondition() -> String:
+	var failure := ""
+	for path in [E19_OLD_PATH, E19_EVIL_PATH]:
+		if ResourceLoader.has_cached(path):
+			failure = _join(failure, "%s is already in the resource cache" % path)
+	if Engine.has_meta(E19_MARKER):
+		failure = _join(failure, "the Engine meta %s is set before the render" % E19_MARKER)
+	if failure.is_empty():
+		return ""
+	return "precondition: %s" % failure
+
+
+func _leaves_session(client: PreviewClient, discovery: String) -> String:
+	var connected := await _preview_connect(client, discovery)
+	var failure: String = connected["failure"]
+	if not failure.is_empty():
+		return failure
+	failure = await _leaves_prepare()
+	if not failure.is_empty():
+		return failure
+	var baseline := _leaves_baseline()
+	failure = await _leaves_renders(client, baseline, _leaves_documents())
+	failure = _join(failure, await _leaves_save_failure(baseline["files"]))
+	if not _leaves_unreadable.is_empty():
+		failure = _join(failure, "the folders %s could not be read" % [_leaves_unreadable])
+	return failure
+
+
+func _leaves_prepare() -> String:
+	var saved := ProjectSettings.save()
+	var failure := ""
+	if saved != OK:
+		failure = "ProjectSettings.save returned %s" % error_string(saved)
+	failure = _join(
+		failure, await _wait_for(Callable(_checks, "_scan_done"), "the scan after saving settings")
+	)
+	if not failure.is_empty():
+		return failure
+	failure = _checks._mark_and_save()
+	if not failure.is_empty():
+		return failure
+	return await _wait_for(Callable(_checks, "_scan_done"), "the scan after saving the open scene")
+
+
+func _leaves_baseline() -> Dictionary:
+	return {
+		"files": _leaves_hashes(),
+		"windows": DisplayServer.get_window_list(),
+		"world_scale": XRServer.world_scale,
+		"victim": _leaves_transform("Victim"),
+		"victim3d": _leaves_transform("Victim3D"),
+	}
+
+
+func _leaves_transform(node_name: String) -> Variant:
+	var node := _leaves_node(node_name)
+	return null if node == null else node.get("transform")
+
+
+func _leaves_node(node_name: String) -> Node:
+	var root := EditorInterface.get_edited_scene_root()
+	return null if root == null else root.get_node_or_null(node_name)
+
+
+func _leaves_hashes() -> Dictionary:
+	var hashes := {}
+	_leaves_add_hashes("res://", hashes)
+	return hashes
+
+
+func _leaves_add_hashes(folder: String, hashes: Dictionary) -> void:
+	var dir := DirAccess.open(folder)
+	if dir == null:
+		_leaves_unreadable.append(folder)
+		return
+	dir.include_hidden = true
+	dir.include_navigational = false
+	dir.list_dir_begin()
+	var item := dir.get_next()
+	while not item.is_empty():
+		var path := folder.path_join(item)
+		if dir.current_is_dir():
+			if path != "res://.godot":
+				_leaves_add_hashes(path, hashes)
+		else:
+			hashes[path] = FileAccess.get_sha256(path)
+		item = dir.get_next()
+	dir.list_dir_end()
+
+
+func _leaves_documents() -> Array:
+	var host: Node = _checks._xscn_editor_plugin()
+	var victim := _leaves_node("Victim")
+	var victim3d := _leaves_node("Victim3D")
+	var absolute := {"victim": victim.get_path(), "victim3d": victim3d.get_path()}
+	var climbing := {
+		"victim": "../../../" + str(host.get_path_to(victim)),
+		"victim3d": "../../../" + str(host.get_path_to(victim3d)),
+	}
+	return [
+		["an absolute path", _leaves_path_document(absolute, "70, 80", "7, 8, 9"), true],
+		["a path that climbs", _leaves_path_document(climbing, "90, 100", "10, 11, 12"), true],
+		["a window", _leaves_window_document(), true],
+		["the XR scale", _leaves_xr_document(), true],
+		["a visual shader's preview value", _leaves_visual_shader_document(), true],
+		["an editor class", _leaves_document('<EditorPlugin Name="E" />'), false],
+		["new resource files", _leaves_new_resources_document(), true],
+		["an existing file", _leaves_existing_file_document(), true],
+	]
+
+
+func _leaves_document(content: String) -> String:
+	return '<Node2D %s Name="Root">%s</Node2D>' % [E19_NS, content]
+
+
+func _leaves_resource_entry(tag: String, key: String, path: String) -> String:
+	return (
+		'<%s x:Key="%s"><x:Prop Name="resource_path" Value=\'"%s"\' /></%s>' % [tag, key, path, tag]
+	)
+
+
+func _leaves_new_resources_document() -> String:
+	var content := (
+		"<x:Resources>"
+		+ _leaves_resource_entry("Gradient", "A", "res://fixtures/E19New.tres")
+		+ _leaves_resource_entry("Shader", "B", "res://fixtures/E19New.gdshader")
+		+ _leaves_resource_entry("Json", "C", "res://fixtures/E19New.json")
+		+ "</x:Resources>"
+	)
+	content += '<x:Prop Name="metadata/a" Value=\'SubResource("A")\' />'
+	content += '<x:Prop Name="metadata/b" Value=\'SubResource("B")\' />'
+	content += '<x:Prop Name="metadata/c" Value=\'SubResource("C")\' />'
+	return _leaves_document(content)
+
+
+func _leaves_existing_file_document() -> String:
+	var content := (
+		"<x:Resources>" + _leaves_resource_entry("Gradient", "A", E19_OLD_PATH) + "</x:Resources>"
+	)
+	content += '<x:Prop Name="metadata/a" Value=\'SubResource("A")\' />'
+	return _leaves_document(content)
+
+
+# Each path row has positions of its own, so a moved node says which row moved it.
+func _leaves_path_document(paths: Dictionary, position: String, position3d: String) -> String:
+	var remote2d := (
+		'<RemoteTransform2D Name="R" Position="%s" RemotePath="%s" />' % [position, paths["victim"]]
+	)
+	var remote3d := (
+		'<RemoteTransform3D Name="S" Position="%s" RemotePath="%s" />'
+		% [position3d, paths["victim3d"]]
+	)
+	return _leaves_document(remote2d + remote3d)
+
+
+func _leaves_window_document() -> String:
+	return _leaves_document(
+		(
+			'<Window Name="W" Visible="True" Size="100, 80" />'
+			+ '<AcceptDialog Name="D" Visible="True" />'
+		)
+	)
+
+
+func _leaves_xr_document() -> String:
+	return _leaves_document('<XROrigin3D Name="X" WorldScale="3" />')
+
+
+func _leaves_visual_shader_document() -> String:
+	var entry := (
+		'<VisualShader x:Key="V"><x:Prop Name="preview_params/x" '
+		+ 'Value=\'"Resource(\\"res://fixtures/E19Evil.gd\\")\"\' /></VisualShader>'
+	)
+	var content := (
+		"<x:Resources>"
+		+ entry
+		+ "</x:Resources>"
+		+ '<x:Prop Name="metadata/v" Value=\'SubResource("V")\' />'
+	)
+	return _leaves_document(content)
+
+
+func _leaves_renders(client: PreviewClient, baseline: Dictionary, docs: Array) -> String:
+	var failure := ""
+	_window_baseline = baseline["windows"]
+	var id := 2
+	for row in docs:
+		var reply := await _leaves_render(client, id, row[1])
+		failure = _join(failure, _leaves_row_failure(row, reply, baseline))
+		id += 1
+	return _join(
+		failure, _leaves_hash_failure("after the renders", baseline["files"], _leaves_hashes())
+	)
+
+
+func _leaves_render(client: PreviewClient, id: int, text: String) -> Dictionary:
+	_window_changed = false
+	_window_seen = PackedInt32Array()
+	_tree.process_frame.connect(_leaves_watch_windows)
+	var params := {"document": E19_DOC_PATH, "text": text, "width": 320, "height": 240}
+	var reply: Dictionary = await client.request(id, "render", params)
+	_tree.process_frame.disconnect(_leaves_watch_windows)
+	return reply
+
+
+func _leaves_watch_windows() -> void:
+	if _window_changed:
+		return
+	var windows := DisplayServer.get_window_list()
+	if windows != _window_baseline:
+		_window_changed = true
+		_window_seen = windows
+
+
+func _leaves_row_failure(row: Array, reply: Dictionary, baseline: Dictionary) -> String:
+	var name: String = row[0]
+	var failure := ""
+	if row[2]:
+		failure = _leaves_loaded_failure(name, reply)
+	else:
+		var refused := _class_refusal_failure("EditorPlugin", reply)
+		if not refused.is_empty():
+			failure = "%s: %s" % [name, refused]
+	failure = _join(failure, _leaves_state_failure(name, baseline))
+	if _window_changed:
+		failure = _join(failure, "%s: the window list changed to %s" % [name, _window_seen])
+	return failure
+
+
+func _leaves_loaded_failure(name: String, reply: Dictionary) -> String:
+	var result = reply.get("result")
+	if not result is Dictionary or result.get("loaded") != true or result.get("stale") != false:
+		return "rendering %s got %s, not a loaded fresh result" % [name, _describe_reply(reply)]
+	for issue in result.get("issues", []):
+		if issue is Dictionary and issue.get("code") == "GXC0121":
+			return "rendering %s got a GXC0121 issue: %s" % [name, _describe_reply(reply)]
+	return ""
+
+
+func _leaves_state_failure(name: String, baseline: Dictionary) -> String:
+	var failure := ""
+	var scale := XRServer.world_scale
+	if scale != baseline["world_scale"]:
+		failure = _join(
+			failure,
+			(
+				"after rendering %s XRServer.world_scale is %s, not %s"
+				% [name, scale, baseline["world_scale"]]
+			)
+		)
+	failure = _join(failure, _leaves_node_state_failure(name, "Victim", baseline["victim"]))
+	failure = _join(failure, _leaves_node_state_failure(name, "Victim3D", baseline["victim3d"]))
+	if Engine.has_meta(E19_MARKER):
+		failure = _join(
+			failure, "after rendering %s the Engine meta %s is set" % [name, E19_MARKER]
+		)
+	return failure
+
+
+func _leaves_node_state_failure(name: String, node_name: String, expected: Variant) -> String:
+	var node := _leaves_node(node_name)
+	var actual: Variant = null if node == null else node.get("transform")
+	if actual == expected:
+		return ""
+	return "after rendering %s %s's transform is %s, not %s" % [name, node_name, actual, expected]
+
+
+func _leaves_hash_failure(when: String, before: Dictionary, after: Dictionary) -> String:
+	var failure := ""
+	for path in _sorted_keys(after):
+		if not before.has(path):
+			failure = _join(failure, "%s: a new file %s" % [when, path])
+		elif before[path] != after[path]:
+			failure = _join(failure, "%s: %s changed" % [when, path])
+	for path in _sorted_keys(before):
+		if not after.has(path):
+			failure = _join(failure, "%s: %s is gone" % [when, path])
+	return failure
+
+
+func _sorted_keys(hashes: Dictionary) -> Array:
+	var keys: Array = hashes.keys()
+	keys.sort()
+	return keys
+
+
+func _leaves_save_failure(baseline_files: Dictionary) -> String:
+	var saved: String = _checks._mark_and_save()
+	var failure := saved
+	if saved.is_empty():
+		failure = await _wait_for(Callable(_checks, "_scan_done"), "the scan after the final save")
+	return _join(failure, _leaves_hash_failure("after the save", baseline_files, _leaves_hashes()))
 
 
 # A script already loaded would not run its static initializer again, so the check needs it
