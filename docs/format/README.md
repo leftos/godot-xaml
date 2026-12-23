@@ -100,6 +100,8 @@ A property is an attribute named by the property's C# name. Its type, from the m
 
 A property is written whatever its value, a default included; only `layout_mode` under a Container is left out, since the parent decides it.
 
+A capitalised attribute or property element that names no property of a known class, on an element with no script, is kept and warned about (`GX0124`), since Godot ignores it. A signal's name, a dotted name and anything on a placeholder (`x:InstancePlaceholder`) are not.
+
 ### Properties on an element of unknown class
 
 On an instanced scene, an `x:Override`, or a tag the metadata does not know, the core cannot know the node's class without opening another file. A property there is typed by its C# name across every Godot class:

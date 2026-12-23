@@ -131,10 +131,10 @@ public sealed class ProjectTests : IDisposable
         await server.OpenAsync(SceneUri("Unmarked.xscn"), 1, Scene(null));
         PublishDiagnosticsParams plain = await server.NextAsync(server.Published, "the unmarked file's publish");
 
-        // 4.8's metadata has no Label.text, so Text is an unknown property whose value does not read as Godot value text.
-        LspDiagnostic unknown = Assert.Single(marked.Diagnostics);
-        Assert.Equal(XscnCodes.InvalidValue, unknown.Code);
-        Assert.Contains("Unexpected identifier 'a'", unknown.Message, StringComparison.Ordinal);
+        // 4.8's metadata has no Label.text, so Text is an unknown property: unnamed without a script, and its value
+        // does not read as Godot value text.
+        Assert.Equal([XscnCodes.UnnamedProperty, XscnCodes.InvalidValue], marked.Diagnostics.Select(d => d.Code));
+        Assert.Contains("Unexpected identifier 'a'", marked.Diagnostics[1].Message, StringComparison.Ordinal);
 
         // The same file with no marker keeps the project's 4.7, where Text is a String property.
         Assert.Empty(plain.Diagnostics);
@@ -171,9 +171,9 @@ public sealed class ProjectTests : IDisposable
         await server.OpenAsync(SceneUri("Two.xscn"), 1, Scene("4.9"));
         PublishDiagnosticsParams second = await server.NextAsync(server.Published, "the second file's publish");
 
-        // Both read with 4.8, the newest the server carries: Text is unknown to it.
-        Assert.Equal(XscnCodes.InvalidValue, Assert.Single(first.Diagnostics).Code);
-        Assert.Equal(XscnCodes.InvalidValue, Assert.Single(second.Diagnostics).Code);
+        // Both read with 4.8, the newest the server carries: Text is an unknown property there.
+        Assert.Equal([XscnCodes.UnnamedProperty, XscnCodes.InvalidValue], first.Diagnostics.Select(d => d.Code));
+        Assert.Equal([XscnCodes.UnnamedProperty, XscnCodes.InvalidValue], second.Diagnostics.Select(d => d.Code));
         Assert.Equal(0, await server.ShutdownAndDrainAsync());
 
         ShowMessageParams shown = Assert.Single(ServerHarness.Remaining(server.Shown));

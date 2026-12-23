@@ -267,6 +267,7 @@ internal static class DiagnosticLinks
         [XscnCodes.MalformedGodotMarker] = "gx0121-malformed-xgodot",
         [XscnCodes.NeedsNewerGodot] = "gx0122-needs-a-newer-godot",
         [XscnCodes.SecondScene] = "gx0123-second-xscene",
+        [XscnCodes.UnnamedProperty] = "gx0124-unknown-property",
     }.ToFrozenDictionary(StringComparer.Ordinal);
 
     /// <summary>The link to a code's heading, or to the reference itself for a code it does not know.</summary>

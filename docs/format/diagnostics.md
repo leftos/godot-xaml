@@ -170,6 +170,14 @@ Error. `x:Scene needs Godot 4.8 or later; this file is read with Godot 4.7's met
 
 Error. `a second x:Scene; a scene has one` A scene's root node holds at most one `x:Scene` element. Merge the two into one.
 
+### GX0124 Unknown property
+
+Warning. `Godot 4.8's AnimationNodeBlendSpace2D has no property Triangles, and the element has no script, so Godot ignores it.` An element of a known class, with no script, has a capitalised attribute or property element that names no property of the class under the file's Godot version. A property the engine cannot find is set only by a script; with no script, Godot ignores it, and the property is kept as written.
+
+A signal's name and a dotted name are not reported, nor is anything on a placeholder (`x:InstancePlaceholder`), where Godot sets the property on the instanced scene.
+
+For example `<AnimationNodeBlendSpace2D Triangles="PackedInt32Array(0, 1, 2)" />` read with Godot 4.8's metadata, where the class has only `triangles`. Write the right name (here `triangles` under 4.8, or `Triangles` under 4.7), or set `Script="res://…"` when a script declares the property.
+
 ## Conversion to `.xscn`: `GXC00xx`
 
 Reported when a `.tscn` or `.tres` is converted forward, by `godot-xaml convert` and by the editor's saver.

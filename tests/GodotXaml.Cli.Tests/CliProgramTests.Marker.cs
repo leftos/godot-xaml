@@ -10,7 +10,7 @@ namespace GodotXaml.Cli.Tests;
 public sealed partial class CliProgramTests
 {
     // A Label whose Text attribute only the newest carried version types: the older one's metadata is the bundled file
-    // without Label's text property, so Text is a script property with no type and its value is not Godot value text.
+    // without Label's text property, so Text is an unnamed property with no type and its value is not Godot value text.
     private const string TextScene = "<Label Name=\"Root\" Text=\"a\" />";
     private const string Older = "4.6";
     private const string NewestCarried = "4.7";
@@ -28,10 +28,12 @@ public sealed partial class CliProgramTests
         RunResult run = RunWith(versions, "check", marked, unmarked);
 
         Assert.Equal(1, run.ExitCode);
-        Assert.Equal(2, run.Lines.Length);
+        Assert.Equal(3, run.Lines.Length);
         Assert.StartsWith($"{marked}(1,", run.Lines[0], StringComparison.Ordinal);
-        Assert.Contains("error GX0105", run.Lines[0], StringComparison.Ordinal);
-        Assert.Equal("2 file(s) checked, 1 error(s), 0 warning(s)", run.Lines[1]);
+        Assert.Contains("warning GX0124", run.Lines[0], StringComparison.Ordinal);
+        Assert.StartsWith($"{marked}(1,", run.Lines[1], StringComparison.Ordinal);
+        Assert.Contains("error GX0105", run.Lines[1], StringComparison.Ordinal);
+        Assert.Equal("2 file(s) checked, 1 error(s), 1 warning(s)", run.Lines[2]);
     }
 
     [Fact]
@@ -101,10 +103,12 @@ public sealed partial class CliProgramTests
         RunResult run = Run("check", file, "--metadata", metadata);
 
         Assert.Equal(1, run.ExitCode);
-        Assert.Equal(2, run.Lines.Length);
+        Assert.Equal(3, run.Lines.Length);
         Assert.StartsWith($"{file}(1,", run.Lines[0], StringComparison.Ordinal);
-        Assert.Contains("error GX0105", run.Lines[0], StringComparison.Ordinal);
-        Assert.Equal("1 file(s) checked, 1 error(s), 0 warning(s)", run.Lines[1]);
+        Assert.Contains("warning GX0124", run.Lines[0], StringComparison.Ordinal);
+        Assert.StartsWith($"{file}(1,", run.Lines[1], StringComparison.Ordinal);
+        Assert.Contains("error GX0105", run.Lines[1], StringComparison.Ordinal);
+        Assert.Equal("1 file(s) checked, 1 error(s), 1 warning(s)", run.Lines[2]);
     }
 
     [Fact]
@@ -116,10 +120,12 @@ public sealed partial class CliProgramTests
         RunResult run = RunWith(versions, "convert", file);
 
         Assert.Equal(1, run.ExitCode);
-        Assert.Equal(2, run.Lines.Length);
+        Assert.Equal(3, run.Lines.Length);
         Assert.StartsWith($"{file}(1,", run.Lines[0], StringComparison.Ordinal);
-        Assert.Contains("error GX0105", run.Lines[0], StringComparison.Ordinal);
-        Assert.Equal("0 converted, 0 refused, 1 error(s), 0 warning(s)", run.Lines[1]);
+        Assert.Contains("warning GX0124", run.Lines[0], StringComparison.Ordinal);
+        Assert.StartsWith($"{file}(1,", run.Lines[1], StringComparison.Ordinal);
+        Assert.Contains("error GX0105", run.Lines[1], StringComparison.Ordinal);
+        Assert.Equal("0 converted, 0 refused, 1 error(s), 1 warning(s)", run.Lines[2]);
         Assert.False(File.Exists(Path.ChangeExtension(file, ".tscn")));
     }
 
@@ -154,10 +160,12 @@ public sealed partial class CliProgramTests
         RunResult run = RunWith(versions, "check", file);
 
         Assert.Equal(1, run.ExitCode);
-        Assert.Equal(2, run.Lines.Length);
+        Assert.Equal(3, run.Lines.Length);
         Assert.StartsWith($"{file}(1,", run.Lines[0], StringComparison.Ordinal);
-        Assert.Contains("error GX0105", run.Lines[0], StringComparison.Ordinal);
-        Assert.Equal("1 file(s) checked, 1 error(s), 0 warning(s)", run.Lines[1]);
+        Assert.Contains("warning GX0124", run.Lines[0], StringComparison.Ordinal);
+        Assert.StartsWith($"{file}(1,", run.Lines[1], StringComparison.Ordinal);
+        Assert.Contains("error GX0105", run.Lines[1], StringComparison.Ordinal);
+        Assert.Equal("1 file(s) checked, 1 error(s), 1 warning(s)", run.Lines[2]);
     }
 
     [Fact]
@@ -241,13 +249,14 @@ public sealed partial class CliProgramTests
         RunResult run = RunWith(versions, "check", file);
 
         Assert.Equal(1, run.ExitCode);
-        Assert.Equal(3, run.Lines.Length);
+        Assert.Equal(4, run.Lines.Length);
         Assert.Equal(
             $"{file}: warning GXT0004: written with Godot {Unknown}'s metadata, which this tool does not carry; " + $"reading it with {Older}'s",
             run.Lines[0]
         );
-        Assert.Contains("error GX0105", run.Lines[1], StringComparison.Ordinal);
-        Assert.Equal("1 file(s) checked, 1 error(s), 1 warning(s)", run.Lines[2]);
+        Assert.Contains("warning GX0124", run.Lines[1], StringComparison.Ordinal);
+        Assert.Contains("error GX0105", run.Lines[2], StringComparison.Ordinal);
+        Assert.Equal("1 file(s) checked, 1 error(s), 2 warning(s)", run.Lines[3]);
     }
 
     [Fact]

@@ -85,7 +85,8 @@ internal sealed partial class XscnTreeReader
         string raw = attribute.Value ?? "";
         string decoded = XmlText.DecodeAttribute(raw);
         string prefix = attribute.NameNode?.Prefix ?? "";
-        return new AttributeText(prefix, attribute.NameNode?.LocalName ?? "", decoded, SpanOf(attribute), new TextSpan(start, raw.Length));
+        TextSpan nameSpan = attribute.NameNode is { } name ? SpanOf(name) : SpanOf(attribute);
+        return new AttributeText(prefix, attribute.NameNode?.LocalName ?? "", decoded, SpanOf(attribute), new TextSpan(start, raw.Length), nameSpan);
     }
 
     // The root's namespace declarations were read before everything else, so they are skipped here, unread.
@@ -129,8 +130,53 @@ internal sealed partial class XscnTreeReader
         }
         else
         {
-            XscnResolvedProperty property = names.Resolve(parts.Class, attribute.LocalName);
-            parts.Properties.Add(new XscnProperty(property.GodotName, ReadValue(attribute, property.Type)));
+            ReadProperty(parts, attribute);
+        }
+    }
+
+    // An attribute a class has no property for is a script property; a capitalised name is likely a typo, noted until the
+    // element's content is read, since a script declared later sets it.
+    private void ReadProperty(ElementParts parts, AttributeText attribute)
+    {
+        XscnResolvedProperty property = ResolveProperty(parts, attribute.LocalName, attribute.NameSpan);
+        parts.Properties.Add(new XscnProperty(property.GodotName, ReadValue(attribute, property.Type)));
+    }
+
+    private XscnResolvedProperty ResolveProperty(ElementParts parts, string name, TextSpan span)
+    {
+        if (MayBeUnnamedProperty(parts.Class, name))
+        {
+            parts.Unnamed.Add((name, span));
+        }
+
+        return names.Resolve(parts.Class, name);
+    }
+
+    // A capitalised name no property of the class has is likely a typo Godot drops silently; a lowercase name may be a
+    // dynamic property a script reads, and a dotted one is a theme override family or metadata.
+    private bool MayBeUnnamedProperty(GodotClassInfo? cls, string name) =>
+        cls is not null
+        && name.Length > 0
+        && char.IsUpper(name[0])
+        && !name.Contains('.', StringComparison.Ordinal)
+        && SignalAttribute(cls, name) is null
+        && metadata.FindPropertyByCSharpName(cls, name) is null
+        && metadata.FindProperty(cls, name) is null;
+
+    // A script can be given as Script=, x:Prop Name="script" or a script property element anywhere in the element, so the
+    // check waits until the content is read. An instance placeholder keeps every property for the instanced scene's root,
+    // whose script may declare it.
+    private void ReportUnnamed(ElementParts parts)
+    {
+        if (parts.Class is not { } cls || parts.InstancePlaceholder is not null || parts.Properties.Any(p => p.GodotName == "script"))
+        {
+            return;
+        }
+
+        foreach ((string name, TextSpan span) in parts.Unnamed)
+        {
+            string message = $"Godot {metadata.Version}'s {cls.Name} has no property {name}, and the element has no script, so Godot ignores it.";
+            diagnostics.Add(new XscnDiagnostic(XscnCodes.UnnamedProperty, XscnSeverity.Warning, message, span));
         }
     }
 
@@ -289,5 +335,6 @@ internal sealed partial class XscnTreeReader
     /// <param name="Value">The value, its references decoded.</param>
     /// <param name="Span">The whole attribute.</param>
     /// <param name="ValueSpan">The value's text between the quotes.</param>
-    private sealed record AttributeText(string Prefix, string LocalName, string Value, TextSpan Span, TextSpan ValueSpan);
+    /// <param name="NameSpan">The attribute's name, without its value.</param>
+    private sealed record AttributeText(string Prefix, string LocalName, string Value, TextSpan Span, TextSpan ValueSpan, TextSpan NameSpan);
 }

@@ -82,6 +82,7 @@ A line break inside a value is `&#10;`.
 | GX0112 | Bad property element | Name it `<ParentTag.Property>` and give it one resource |
 | GX0122 | `x:Scene` or a scene inside a `PackedScene` in a file read with Godot older than 4.8 | Remove it, or move the project to 4.8 with `godot-xaml upgrade` |
 | GX0123 | A second `x:Scene` | Merge them into one |
+| GX0124 | A capitalised name that is no property of the class, on an element with no script (warning) | Fix the name, or set `Script` if a script declares it |
 | GXC0102 | `{Key}` names no `x:Resources` entry; shown on a Godot load, not by `check` | Add the entry or fix the key |
 | GXP0006 | A path a script builds was not rewritten | Edit the script by hand |
 | GXT0006 | `upgrade`: a file's `x:Godot` marker differs from `--from` | Fix or drop `--from` |

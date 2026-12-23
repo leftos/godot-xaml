@@ -1,3 +1,4 @@
+using GodotXaml.Core.Diagnostics;
 using GodotXaml.Core.Metadata;
 using GodotXaml.Core.Tests.Values;
 using GodotXaml.Core.Values;
@@ -9,6 +10,7 @@ public sealed class XscnParserTests
 {
     private const string X = "xmlns:x=\"https://github.com/leftos/godot-xaml/format/1\"";
     private static readonly GodotMetadata Real = GodotMetadata.Load(RepoFiles.PathOf("metadata", "godot-4.7.json"));
+    private static readonly GodotMetadata Bundled48 = GodotMetadata.LoadBundled("4.8");
 
     [Fact]
     public void TheRootDeclaresItsSceneNamespaces()
@@ -626,6 +628,209 @@ public sealed class XscnParserTests
         Assert.Equal(new XscnSceneType("res://base.tscn"), root.Type);
         Assert.Equal("R", root.Name);
         Assert.Equal("Extra", ChildNode(root, 0).Name);
+    }
+
+    [Fact]
+    public void ACSharpNameNoPropertyHasWarnsWithoutAScript()
+    {
+        const string Text = $"""<AnimationNodeBlendSpace2D {X} x:Godot="4.8" Triangles="PackedInt32Array(0, 1, 2)" />""";
+        XscnParseResult result = XscnParser.Parse(Text, XscnDocumentKind.Resource, Bundled48);
+
+        XscnDiagnostic diagnostic = Assert.Single(result.Diagnostics);
+        Assert.Equal(("GX0124", XscnSeverity.Warning), (diagnostic.Code, diagnostic.Severity));
+        Assert.Equal("Triangles", Text.Substring(diagnostic.Span.Start, diagnostic.Span.Length));
+        Assert.Equal(
+            "Godot 4.8's AnimationNodeBlendSpace2D has no property Triangles, and the element has no script, so Godot ignores it.",
+            diagnostic.Message
+        );
+        Assert.False(result.HasErrors);
+        Assert.Equal("Triangles", Assert.Single(Assert.IsType<XscnResource>(result.Document.Root).Properties).GodotName);
+    }
+
+    [Theory]
+    [InlineData("<Node2D " + X + " x:Godot=\"4.8\" Name=\"Root\" Triangles=\"1\" />", "Triangles")]
+    [InlineData(
+        "<Control "
+            + X
+            + " x:Godot=\"4.8\" Name=\"Root\"><x:Resources>"
+            + "<AnimationNodeBlendSpace2D x:Key=\"Blend\" Triangles=\"PackedInt32Array(0, 1, 2)\" />"
+            + "</x:Resources></Control>",
+        "Triangles"
+    )]
+    [InlineData(
+        "<PanelContainer "
+            + X
+            + " x:Godot=\"4.8\" Name=\"Root\"><PanelContainer.ThemeOverrideStyles.panel>"
+            + "<StyleBoxFlat BogusProp=\"1\" /></PanelContainer.ThemeOverrideStyles.panel></PanelContainer>",
+        "BogusProp"
+    )]
+    [InlineData("<Control " + X + " x:Godot=\"4.8\" Name=\"Root\"><x:Scene BogusProp=\"1\" /></Control>", "BogusProp")]
+    [InlineData(
+        "<Control "
+            + X
+            + " x:Godot=\"4.8\" Name=\"Root\"><x:Resources><PackedScene x:Key=\"P\">"
+            + "<Node2D Name=\"Inner\" Triangles=\"1\" /></PackedScene></x:Resources></Control>",
+        "Triangles"
+    )]
+    public void ACSharpNameNoPropertyOnEachElementKindWarns(string text, string name)
+    {
+        XscnParseResult result = XscnParser.Parse(text, XscnDocumentKind.Scene, Bundled48);
+
+        XscnDiagnostic diagnostic = Assert.Single(result.Diagnostics);
+        Assert.Equal(("GX0124", XscnSeverity.Warning), (diagnostic.Code, diagnostic.Severity));
+        Assert.Equal(name, text.Substring(diagnostic.Span.Start, diagnostic.Span.Length));
+        Assert.False(result.HasErrors);
+    }
+
+    [Fact]
+    public void APropertyElementNamingNoPropertyWarns()
+    {
+        const string Text =
+            $"""<AnimationNodeBlendSpace2D {X} x:Godot="4.8" Name="Blend">"""
+            + """<AnimationNodeBlendSpace2D.Triangles><Resource /></AnimationNodeBlendSpace2D.Triangles>"""
+            + "</AnimationNodeBlendSpace2D>";
+        XscnParseResult result = XscnParser.Parse(Text, XscnDocumentKind.Scene, Bundled48);
+
+        XscnDiagnostic diagnostic = Assert.Single(result.Diagnostics);
+        Assert.Equal(("GX0124", XscnSeverity.Warning), (diagnostic.Code, diagnostic.Severity));
+        Assert.Equal("AnimationNodeBlendSpace2D.Triangles", Text.Substring(diagnostic.Span.Start, diagnostic.Span.Length));
+        XscnProperty property = Assert.Single(Assert.IsType<XscnNode>(result.Document.Root).Properties);
+        Assert.Equal("Triangles", property.GodotName);
+        Assert.IsType<XscnInline>(property.Value);
+    }
+
+    [Fact]
+    public void AScriptAttributeSilencesACSharpNameNoProperty()
+    {
+        const string Text = $"""<AnimationNodeBlendSpace2D {X} x:Godot="4.8" Script="res://s.gd" Triangles="PackedInt32Array(0, 1, 2)" />""";
+        XscnParseResult result = XscnParser.Parse(Text, XscnDocumentKind.Resource, Bundled48);
+
+        Assert.Empty(result.Diagnostics);
+        Assert.Contains(Assert.IsType<XscnResource>(result.Document.Root).Properties, p => p.GodotName == "Triangles");
+    }
+
+    [Fact]
+    public void AnOlderVersionWithThePropertyIsSilent()
+    {
+        const string Text = $"""<AnimationNodeBlendSpace2D {X} x:Godot="4.7" Triangles="PackedInt32Array(0, 1, 2)" />""";
+        XscnParseResult result = XscnParser.Parse(Text, XscnDocumentKind.Resource, Real);
+
+        Assert.Empty(result.Diagnostics);
+        Assert.Equal("triangles", Assert.Single(Assert.IsType<XscnResource>(result.Document.Root).Properties).GodotName);
+    }
+
+    [Fact]
+    public void ALowercaseNameIsSilent()
+    {
+        const string Text = $"""<AnimationNodeBlendSpace2D {X} x:Godot="4.8" triangles="PackedInt32Array(0, 1, 2)" />""";
+        XscnParseResult result = XscnParser.Parse(Text, XscnDocumentKind.Resource, Bundled48);
+
+        Assert.Empty(result.Diagnostics);
+        Assert.Equal("triangles", Assert.Single(Assert.IsType<XscnResource>(result.Document.Root).Properties).GodotName);
+    }
+
+    [Fact]
+    public void APropChildSettingScriptSilencesACSharpNameNoProperty()
+    {
+        const string Text =
+            $"""<AnimationNodeBlendSpace2D {X} x:Godot="4.8" Name="Blend" Triangles="PackedInt32Array(0, 1, 2)">"""
+            + """<x:Prop Name="script" Value='Resource("res://s.gd")' /></AnimationNodeBlendSpace2D>""";
+        XscnParseResult result = XscnParser.Parse(Text, XscnDocumentKind.Scene, Bundled48);
+
+        Assert.Empty(result.Diagnostics);
+    }
+
+    [Fact]
+    public void AScriptPropertyElementSilencesACSharpNameNoProperty()
+    {
+        const string Text =
+            $"""<AnimationNodeBlendSpace2D {X} x:Godot="4.8" Name="Blend" Triangles="PackedInt32Array(0, 1, 2)">"""
+            + """<AnimationNodeBlendSpace2D.script><GDScript /></AnimationNodeBlendSpace2D.script>"""
+            + "</AnimationNodeBlendSpace2D>";
+        XscnParseResult result = XscnParser.Parse(Text, XscnDocumentKind.Scene, Bundled48);
+
+        Assert.Empty(result.Diagnostics);
+    }
+
+    [Fact]
+    public void AnUnknownClassIsSilent()
+    {
+        const string Text = $"""<Control {X} x:Godot="4.8" Name="Root"><GdextClass Name="Child" Triangles="1" /></Control>""";
+        XscnParseResult result = XscnParser.Parse(Text, XscnDocumentKind.Scene, Bundled48);
+
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code == XscnCodes.UnnamedProperty);
+        Assert.Contains(result.Diagnostics, d => d.Code == XscnCodes.UnknownClass);
+    }
+
+    [Fact]
+    public void AnInstanceIsSilent()
+    {
+        const string Text =
+            $"""<Control {X} x:Godot="4.8" Name="Root"><x:Instance Name="I" Scene="res://modal.xscn" """
+            + """Triangles="PackedInt32Array(0, 1, 2)" /></Control>""";
+        XscnParseResult result = XscnParser.Parse(Text, XscnDocumentKind.Scene, Bundled48);
+
+        Assert.Empty(result.Diagnostics);
+    }
+
+    [Fact]
+    public void AnOverrideIsSilent()
+    {
+        const string Text =
+            $"""<Control {X} x:Godot="4.8" Name="Root"><x:Instance Name="I" Scene="res://modal.xscn">"""
+            + """<x:Override Path="Panel" Triangles="PackedInt32Array(0, 1, 2)" /></x:Instance></Control>""";
+        XscnParseResult result = XscnParser.Parse(Text, XscnDocumentKind.Scene, Bundled48);
+
+        Assert.Empty(result.Diagnostics);
+    }
+
+    [Theory]
+    [InlineData(
+        "<Control "
+            + X
+            + " Name=\"Root\"><InstancePlaceholder Name=\"Later\" x:InstancePlaceholder=\"res://enemy.tscn\""
+            + " Speed=\"5.0\" /></Control>"
+    )]
+    [InlineData(
+        "<Control "
+            + X
+            + " Name=\"Root\"><InstancePlaceholder Name=\"Later\" Speed=\"5.0\""
+            + " x:InstancePlaceholder=\"res://enemy.tscn\" /></Control>"
+    )]
+    public void AnInstancePlaceholderIsSilentWhateverTheAttributeOrder(string text)
+    {
+        XscnParseResult result = XscnParser.Parse(text, XscnDocumentKind.Scene, Real);
+
+        Assert.Empty(result.Diagnostics);
+    }
+
+    [Fact]
+    public void ASignalNameOnAResourceIsSilent()
+    {
+        XscnParseResult result = XscnParser.Parse($"""<StyleBoxFlat {X} Changed="1" />""", XscnDocumentKind.Resource, Real);
+
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code == XscnCodes.UnnamedProperty);
+    }
+
+    [Fact]
+    public void ASignalNameAsAPropertyElementIsSilent()
+    {
+        const string Text = $"""<Button {X} Name="Root"><Button.Pressed><Resource /></Button.Pressed></Button>""";
+        XscnParseResult result = XscnParser.Parse(Text, XscnDocumentKind.Scene, Real);
+
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code == XscnCodes.UnnamedProperty);
+    }
+
+    [Theory]
+    [InlineData("<Control " + X + " x:Godot=\"4.8\" Name=\"Root\" Visible=\"True\" />")]
+    [InlineData("<Button " + X + " x:Godot=\"4.8\" Name=\"B\" Pressed=\"OnPressed\" />")]
+    [InlineData("<Control " + X + " x:Godot=\"4.8\" Name=\"Root\" ThemeOverrideConstants.separation=\"12\" />")]
+    [InlineData("<Node2D " + X + " x:Godot=\"4.8\" Name=\"N\" legacy_text=\"1\" />")]
+    public void AResolvedSpecialOrLowercaseAttributeIsSilent(string text)
+    {
+        XscnParseResult result = XscnParser.Parse(text, XscnDocumentKind.Scene, Bundled48);
+
+        Assert.Empty(result.Diagnostics);
     }
 
     private static XscnDocument Parse48(string text)

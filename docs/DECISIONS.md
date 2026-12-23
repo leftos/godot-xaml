@@ -282,7 +282,7 @@ Choices the format rulings above leave to the core, made by the orchestrator whi
 - **Uids** are `<x:Uid Path="res://…" Value="uid://…" />` entries.
 - **Connections.** `<x:Connect>` names its signal with `Signal`, or with `GodotSignal` (Godot's name verbatim) where `Signal` would read back as another signal; it carries `FromUidPath` and `ToUidPath` as comma-separated integers; `To` defaults to `.`; Persist is implied and flag names come from `Object.ConnectFlags`.
 - **Attribute values** are entity-decoded by the parser, not the XML library. A bad reference is the library's `GX0001` and the value is kept as written.
-- **Library errors** become `GX0001`. An element's diagnostics span its tag name, a value's diagnostics span the value. `GX0107` (unknown class) is the only warning.
+- **Library errors** become `GX0001`. An element's diagnostics span its tag name, a value's diagnostics span the value. The warnings are `GX0107` (unknown class) and, by the owner's ruling, `GX0124` (a capitalised name that is no property of the class, on an element with no script), which spans the attribute's or property element's name.
 - **The `x:` prefix** is whatever the root binds to the format URI. An element with an undeclared prefix is kept as an unknown node; such an attribute is dropped.
 - **Signal attributes.** An attribute on a known class with no engine property of that C# name is recognised as a signal.
 - **`x:Key`** is accepted only on an `x:Resources` entry; a repeated one is `GX0116`.

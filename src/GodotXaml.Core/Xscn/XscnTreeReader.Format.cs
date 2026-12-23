@@ -183,6 +183,9 @@ internal sealed partial class XscnTreeReader
 
         public List<XscnProperty> Properties { get; } = [];
 
+        // Capitalised attribute and property-element names no property of the class has, checked once the content is read.
+        public List<(string Name, TextSpan Span)> Unnamed { get; } = [];
+
         public List<XscnConnection> Connections { get; } = [];
 
         public List<XscnNodeElement> Children { get; } = [];

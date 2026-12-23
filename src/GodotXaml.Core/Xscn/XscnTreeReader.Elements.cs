@@ -101,6 +101,7 @@ internal sealed partial class XscnTreeReader
     {
         ReadAttributes(parts);
         ReadContent(parts);
+        ReportUnnamed(parts);
         CheckName(parts);
         var node = new XscnNode
         {
@@ -168,6 +169,7 @@ internal sealed partial class XscnTreeReader
     {
         ReadAttributes(parts);
         ReadContent(parts);
+        ReportUnnamed(parts);
         return new XscnResource
         {
             Type = type,
@@ -464,7 +466,7 @@ internal sealed partial class XscnTreeReader
             return;
         }
 
-        XscnResolvedProperty property = names.Resolve(parent.Class, fullName[(dot + 1)..]);
+        XscnResolvedProperty property = ResolveProperty(parent, fullName[(dot + 1)..], NameSpan(element));
         parent.Properties.Add(
             new XscnProperty(property.GodotName, new XscnInline(held[0])) { LeadingComments = leading, TrailingComments = CommentList(trailing) }
         );
