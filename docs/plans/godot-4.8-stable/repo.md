@@ -1,3 +1,5 @@
+Status: a map read at bb3342b. Since fixed: the save and load break and the convert-back break (b52bbd8), the metadata (5cc299d), version ordering (c35108b), the property families (367affd) and the addon build (a318111). Still open: the lines on the beta scene format (GXAML-294), the fixtures (GXAML-296) and the wording (GXAML-299).
+
 PROTOCOL: 1 overlay: none, read CLAUDE.md; 2 README: done; 3 Task Index: done (rows: version choice, 4.8 scene conversion, running-engine refusal, harnesses); 4 design docs: done (DECISIONS "Godot 4.8 scenes", the beta 2 research note); 5 source: done (repo, and Godot 4.7.2 / 4.8-beta2 / 4.8-stable sources); 6 tree search: done for version claims. Nothing was built or run: every behaviour claim about 4.8 stable is read from source.
 
 # GXAML-290: 4.8 stable against this repo

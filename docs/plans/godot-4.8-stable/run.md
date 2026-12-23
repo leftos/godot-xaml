@@ -1,6 +1,6 @@
 # GXAML-290: godot-xaml on Godot 4.8 stable, measured
 
-Status: resolved. Worktree X:/dev/godot-xaml.wt/gxaml-290-probe at bb3342b. Engine v4.8.stable.mono.official.6b1d9928d, control 4.7.2.stable.mono.official.ed1daf0bf. Paths are relative to the worktree unless absolute; "stable:" is F:/Godot/src-4.8-stable.
+Status: resolved. Since this run, root causes 1 (its worst effect), 2, 3 and 4 are fixed but for the beta scene format (GXAML-294) and `observer` (GXAML-308), and the 4.8 export templates are installed. Worktree X:/dev/godot-xaml.wt/gxaml-290-probe at bb3342b. Engine v4.8.stable.mono.official.6b1d9928d, control 4.7.2.stable.mono.official.ed1daf0bf. Paths are relative to the worktree unless absolute; "stable:" is F:/Godot/src-4.8-stable.
 
 ## Root causes, by weight
 

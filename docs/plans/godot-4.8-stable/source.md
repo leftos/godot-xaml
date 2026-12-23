@@ -1,3 +1,5 @@
+Status: a map read at bb3342b. Since fixed: the bare `[resource]` on the way back (b52bbd8), A2 the metadata (5cc299d) and the family gaps but `observer` (367affd; GXAML-308 has the rest). A1 is the site list of GXAML-294, except that `tscn48/` and `converted48/` now also hold cases Godot 4.8 stable saved, which stay.
+
 PROTOCOL: 1 overlay: none (no docs/agents/explore.md), read CLAUDE.md; 2 docs/README.md: done (output truncated in the middle of the glossary/architecture dump); 3 Task Index: done, no row for an engine version bump; 4 design docs: DECISIONS.md read (middle part truncated), research note rows via grep; 5 source: done; 6 tree search: done (git grep for citations, rg over both engine trees). Nothing was run in Godot: every behaviour claim is from source. Repo HEAD moved from bb3342b to c35108b during the run (metadata version ordering only; no cited file touched).
 
 Paths: repo = X:/dev/godot-xaml, stable = F:/Godot/src-4.8-stable, beta2 = F:/Godot/src-4.8-beta2.
