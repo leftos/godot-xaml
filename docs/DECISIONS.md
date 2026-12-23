@@ -606,6 +606,14 @@ The server does not prove itself to the client: the ping's token is the client's
 
 The checks scene runs with no frame budget: it ends the run itself after its `DONE` line, so a hung frame check fails through its own hang guard and is named. Booked, not done: a check of the pre-authentication deadline (GXAML-206).
 
+## The paths a string could load are listed in the core
+
+The owner's ruling: the ports of Godot's readers that list the paths a string could load (shader `#include`, BBCode `[img]`, `[font]` and `[dropcap]`) live in the core, with one variant per Godot version where the versions read differently (`GodotXaml.Core.LoadPaths`).
+
+`GodotShaderIncludes.TryCandidates` takes no version: it returns what the 4.7.2 and the 4.8 tokenizer each read (`servers/rendering/shader_preprocessor.cpp`), so the list covers whichever engine loads the string, and a path only the other version would read is one more to judge, never one missed. `GodotBbcodePaths` has one variant for both (`scene/gui/rich_text_label.cpp`). Nothing calls either yet.
+
+Neither speaks for a `VisualShader`: Godot indents, renames, re-quotes and joins its nodes' strings before it reads them, so the list of one such string as written can lack a path that the joined code loads.
+
 ## Name
 
 The repo is `godot-xaml`, public at `github.com/leftos/godot-xaml`, MIT. Scenes are `.xscn`, resources `.xres`.
