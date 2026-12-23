@@ -205,7 +205,6 @@ public sealed class TscnReaderTests
                 .Reason
         );
 
-    // resource_format_text.cpp:202-204: a node with no name field leaves the name unassigned.
     // resource_format_text.cpp:244 reads instance_placeholder through Variant::operator String (stringify), not
     // through operator StringName or operator NodePath, so a number keeps its digits.
     [Fact]
@@ -229,9 +228,22 @@ public sealed class TscnReaderTests
                 .Reason
         );
 
+    // 4.8 stable resource_format_text.cpp:201-207: a node with no name field is ERR_FILE_CORRUPT before the placeholder check.
     [Fact]
-    public void ReadsANodeWithoutAName() =>
-        Assert.Equal("", Assert.Single(TscnReader.Read("[gd_scene format=3]\n\n[node type=\"Node\"]\n").Nodes).Name);
+    public void RejectsANodeWithoutAName()
+    {
+        TscnParseException error = Assert.Throws<TscnParseException>(() => TscnReader.Read("[gd_scene format=3]\n\n[node type=\"Node\"]\n"));
+        Assert.Equal(("Missing 'name' field from node tag", 3), (error.Reason, error.Line));
+    }
+
+    // 4.8 stable resource_format_text.cpp:201-207: the name check runs before the placeholder check, so a first node with
+    // both faults is rejected for its missing name.
+    [Fact]
+    public void RejectsAMissingNameBeforeAPlaceholderOnTheFirstNode() =>
+        Assert.Equal(
+            "Missing 'name' field from node tag",
+            Assert.Throws<TscnParseException>(() => TscnReader.Read("[gd_scene format=3]\n\n[node instance_placeholder=\"res://a.tscn\"]\n")).Reason
+        );
 
     // variant_parser.cpp:1906-1908: the text ending inside a key is ERR_FILE_EOF, which ends the section normally.
     [Fact]
@@ -358,7 +370,19 @@ public sealed class TscnReaderTests
     [InlineData("[gd_scene format=3]\n\n[ext_resource type=\"Script\" id=\"1\"]\n", "Missing 'path' in external resource tag")]
     [InlineData(
         "[gd_scene format=3]\n\n[node name=\"R\" type=\"Node\"]\n\n[connection signal=\"s\" to=\".\" method=\"m\"]\n",
-        "missing 'from' field from connection tag"
+        "Missing 'from' field from connection tag"
+    )]
+    [InlineData(
+        "[gd_scene format=3]\n\n[node name=\"R\" type=\"Node\"]\n\n[connection signal=\"s\" from=\".\" method=\"m\"]\n",
+        "Missing 'to' field from connection tag"
+    )]
+    [InlineData(
+        "[gd_scene format=3]\n\n[node name=\"R\" type=\"Node\"]\n\n[connection from=\".\" to=\".\" method=\"m\"]\n",
+        "Missing 'signal' field from connection tag"
+    )]
+    [InlineData(
+        "[gd_scene format=3]\n\n[node name=\"R\" type=\"Node\"]\n\n[connection signal=\"s\" from=\".\" to=\".\"]\n",
+        "Missing 'method' field from connection tag"
     )]
     [InlineData("[gd_resource type=\"Resource\" format=3]\n\n[node name=\"R\"]\n", "Unexpected 'node' tag in a resource file")]
     [InlineData("[gd_scene format=3]\n\n[resource]\n", "Scene files need to have at least one node. None was found.")]

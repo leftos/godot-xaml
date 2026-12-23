@@ -162,6 +162,10 @@ public static partial class TscnReader
 
         public Action<ImmutableArray<TscnProperty>> ReadNode(TscnTagFields fields)
         {
+            // 4.8 stable resource_format_text.cpp:201-207: a node with no name field is ERR_FILE_CORRUPT before the
+            // placeholder check, since the loader would index a name it never read.
+            string name = fields.Name("name") ?? throw Missing("Missing 'name' field from node tag");
+
             // resource_format_text.cpp:243-253: a placeholder on the node before any other of its scene is
             // ERR_FILE_CORRUPT, since that node has nothing to inherit from.
             List<TscnNode> nodes = Scene.Nodes;
@@ -170,10 +174,9 @@ public static partial class TscnReader
                 throw Missing("Instance Placeholder can't be used for inheritance");
             }
 
-            // resource_format_text.cpp:202-204: a node without a name field keeps the unassigned name the loader gives it.
             var node = new TscnNode
             {
-                Name = fields.Name("name") ?? "",
+                Name = name,
                 Type = fields.Name("type"),
                 Parent = fields.Path("parent"),
                 Owner = fields.Path("owner"),
@@ -193,13 +196,13 @@ public static partial class TscnReader
 
         public Action<ImmutableArray<TscnProperty>> ReadConnection(TscnTagFields fields)
         {
-            // resource_format_text.cpp:312-335.
+            // 4.8 stable resource_format_text.cpp:313-335.
             var connection = new TscnConnection
             {
-                From = fields.Path("from") ?? throw Missing("missing 'from' field from connection tag"),
-                To = fields.Path("to") ?? throw Missing("missing 'to' field from connection tag"),
-                Signal = fields.Name("signal") ?? throw Missing("missing 'signal' field from connection tag"),
-                Method = fields.Name("method") ?? throw Missing("missing 'method' field from connection tag"),
+                From = fields.Path("from") ?? throw Missing("Missing 'from' field from connection tag"),
+                To = fields.Path("to") ?? throw Missing("Missing 'to' field from connection tag"),
+                Signal = fields.Name("signal") ?? throw Missing("Missing 'signal' field from connection tag"),
+                Method = fields.Name("method") ?? throw Missing("Missing 'method' field from connection tag"),
                 FromUidPath = fields.Ints("from_uid_path"),
                 ToUidPath = fields.Ints("to_uid_path"),
                 Binds = Binds(fields),
