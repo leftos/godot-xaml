@@ -104,12 +104,7 @@ internal static class XscnPreviewScene
         TscnDocument stripped = instances.Stripped(converted, resPath);
         return instances.Issues.Count > 0
             ? new PreviewScene(null, parsed.Diagnostics, [.. result.Issues, .. instances.Issues], parsed.Document)
-            : new PreviewScene(
-                WithoutMainTranslations(() => LoadAndInstantiate(resPath, stripped)),
-                parsed.Diagnostics,
-                result.Issues,
-                parsed.Document
-            );
+            : new PreviewScene(LoadStripped(resPath, stripped), parsed.Diagnostics, result.Issues, parsed.Document);
     }
 
     private static bool ScriptsAllowed()
@@ -117,6 +112,18 @@ internal static class XscnPreviewScene
         using Variant fallback = false;
         using Variant setting = ProjectSettings.GetSetting(AllowScriptsSetting, fallback);
         return setting.AsBool();
+    }
+
+    // The scripts-off build: no translated text is looked up, and no tray icon is left to show.
+    private static Node? LoadStripped(string resPath, TscnDocument stripped)
+    {
+        Node? root = WithoutMainTranslations(() => LoadAndInstantiate(resPath, stripped));
+        if (root is not null)
+        {
+            XscnPreviewReach.HideStatusIndicators(root);
+        }
+
+        return root;
     }
 
     // The load route names the sub-resources "<resPath>::<id>" without caching them in this mode. The scene's wrapper is
@@ -168,7 +175,8 @@ internal static class XscnPreviewScene
     /// keeps only a Disabled mode (<see cref="KeepsTranslation"/>). A connection or an animation calls a method or writes a
     /// property of the preview's nodes, and a translated message's [img] path loads a file. Each <c>_bundled</c> value is
     /// stripped so too (<see cref="XscnPreviewBundled"/>), and a resource file's
-    /// <c>[resource]</c> properties as a sub-resource's are. Every other property stays: Godot sets each stored node
+    /// <c>[resource]</c> properties as a sub-resource's are. A property that would act on the editor around the preview is
+    /// dropped or overridden (<see cref="XscnPreviewReach"/>). Every other property stays: Godot sets each stored node
     /// property with <c>node->set</c> and is silent on one the class lacks
     /// (packed_scene.cpp:372-383), so a script's exported values stay where the class has them. The scenes the document
     /// instances are stripped apart (<see cref="XscnPreviewInstances"/>).
@@ -358,21 +366,19 @@ internal static class XscnPreviewScene
     // The node with nothing that plays an animation and with translation Disabled when it may be a RichTextLabel, whatever
     // instance, placeholder or base scene says, written first because properties are set in order and text parses as it is
     // set. A name in node_paths makes Godot set the property to a node instead of the value written (packed_scene.cpp,
-    // SceneState::instantiate), so active and every property Keeps or KeepsTranslation drops leave that list too.
+    // SceneState::instantiate), so active and every property Keeps, KeepsTranslation or XscnPreviewReach drops leave that
+    // list too.
     private static TscnNode Stilled(TscnNode node)
     {
         bool instanced = node.Instance is not null || node.InstancePlaceholder is not null;
         Playback playback = PlaybackOf(node.Type, instanced);
-        ImmutableArray<TscnProperty> kept =
-        [
-            .. node.Properties.Where(property =>
-                Keeps(playback, property.Name, property.Value) && KeepsTranslation(node.Type, instanced, property.Name, property.Value)
-            ),
-        ];
+        ImmutableArray<TscnProperty> kept = [.. node.Properties.Where(property => Stays(property.Name, property.Value))];
         if (playback == Playback.Stopped)
         {
             kept = kept.Add(new TscnProperty(ActiveProperty, new GodotBool(false)));
         }
+
+        kept = kept.AddRange(XscnPreviewReach.SafeValuesOf(node.Type));
 
         if (MayBeLabel(node.Type))
         {
@@ -382,11 +388,11 @@ internal static class XscnPreviewScene
         return node with
         {
             Properties = kept,
-            NodePaths =
-            [
-                .. node.NodePaths.Where(name => Keeps(playback, name, value: null) && KeepsTranslation(node.Type, instanced, name, value: null)),
-            ],
+            NodePaths = [.. node.NodePaths.Where(name => Stays(name, value: null))],
         };
+
+        bool Stays(string name, GodotValue? value) =>
+            Keeps(playback, name, value) && KeepsTranslation(node.Type, instanced, name, value) && XscnPreviewReach.KeepsOnNode(node.Type, name);
     }
 
     // The document with no tag field the model does not hold in its header, ext_resources and sub_resources; the scene's
@@ -451,8 +457,13 @@ internal static class XscnPreviewScene
         return segments.Count == 0 ? "." : string.Join('/', segments);
     }
 
+    // Every resource's properties and every node's pass here; no node has a property KeepsOnResource drops.
     private static ImmutableArray<TscnProperty> Stripped(ImmutableArray<TscnProperty> properties, RemovedResources removed) =>
-        [.. properties.Where(property => !IsScriptReference(property)).Select(property => property with { Value = Nulled(property.Value, removed) })];
+        [
+            .. properties
+                .Where(property => !IsScriptReference(property) && XscnPreviewReach.KeepsOnResource(property.Name))
+                .Select(property => property with { Value = Nulled(property.Value, removed) }),
+        ];
 
     // The value with each reference to a removed resource and each Resource() value whose file is a script made null, inside
     // containers too: the text loader loads a Resource() value by its path as it parses it (variant_parser.cpp:1124-1176).

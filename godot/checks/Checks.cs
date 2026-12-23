@@ -406,6 +406,14 @@ public partial class Checks : Node
             ("C240", ATranslatedTextRunsNoScriptWhileAPreviewIsBuilt),
             // The strip writes a possible RichTextLabel's auto_translate_mode Disabled first, and drops every other write.
             ("C242", AStrippedLabelKeepsItsTextUntranslated),
+            // With scripts off, no property of a previewed document reaches the editor around the picture.
+            ("C254", APreviewRegistersNoResourceUnderAProjectPath),
+            ("C255", AStripDropsWhatReachesTheEditor),
+            ("C256", AStripWritesSafeWindowAndMenuValues),
+            ("C257", ABundledStripFollowsTheSameRules),
+            ("C258", ABuiltPreviewShowsNoStatusIndicator),
+            ("C259", AStripKeepsWhatOnlySharesAName),
+            ("C260", AnAllowedPreviewKeepsThem),
             ("C28", ExtensionsSplitByType),
             ("C29", ReportsDependencies),
             ("C30", RenamesDependencies),

@@ -47,4 +47,7 @@ What godot-xaml does not do, or does differently from a `.tscn`.
 
   Allowing scripts previews them ([Live preview server](editor.md#live-preview-server)).
 - **With scripts off the live preview can leave out an override inside a built-in scene.** An override whose target was renamed in its own scene is missing from the preview, though Godot itself can find it by its node id.
+- **With scripts off the live preview is silent, with no tray icon or native dialogs.** Audio and video players do not start, a StatusIndicator puts no icon in the tray, and file dialogs and menus are never the system's native or global ones.
+
+  The exception is a scene tile that shows an instanced StatusIndicator by overriding it, which can still put its icon in the tray. In a sandboxed editor (Flatpak, the macOS sandbox), a scene that shows an instanced FileDialog by overriding it can still open the system's dialog, and other file dialogs are left out of the picture.
 - `godot-xaml check` and `format` are the tools outside the editor.

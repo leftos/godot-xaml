@@ -469,7 +469,7 @@ Godot simulates a `GPUParticles3D` only once something has asked for it, before 
 
 **Scripts.** Scripts are stripped from the previewed scene, with the exported property values kept where the node class has them, unless the request asks for scripts and the project setting allows it; the default is off.
 
-Stripping (`XscnPreviewScene.WithoutScripts`, on the converted text before the load) removes every `script` property that names a script (an explicit `Script="{x:Null}"` stays), every Script-class sub_resource and ext_resource (built-in scripts included) and anything a removed `script` pointed to, and sets every reference to a removed resource to null; apart from the playback and translation below, every other property stays, which is how the exported values survive.
+Stripping (`XscnPreviewScene.WithoutScripts`, on the converted text before the load) removes every `script` property that names a script (an explicit `Script="{x:Null}"` stays), every Script-class sub_resource and ext_resource (built-in scripts included) and anything a removed `script` pointed to, and sets every reference to a removed resource to null; apart from the playback, translation and editor reach below, every other property stays, which is how the exported values survive.
 
 The owner's rulings: with scripts off every connection is dropped, and playback is stopped rather than the scene refused. Either would call a method or write a property of the preview's nodes, which can load a script (`Node::_duplicate`, `scene/main/node.cpp`). This covers the main scene, instances and each built-in scene's `_bundled`.
 
@@ -483,6 +483,24 @@ A node that is an instance, or names no class, loses those properties too, keepi
 - The preview viewport has a private, empty translation domain, with scripts on or off (`XscnPreviewServer.Begin`), so the shown scene does not inherit the editor's.
 
 An accepted case: a TextMesh, being a resource, still has its text looked up in the project's translations when the editor's View > Preview Translation is on. Nothing is loaded from it.
+
+**Editor reach.** With scripts off, no property of a previewed document acts on the editor around the picture: the strip drops it or writes a safe value, in the text and in every `_bundled` (`XscnPreviewReach`).
+
+A property goes by its name alone where no core class but the one meant has that name, so an override whose class the text does not give loses it too:
+
+- `resource_path`, from every resource: it registers the resource under a project path (`Resource::set_path`, `core/io/resource.cpp`), and the editor's next scene save writes it over the project's file (`_save_external_resources`, `editor/editor_node.cpp`).
+- `force_native`, `use_native_dialog`, `prefer_native_menu`, `prefer_global_menu` and `system_menu_id` (which binds a popup to one of the editor's own menus on macOS): no popup, file dialog or menu goes native or global. The menu setters bind outside the tree as they are set (`scene/gui/popup_menu.cpp`, `scene/gui/menu_bar.cpp`), so the write itself is removed.
+- `exclusive`: an exclusive window blocks its parent's input (`scene/main/window.cpp`).
+- `world_scale`, `camera_is_active` (from resources too) and `params/*`: the XR server's scale, a camera and the shader globals (ShaderGlobalsOverride).
+- `playing`: a player does not start.
+
+A name that other classes use harmlessly goes by class, from a node that names a class which is or may be the one meant: `autoplay` on the stream players (`AudioStreamPlayer`, `AudioStreamPlayer2D`, `AudioStreamPlayer3D`, `VideoStreamPlayer`), so a typed AnimatedSprite2D or AnimatedSprite3D keeps its own, and `visible` on a StatusIndicator. An override that names no class loses `autoplay` by the playback rule above.
+
+Some classes are also written a safe value after their own properties, since a default, or the dropped write, would not do: a Window `exclusive = false` (AcceptDialog is exclusive by default), a StatusIndicator `visible = false`, so it shows no tray icon, and a MenuBar `prefer_global_menu = false`.
+
+A node that overrides an instanced StatusIndicator's `visible` does not say its class, so every StatusIndicator of the built tree is hidden before the tree is shown. Accepted limit: a scene tile, built later, can still show a tray icon by overriding an instanced StatusIndicator.
+
+In a sandboxed editor (Flatpak, the macOS sandbox) a visible FileDialog is the system's own whatever the text says (`scene/gui/file_dialog.cpp`), so there `visible` also goes from a node that is or may be a FileDialog. Accepted limits: an override that shows an instanced FileDialog without naming its class still opens it there, and a dialog can be drawn behind a parent window that is always on top, since Godot lifts only an exclusive child over one.
 
 The allowing setting is `godot_xaml/preview_server/allow_scripts`. With scripts off, the strip covers the text's own scripts, every scene and text resource file the text or its files reference at any depth, and the script types of typed containers, and leaves no connection, no animation that plays and no translating RichTextLabel. A file path inside a plain string is not judged yet (GXAML-301).
 

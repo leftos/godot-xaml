@@ -23,6 +23,8 @@
 - With scripts off, the live preview refuses a malformed built-in scene that would crash the editor.
 - The live preview draws a 3D scene in its own world, not the editor's, with the default sun and sky where it has none.
 - The live preview draws a scene's windows and dialogs in the picture instead of opening them on the desktop.
+- With scripts off, a previewed document can no longer make the editor's next scene save overwrite or create project files.
+- With scripts off, the live preview plays no sound and opens no native menu, dialog or tray icon.
 - With scripts off, the live preview shows a label's translation key, since a translated text could load a project script while the editor's **Preview Translation** was on.
 - On Godot 4.8, the live preview shows a scene that uses a streamed `.stex` texture.
 - Reading a `.tscn` follows Godot 4.8's loader: a node with no `name` is an error naming its line.
