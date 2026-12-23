@@ -57,4 +57,7 @@ A client such as the coming Visual Studio preview pane can send the text of an `
 - **Scripts:** by default scripts are stripped, with the exported values kept, no signal is connected and no AnimationPlayer or AnimationTree plays, so the scene shows as its nodes are saved. A Control's text shows as its translation key, not its translation.
 
   Also by default, a file that cannot be proven free of scripts, that uses a class outside Godot's own runtime or that holds an `Object(...)` value is refused with `GXC0121` (the cases are in [the diagnostics reference](../format/diagnostics.md)). To preview with scripts, add the project setting `godot_xaml/preview_server/allow_scripts` as `true` by hand; the addon does not list it.
+- **3D scenes and windows:** a preview has a 3D world of its own, so a 3D scene does not appear in the editor's 3D view. A scene with any `Node3D` gets the editor's default sun if it has no `DirectionalLight3D` and the default sky if it has no `WorldEnvironment`, with scripts on or off, at Godot's own default values, not ones you changed in the editor.
+
+  The preview adds no camera, so 3D content shows only through a camera in the scene. A visible `Window` is drawn inside the picture and does not open a window on your desktop.
 - **Waiting:** a render waits while the editor scans or imports files.

@@ -778,12 +778,15 @@ internal sealed class XscnPreviewServer(string discoveryFolder, string project, 
             Size2DOverride = layoutSize,
             Size2DOverrideStretch = true,
             RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled,
+            OwnWorld3D = true,
+            GuiEmbedSubwindows = true,
         };
         viewport.SetTranslationDomain(PreviewTranslationDomain);
         viewport.AddChild(scene.Root);
         var ratio = new Vector2((float)imageSize.X / layoutSize.X, (float)imageSize.Y / layoutSize.Y);
         active = new ActiveRender(render, viewport, scene, scene.Root, scene.Document, Engine.GetProcessFrames(), ratio);
         host.AddChild(viewport);
+        XscnPreviewWorld.AddDefaults(viewport, scene.Root);
     }
 
     // On the frame after the start, asks for one draw (update once: drawn in that frame's draw, then disabled,
@@ -859,6 +862,7 @@ internal sealed class XscnPreviewServer(string discoveryFolder, string project, 
         current.DrawnAtAsk = FramesDrawn();
         if (!seam)
         {
+            XscnPreviewWorld.RequestParticles(current.Viewport);
             current.Viewport.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
         }
     }

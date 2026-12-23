@@ -26,7 +26,8 @@ internal sealed record PreviewRect(string Path, string Class, string Kind, Rect2
 /// Only Controls get entries; a non-Control node's Control descendants still do. A Control hidden in the tree
 /// (<c>is_visible_in_tree</c>) gets none, nor do its descendants, since Godot does not draw them
 /// (servers/rendering/renderer_canvas_cull.cpp). The walk does not enter a Viewport below the root (a SubViewport, a
-/// Window): a rectangle there is in that viewport's space. A node inside an instanced scene has no
+/// Window): a rectangle there is in that viewport's space. A Window root itself is drawn at its Position in the preview's
+/// picture, so its rectangles are moved by that Position. A node inside an instanced scene has no
 /// element of its own, so it takes the instance's: each node takes the element of its path's longest mapped prefix.
 /// Main thread only: it calls Godot.
 /// </summary>
@@ -65,6 +66,16 @@ internal static class XscnPreviewRects
 
         ImmutableArray<PreviewRect>.Builder rects = ImmutableArray.CreateBuilder<PreviewRect>();
         Walk(root, root, elements, rects);
+        if (root is Window window)
+        {
+            Vector2 offset = new(window.Position.X, window.Position.Y);
+            for (int index = 0; index < rects.Count; index++)
+            {
+                PreviewRect rect = rects[index];
+                rects[index] = rect with { Rect = new Rect2(rect.Rect.Position + offset, rect.Rect.Size) };
+            }
+        }
+
         return rects.ToImmutable();
     }
 

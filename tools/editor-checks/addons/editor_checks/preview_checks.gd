@@ -37,6 +37,24 @@ const E17_REFUSED := [
 		'<x:Prop Name="metadata/held" Value=\'Object(ProjectSettings, "script": null)\' />'
 	],
 ]
+const E18_PATH := "res://fixtures/E18.xscn"
+const E18_TEXT := (
+	'<Node3D xmlns:x="https://github.com/leftos/godot-xaml/format/1" Name="E18">'
+	+ '<GpuParticles3D Name="P" Amount="64" Explosiveness="1" Lifetime="2" '
+	+ 'Seed="7" UseFixedSeed="True">'
+	+ '<GpuParticles3D.DrawPass1><BoxMesh Size="0.2, 0.2, 0.2"><BoxMesh.Material>'
+	+ '<StandardMaterial3D AlbedoColor="1, 0.8, 0.2, 1" ShadingMode="Unshaded" />'
+	+ "</BoxMesh.Material></BoxMesh></GpuParticles3D.DrawPass1>"
+	+ "<GpuParticles3D.ProcessMaterial>"
+	+ '<ParticleProcessMaterial EmissionShape="Sphere" EmissionSphereRadius="1.5" />'
+	+ "</GpuParticles3D.ProcessMaterial></GpuParticles3D>"
+	+ '<WorldEnvironment Name="World"><WorldEnvironment.Environment>'
+	+ '<Environment AmbientLightSource="Disabled" BackgroundMode="Color" '
+	+ 'ReflectedLightSource="Disabled" />'
+	+ "</WorldEnvironment.Environment></WorldEnvironment>"
+	+ '<Camera3D Name="Camera" Current="True" Fov="50" '
+	+ 'Transform="Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 6)" /></Node3D>'
+)
 const PREVIEW_SETTING := "godot_xaml/preview_server/enabled"
 const DISCOVERY_FRAMES := 120
 const COLOR_TOLERANCE := 0.02
@@ -221,6 +239,30 @@ func _class_refusal_failure(named: String, reply: Dictionary) -> String:
 			if issue.get("code") == "GXC0121" and str(issue.get("message", "")).contains(named):
 				return ""
 	return "%s got %s, not a GXC0121 refusal naming it" % [named, _describe_reply(reply)]
+
+
+# With the editor's 3D view drawing first in the frame, a preview still draws its GPU particles.
+func check_preview_particles_3d() -> String:
+	EditorInterface.set_main_screen_editor("3D")
+	for _i in 20:
+		await _tree.process_frame
+	return await _with_preview(_particles_3d_session)
+
+
+func _particles_3d_session(client: PreviewClient, discovery: String) -> String:
+	var connected := await _preview_connect(client, discovery)
+	var failure: String = connected["failure"]
+	if not failure.is_empty():
+		return failure
+	var params := {"document": E18_PATH, "text": E18_TEXT, "width": 480, "height": 320}
+	var reply := await client.request(2, "render", params)
+	var result = reply.get("result")
+	if not result is Dictionary or not result.has("image"):
+		return "the particle scene got %s, not an image" % _describe_reply(reply)
+	var image := Image.new()
+	if image.load_png_from_buffer(Marshalls.base64_to_raw(result["image"])) != OK:
+		return "the particle scene's image is no PNG"
+	return "the picture shows no particle" if _one_colour(image) else ""
 
 
 # A script already loaded would not run its static initializer again, so the check needs it

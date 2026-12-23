@@ -457,6 +457,16 @@ Godot facts (4.7.2): a `SubViewport` that is not on screen is not visible, so it
 
 Headless Godot cannot produce an image: the dummy renderer's `render_target_get_texture` returns an empty RID (`servers/rendering/dummy/storage/texture_storage.h`), so only a windowed editor renders pixels.
 
+**Its own world.** A preview's `SubViewport` has a `World3D` of its own (`own_world_3d`) and embeds sub-windows (`gui_embed_subwindows`), so a 3D document never appears in the editor's 3D view and a visible `Window` is drawn inside the picture instead of opening an OS window. A `Window` that is the root is drawn at its `Position`, so its Controls' rectangles are moved by it.
+
+The owner's ruling: a document holding any `Node3D` gets the editor's default sun when it has no `DirectionalLight3D` and the default sky when it has no `WorldEnvironment`, with scripts on or off, at the engine's default values and never the user's changed ones; a document with no `Node3D` gets neither. The added nodes sit beside the document's root, outside its tree (`XscnPreviewWorld.AddDefaults`).
+
+Godot facts (4.7.2): the values are those `Node3DEditor` starts with, from its constructor, `_load_default_preview_settings` and `_preview_settings_changed` (`editor/scene/3d/node_3d_editor_plugin.cpp`), and a light or environment counts wherever it sits under the edited scene, as `Node3DEditor::_node_added` counts it.
+
+A viewport draws 3D only when it has a camera (`servers/rendering/renderer_viewport.cpp`), and the preview adds none.
+
+Godot simulates a `GPUParticles3D` only once something has asked for it, before the viewports draw, and its fallback for new particles runs only on the frame's first 3D draw, which the editor's own 3D view can take. So the preview asks for each one's simulation before its single draw (`XscnPreviewWorld.RequestParticles`); without that, 3D particles are missing while the editor shows its 3D screen.
+
 **Scripts.** Scripts are stripped from the previewed scene, with the exported property values kept where the node class has them, unless the request asks for scripts and the project setting allows it; the default is off.
 
 Stripping (`XscnPreviewScene.WithoutScripts`, on the converted text before the load) removes every `script` property that names a script (an explicit `Script="{x:Null}"` stays), every Script-class sub_resource and ext_resource (built-in scripts included) and anything a removed `script` pointed to, and sets every reference to a removed resource to null; apart from the playback and translation below, every other property stays, which is how the exported values survive.

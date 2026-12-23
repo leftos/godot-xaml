@@ -550,6 +550,7 @@ public partial class Checks : Node
             // The preview's Control rectangles and source spans (GXAML-166).
             ("C103", PreviewRectsFollowTheTreeAndSpans),
             ("C104", PreviewRectsSelectTheInstanceElement),
+            ("C263", PreviewRectsOfAWindowRootLieWhereItIsDrawn),
             // With scripts off, no signal calls a method and no animation writes a property once the preview is in the tree.
             ("C210", APreviewWithScriptsOffCallsNothingThroughAConnection),
             ("C211", AScriptsOffPreviewDropsATileScenesConnection),
@@ -573,6 +574,9 @@ public partial class Checks : Node
             ("C143", PreviewServerKeepsTheLatestRender),
             // With scripts off, no translated text of a shown preview is looked up in the project's translations.
             ("C241", ATranslatedTextRunsNoScriptWhileAPreviewIsShown),
+            ("C251", APreviewRendersInAWorldOfItsOwn),
+            ("C252", A3DPreviewGetsTheMissingSunAndSky),
+            ("C253", AnAddedSunAndSkyHoldTheEditorsDefaults),
         ];
         DeleteFolder(SavesFolder);
         int total = checks.Length + frameChecks.Length + 2;
@@ -7512,6 +7516,11 @@ public partial class Checks : Node
         // The 2D size override of each SubViewport seen under the checks node, read with its size.
         internal List<Vector2I> ViewportOverrides { get; } = [];
 
+        // What a check asks of each SubViewport under the checks node each frame, and what it answered.
+        internal Func<SubViewport, string>? Inspect { get; set; }
+
+        internal List<string> Inspected { get; } = [];
+
         // Holds the pump; the task completes once the frame loop has seen the hold, so nothing the client sends after it
         // can begin a render.
         internal Task PauseAsync()
@@ -7725,6 +7734,11 @@ public partial class Checks : Node
 
             driver.ViewportSizes.AddRange(GetChildren().OfType<SubViewport>().Select(viewport => viewport.Size));
             driver.ViewportOverrides.AddRange(GetChildren().OfType<SubViewport>().Select(viewport => viewport.Size2DOverride));
+            if (driver.Inspect is { } inspect)
+            {
+                driver.Inspected.AddRange(GetChildren().OfType<SubViewport>().Select(inspect));
+            }
+
             driver.Tick();
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         }
