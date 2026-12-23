@@ -121,6 +121,8 @@ pwsh -NoProfile -File tools/gate.ps1 run --no-markers --stall 900 --log .tmp/tes
 
 `godot/export.ps1` exports each preset of `godot/export_presets.cfg` to `.tmp/export/`, then runs `tools/export-probe/`, a GDScript-only project with no addon, against the packs, and prints `EXPORT <id> PASS|FAIL`, `PROBE <id> PASS|FAIL` and `DONE <passed>/<total>`. Godot's headless `--export-pack` exits 0 when an export plugin reports an error, so an `ERROR: godot-xaml:` line is what marks an export as failed.
 
+Godot's .NET export reports its own errors (a failed build, a published assembly it cannot find, a missing solution file) as `Export .NET Project:` lines and still exits 0 with a pack, so such a line fails that export's verdict too.
+
 ```
 pwsh -NoProfile -File tools/gate.ps1 run --no-markers --stall 600 --log .tmp/godot-export.log --slot heavy --timeout 1800 -- pwsh -NoProfile -File godot/export.ps1
 ```

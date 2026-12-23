@@ -13,9 +13,11 @@ prints the rest of its run: checks and compare end with a passing verdict, expor
 waits for that first line on the script's stdout, fails at once if the script exits first, and only then releases the
 stub. The one bound is a hang guard: a passing run never waits it out. Export's exit code is not asserted, because a
 stub that omits the presets' expected errors leaves it exiting 1. A case whose stub Godot prints a Fatal error line
-after its verdicts expects the script to fail on it and to print a FATAL line naming the step and the line. A stub that
-prints the crash on its import and exits 0 expects each script to stop at the import with a FATAL import line. A stub
-that ends any scene call carrying --quit-after expects a checks or compare run whose scene call has no frame budget.
+after its verdicts expects the script to fail on it and to print a FATAL line naming the step and the line. A stub export
+run whose every export prints an "Export .NET Project:" error line expects every EXPORT line to fail naming it and the run
+to exit 1. A stub that prints the crash on its import and exits 0 expects each script to stop at the import with a FATAL
+import line. A stub that ends any scene call carrying --quit-after expects a checks or compare run whose scene call has
+no frame budget.
 Four cases run compare.ps1 against a stub Godot that answers --version with a given line and runs without holding:
 under a 4.8 line the run prints the set line with the 4.8 pair count and the summary line with every pair passed; a
 line that does not start with major.minor stops the run before its copy; and under a 4.8 line, a 4.8 source without a
@@ -99,7 +101,7 @@ if (@($args | Where-Object { $editorArguments -ccontains $_ }).Count -gt 0) {
             Copy-Item -LiteralPath $csproj[0].FullName -Destination $backup -Force
             $text = Get-Content -LiteralPath $csproj[0].FullName -Raw
             Set-Content -LiteralPath $csproj[0].FullName -NoNewline `
-                -Value ($text -replace 'Godot\.NET\.Sdk/4\.7\.2', 'Godot.NET.Sdk/4.8.0-beta.2')
+                -Value ($text -replace 'Godot\.NET\.Sdk/4\.7\.2', 'Godot.NET.Sdk/4.8.0')
         }
     }
     exit __IMPORT_EXIT__
@@ -185,7 +187,8 @@ function Complete-GodotRun {
 }
 
 # Records what the case's -Expect names: a clean exit, a run whose Godot printed a Fatal error line (which must fail and
-# name the line), or a full export run of seven export calls and one DONE line.
+# name the line), a full export run of seven export calls and one DONE line, or a run whose export printed an
+# "Export .NET Project:" error in every export.
 function Add-ExpectationFailures {
     param(
         [Parameter(Mandatory)][string] $Expect,
@@ -196,7 +199,9 @@ function Add-ExpectationFailures {
         [AllowEmptyCollection()][string[]] $FatalSteps = @(),
         [int] $PassExports = 0,
         [AllowEmptyCollection()][string[]] $FatalVerdicts = @(),
-        [AllowEmptyCollection()][string[]] $AbsentLines = @()
+        [AllowEmptyCollection()][string[]] $AbsentLines = @(),
+        [AllowEmptyCollection()][string[]] $ExportDotNetVerdicts = @(),
+        [AllowEmptyString()][string] $ExportDotNetLine = ''
     )
     $lines = @($Run.Text -split '\r?\n')
     foreach ($absent in $AbsentLines) {
@@ -205,46 +210,40 @@ function Add-ExpectationFailures {
         }
     }
     if ($Expect -eq 'CleanExit') {
-        if ($Run.Exit -ne 0) {
-            $Failures.Add("$Script exited $($Run.Exit) for a stub run where every expected line passed: $Stderr")
-        }
-        return
+        Add-CleanExitFailures -Script $Script -Run $Run -Stderr $Stderr -Failures $Failures
+    } elseif ($Expect -eq 'FatalExit') {
+        Add-FatalExitFailures -Script $Script -Run $Run -Stderr $Stderr -FatalSteps $FatalSteps -Failures $Failures
+        Add-FatalVerdictFailures -Script $Script -Run $Run -PassExports $PassExports -FatalVerdicts $FatalVerdicts `
+            -Failures $Failures
+    } elseif ($Expect -eq 'ExportDotNetFailed') {
+        Add-ExportDotNetErrorFailures -Script $Script -Run $Run -Stderr $Stderr -ErrorLine $ExportDotNetLine `
+            -Verdicts $ExportDotNetVerdicts -Failures $Failures
+    } else {
+        Add-FullExportFailures -Script $Script -Run $Run -Failures $Failures
     }
-    if ($Expect -eq 'FatalExit') {
-        # Godot exits 0 here, so only the line itself can fail the run.
-        if ($Run.Exit -eq 0) {
-            $Failures.Add("$Script exited 0 for a stub Godot that printed a Fatal error line: $Stderr")
-        }
-        $fatal = @($lines | Where-Object { $_ -cmatch '^FATAL ' })
-        if ($fatal.Count -eq 0) {
-            $Failures.Add("$Script printed no FATAL line naming Godot's fatal error: $Stderr")
-        }
-        foreach ($line in $fatal) {
-            $named = $false
-            foreach ($step in $FatalSteps) {
-                if ($line -cmatch "^FATAL $step ") { $named = $true }
-            }
-            if (-not $named) {
-                $Failures.Add("$Script's FATAL line names none of the steps ($($FatalSteps -join ', ')): $line")
-            }
-            if (-not $line.Contains('Fatal error. 0xC0000005')) {
-                $Failures.Add("$Script's FATAL line does not name the Godot line it fails on: $line")
-            }
-        }
-        # The script's own verdict lines: the exports the fatal call did not touch still pass, and every verdict a fatal
-        # call owns fails naming it instead of the line the stub printed.
-        $passes = @($lines | Where-Object { $_ -cmatch '^EXPORT \S+ PASS$' }).Count
-        if ($passes -ne $PassExports) {
-            $Failures.Add("$Script printed $passes passing EXPORT line(s) where $PassExports should pass")
-        }
-        foreach ($verdict in $FatalVerdicts) {
-            $failed = @($lines | Where-Object { $_ -cmatch "^$verdict FAIL Fatal error\. 0xC0000005$" }).Count
-            if ($failed -ne 1) {
-                $Failures.Add("$Script printed $failed line(s) '$verdict FAIL Fatal error. 0xC0000005' where one must be there")
-            }
-        }
-        return
+}
+
+# Records whether a run expected to exit cleanly did: exit 0, every expected line passing.
+function Add-CleanExitFailures {
+    param(
+        [Parameter(Mandatory)][string] $Script,
+        [Parameter(Mandatory)] $Run,
+        [Parameter(Mandatory)][AllowEmptyString()][string] $Stderr,
+        [Parameter(Mandatory)] $Failures
+    )
+    if ($Run.Exit -ne 0) {
+        $Failures.Add("$Script exited $($Run.Exit) for a stub run where every expected line passed: $Stderr")
     }
+}
+
+# Records whether a full export run's stub Godot was called once per export and the script printed one DONE line.
+function Add-FullExportFailures {
+    param(
+        [Parameter(Mandatory)][string] $Script,
+        [Parameter(Mandatory)] $Run,
+        [Parameter(Mandatory)] $Failures
+    )
+    $lines = @($Run.Text -split '\r?\n')
     $started = @($lines | Where-Object { $_ -eq 'STUB export started' }).Count
     if ($started -ne 7) {
         $Failures.Add("$Script printed STUB export started $started time(s) where its seven exports call Godot once each")
@@ -252,6 +251,99 @@ function Add-ExpectationFailures {
     $done = @($lines | Where-Object { $_ -match '^DONE \d+/\d+$' }).Count
     if ($done -ne 1) {
         $Failures.Add("$Script printed $done DONE line(s) where a run reaching its end prints exactly one")
+    }
+}
+
+# Records how a run whose export printed an "Export .NET Project:" error in every export misses the case's expectations:
+# exit status 1, and one FAIL line per export verdict naming that line.
+function Add-ExportDotNetErrorFailures {
+    param(
+        [Parameter(Mandatory)][string] $Script,
+        [Parameter(Mandatory)] $Run,
+        [Parameter(Mandatory)][AllowEmptyString()][string] $Stderr,
+        [Parameter(Mandatory)][string] $ErrorLine,
+        [Parameter(Mandatory)][AllowEmptyCollection()][string[]] $Verdicts,
+        [Parameter(Mandatory)] $Failures
+    )
+    if ($Run.Exit -ne 1) {
+        $Failures.Add("$Script exited $($Run.Exit) for a stub Godot whose export reported an " +
+            "'Export .NET Project:' error in every export, where 1 is right: $Stderr")
+    }
+    $lines = @($Run.Text -split '\r?\n')
+    foreach ($verdict in $Verdicts) {
+        $want = "$verdict FAIL $ErrorLine"
+        $failed = @($lines | Where-Object { $_ -ceq $want }).Count
+        if ($failed -ne 1) {
+            $Failures.Add("$Script printed $failed line(s) '$want' where one must be there")
+        }
+    }
+}
+
+# Records how a run expected to fail on Godot's Fatal error line misses that expectation: a non-zero exit and a FATAL
+# line naming one of the steps and the Fatal line itself.
+function Add-FatalExitFailures {
+    param(
+        [Parameter(Mandatory)][string] $Script,
+        [Parameter(Mandatory)] $Run,
+        [Parameter(Mandatory)][AllowEmptyString()][string] $Stderr,
+        [Parameter(Mandatory)][AllowEmptyCollection()][string[]] $FatalSteps,
+        [Parameter(Mandatory)] $Failures
+    )
+    $lines = @($Run.Text -split '\r?\n')
+    # Godot exits 0 here, so only the line itself can fail the run.
+    if ($Run.Exit -eq 0) {
+        $Failures.Add("$Script exited 0 for a stub Godot that printed a Fatal error line: $Stderr")
+    }
+    $fatal = @($lines | Where-Object { $_ -cmatch '^FATAL ' })
+    if ($fatal.Count -eq 0) {
+        $Failures.Add("$Script printed no FATAL line naming Godot's fatal error: $Stderr")
+    }
+    foreach ($line in $fatal) {
+        Add-FatalLineFailures -Script $Script -Line $line -Steps $FatalSteps -Failures $Failures
+    }
+}
+
+# Records how one FATAL line misses its step name or Godot's fatal error line.
+function Add-FatalLineFailures {
+    param(
+        [Parameter(Mandatory)][string] $Script,
+        [Parameter(Mandatory)][string] $Line,
+        [Parameter(Mandatory)][AllowEmptyCollection()][string[]] $Steps,
+        [Parameter(Mandatory)] $Failures
+    )
+    $named = $false
+    foreach ($step in $Steps) {
+        if ($Line -cmatch "^FATAL $step ") { $named = $true }
+    }
+    if (-not $named) {
+        $Failures.Add("$Script's FATAL line names none of the steps ($($Steps -join ', ')): $Line")
+    }
+    if (-not $Line.Contains('Fatal error. 0xC0000005')) {
+        $Failures.Add("$Script's FATAL line does not name the Godot line it fails on: $Line")
+    }
+}
+
+# Records how the verdict lines of a run that failed on Godot's Fatal error line miss the expectations: the exports the
+# fatal call did not touch still pass, and every verdict a fatal call owns fails naming it instead of the line the stub
+# printed.
+function Add-FatalVerdictFailures {
+    param(
+        [Parameter(Mandatory)][string] $Script,
+        [Parameter(Mandatory)] $Run,
+        [Parameter(Mandatory)][int] $PassExports,
+        [Parameter(Mandatory)][AllowEmptyCollection()][string[]] $FatalVerdicts,
+        [Parameter(Mandatory)] $Failures
+    )
+    $lines = @($Run.Text -split '\r?\n')
+    $passes = @($lines | Where-Object { $_ -cmatch '^EXPORT \S+ PASS$' }).Count
+    if ($passes -ne $PassExports) {
+        $Failures.Add("$Script printed $passes passing EXPORT line(s) where $PassExports should pass")
+    }
+    foreach ($verdict in $FatalVerdicts) {
+        $failed = @($lines | Where-Object { $_ -cmatch "^$verdict FAIL Fatal error\. 0xC0000005$" }).Count
+        if ($failed -ne 1) {
+            $Failures.Add("$Script printed $failed line(s) '$verdict FAIL Fatal error. 0xC0000005' where one must be there")
+        }
     }
 }
 
@@ -409,12 +501,14 @@ function Test-LinesReachTheOutputWhileGodotRuns {
         [Parameter(Mandatory)][string] $Script,
         [Parameter(Mandatory)][string] $StubGodot,
         [Parameter(Mandatory)][string] $FirstLine,
-        [Parameter(Mandatory)][ValidateSet('CleanExit', 'FatalExit', 'FullExport')][string] $Expect,
+        [Parameter(Mandatory)][ValidateSet('CleanExit', 'FatalExit', 'FullExport', 'ExportDotNetFailed')][string] $Expect,
         [AllowEmptyCollection()][string[]] $FatalSteps = @(),
         [int] $PassExports = 0,
         [AllowEmptyCollection()][string[]] $FatalVerdicts = @(),
         [switch] $ChecksCount,
-        [AllowEmptyCollection()][string[]] $AbsentLines = @()
+        [AllowEmptyCollection()][string[]] $AbsentLines = @(),
+        [AllowEmptyCollection()][string[]] $ExportDotNetVerdicts = @(),
+        [AllowEmptyString()][string] $ExportDotNetLine = ''
     )
 
     $root = Join-Path ([System.IO.Path]::GetTempPath()) ("gx-test-checks-" + [guid]::NewGuid().ToString('N'))
@@ -485,7 +579,8 @@ function Test-LinesReachTheOutputWhileGodotRuns {
         if ($null -ne $wait.Detail) { $failures.Add($wait.Detail) }
         if ($run.Hung) { $failures.Add("hung: $Script had not ended $HangGuardSeconds s after the stub Godot was released") }
         Add-ExpectationFailures -Expect $Expect -Script $Script -Run $run -Stderr $stderrText -Failures $failures `
-            -FatalSteps $FatalSteps -PassExports $PassExports -FatalVerdicts $FatalVerdicts -AbsentLines $AbsentLines
+            -FatalSteps $FatalSteps -PassExports $PassExports -FatalVerdicts $FatalVerdicts -AbsentLines $AbsentLines `
+            -ExportDotNetVerdicts $ExportDotNetVerdicts -ExportDotNetLine $ExportDotNetLine
     }
     $note = if ($Expect -eq 'FullExport') {
         "$Script's exit code is not asserted: the stub Godot does not emulate every expected error, so the script " +
@@ -690,7 +785,7 @@ $project = (Get-Location).ProviderPath
 if ($pathIndex -ge 0 -and $pathIndex + 1 -lt $args.Count) { $project = $args[$pathIndex + 1] }
 $csproj = @(Get-ChildItem -LiteralPath $project -Filter '*.csproj' -File -Force | Select-Object -First 1)[0]
 Copy-Item -LiteralPath $csproj.FullName -Destination ($csproj.FullName + '.old') -Force
-Set-Content -LiteralPath $csproj.FullName -NoNewline -Value '<Project Sdk="Godot.NET.Sdk/4.8.0-beta.2">'
+Set-Content -LiteralPath $csproj.FullName -NoNewline -Value '<Project Sdk="Godot.NET.Sdk/4.8.0">'
 Set-Content -LiteralPath (Join-Path $project 'rewrote.marker') -NoNewline -Value 'rewritten'
 __THEN__
 '@
@@ -898,6 +993,15 @@ if ($all -match 'res://probe.gd') {
 }
 '@
 
+# A full export run whose stub Godot reports an "Export .NET Project:" error in every export while still writing the pack
+# and printing the expected error and probe lines, so every EXPORT verdict must fail naming that line.
+$exportDotNetErrorLine = 'Export .NET Project: Publish succeeded but project assembly not found at stub'
+$exportDotNetErrorTail = $passingExportTail.Replace(
+    "if (`$all -match '--export-pack') {",
+    "if (`$all -match '--export-pack') {`n    [Console]::Out.WriteLine('$exportDotNetErrorLine')")
+$exportDotNetErrorStub = New-StubGodot -FirstLine 'STUB export started' -Tail $exportDotNetErrorTail `
+    -Only 'if ($all -notmatch ''--export-pack'' -and $all -notmatch ''res://probe.gd'') { exit 0 }'
+
 $checksStub = New-StubGodot -FirstLine 'CHECK C1 PASS' -Tail $checksTail
 $compareStub = New-StubGodot -FirstLine 'COMPARE stub1 PASS' -Tail $compareTail
 $exportStub = New-StubGodot -FirstLine 'STUB export started' -Tail $exportTail `
@@ -963,6 +1067,9 @@ $results = @(
     (Test-LinesReachTheOutputWhileGodotRuns -Case 'FailedExportFatalErrorFailsTheRun' -Repo $repo -Script 'export.ps1' `
         -StubGodot $failedExportFatalStub -FirstLine 'STUB export started' -Expect 'FatalExit' -FatalSteps 'export' `
         -PassExports 6 -FatalVerdicts @('EXPORT selected'))
+    (Test-LinesReachTheOutputWhileGodotRuns -Case 'ExportDotNetErrorFailsEveryExport' -Repo $repo -Script 'export.ps1' `
+        -StubGodot $exportDotNetErrorStub -FirstLine 'STUB export started' -Expect 'ExportDotNetFailed' `
+        -ExportDotNetVerdicts $exportVerdicts -ExportDotNetLine $exportDotNetErrorLine)
     (Test-LinesReachTheOutputWhileGodotRuns -Case 'ImportFatalErrorFailsTheChecksRun' -Repo $repo -Script 'checks.ps1' `
         -StubGodot $checksImportFatalStub -FirstLine 'FATAL import Fatal error. 0xC0000005' -Expect 'FatalExit' `
         -FatalSteps 'import' -ChecksCount -AbsentLines @('STEP reimport', 'STEP checks'))
@@ -976,15 +1083,15 @@ $results = @(
         -StubGodot $checksNoBudgetStub -FirstLine 'CHECK C1 PASS' -Expect 'CleanExit' -ChecksCount)
     (Test-LinesReachTheOutputWhileGodotRuns -Case 'CompareSceneRunHasNoFrameBudget' -Repo $repo -Script 'compare.ps1' `
         -StubGodot $compareNoBudgetStub -FirstLine 'COMPARE stub1 PASS' -Expect 'CleanExit')
-    (Test-CompareVersion -Case 'CompareUnderFourEightRunsEveryFourEightPair' -VersionLine '4.8.beta2.mono.official.stub' `
+    (Test-CompareVersion -Case 'CompareUnderFourEightRunsEveryFourEightPair' -VersionLine '4.8.stable.mono.official.stub' `
         -ExpectExit 0 -Lines @("COMPARE set 4.7+4.8 ($fourEightPairs 4.8 pairs)", "COMPARE passed $allPairs, failed 0, expected $allPairs"))
     (Test-CompareVersion -Case 'CompareStopsOnAnUnreadableVersion' -VersionLine 'Godot Engine stub' -ExpectExit 1 `
         -Lines @('compare.ps1: the Godot version "Godot Engine stub" does not start with <major>.<minor>') -AbsentLines @('STEP copy'))
-    (Test-CompareVersion -Case 'CompareStopsOnAFourEightSourceWithoutAGolden' -VersionLine '4.8.beta2.mono.official.stub' `
+    (Test-CompareVersion -Case 'CompareStopsOnAFourEightSourceWithoutAGolden' -VersionLine '4.8.stable.mono.official.stub' `
         -ExpectExit 1 -AbsentLines @('STEP copy') `
         -Prepare { param($copy) Set-Content -LiteralPath (Join-Path $copy 'tests/fixtures/tscn48/stray.tscn') -Value '[gd_scene format=3]' } `
         -Lines @('compare.ps1: tests/fixtures/tscn48/stray.tscn has no golden in tests/fixtures/converted48'))
-    (Test-CompareVersion -Case 'CompareStopsOnAMissingFourEightFolder' -VersionLine '4.8.beta2.mono.official.stub' `
+    (Test-CompareVersion -Case 'CompareStopsOnAMissingFourEightFolder' -VersionLine '4.8.stable.mono.official.stub' `
         -ExpectExit 1 -AbsentLines @('STEP copy') `
         -Prepare { param($copy) Remove-Item -LiteralPath (Join-Path $copy 'tests/fixtures/tscn48') -Recurse -Force } `
         -Lines @('compare.ps1: tests/fixtures/tscn48 is missing, under a Godot 4.8 or newer'))

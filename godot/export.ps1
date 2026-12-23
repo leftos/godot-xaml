@@ -25,7 +25,9 @@ The PROBE lines come from tools/export-probe, a GDScript-only project with no ad
 
 A godot-xaml export error is a message, not an exit status: Godot's headless --export-pack exits 0 when an export
 plugin adds an error message (editor/editor_node.cpp, the export_defer branch), so an "ERROR: godot-xaml:" line is what
-marks an export as failed.
+marks an export as failed. Godot's .NET export reports its own errors as "Export .NET Project:" lines (a failed build, a
+published assembly it cannot find, a missing solution file) and still exits 0 with a pack, so a line holding
+"Export .NET Project:" fails every export's verdict.
 
 Godot's lines are printed as Godot writes them, so the gate's stall watchdog sees the run progress. The documented
 command passes --stall 600 because a run starved by outside load can go two minutes without enough CPU to count as
@@ -58,6 +60,7 @@ $probe = Join-Path $repo 'tools/export-probe'
 $exportDir = Join-Path $repo '.tmp/export'
 $sceneUid = (Get-Content -LiteralPath (Join-Path $project 'checks/cases/scene.xscn.uid') -TotalCount 1).Trim()
 $pluginError = 'ERROR: godot-xaml:'
+$exportDotNetError = 'Export .NET Project:'
 $dropError = 'the export would drop the godot-xaml loaders'
 $includeAdvice = "add addons/godot_xaml/*.cs to the preset's include filter"
 $excludeAdvice = "from the preset's exclude filter"
@@ -72,7 +75,7 @@ function Write-Result {
 }
 
 # Exports one preset to .tmp/export/<id>.pck; returns the pack path, the godot-xaml error lines, the Fatal error line the
-# call printed if any, and the exit status.
+# call printed if any, the "Export .NET Project:" error lines, and the exit status.
 function Invoke-Export {
     param([Parameter(Mandatory)][string] $Id, [Parameter(Mandatory)][string] $Preset)
     $pack = Join-Path $exportDir "$Id.pck"
@@ -82,14 +85,20 @@ function Invoke-Export {
     $run = Invoke-GodotStreaming -Godot $godot -Name "export $Id" -Arguments @(
         '--headless', '--path', $project, '--export-pack', $Preset, $pack)
     $errors = @($run.Lines | Where-Object { $_.Contains($pluginError) })
-    return [pscustomobject]@{ Id = $Id; Pack = $pack; Errors = $errors; Fatal = $run.Fatal; Exit = $run.Exit }
+    $exportDotNetErrors = @($run.Lines | Where-Object { $_.Contains($exportDotNetError) })
+    return [pscustomobject]@{
+        Id = $Id; Pack = $pack; Errors = $errors; Fatal = $run.Fatal; ExportDotNetErrors = $exportDotNetErrors
+        Exit = $run.Exit
+    }
 }
 
-# An export expected to succeed: no Fatal error line, Godot exits 0, prints no godot-xaml error and writes the pack.
+# An export expected to succeed: no Fatal error line, no "Export .NET Project:" error line, Godot exits 0, prints no
+# godot-xaml error and writes the pack.
 function Test-CleanExport {
     param([Parameter(Mandatory)] $Export)
     $id = "EXPORT $($Export.Id)"
     $line = if ($Export.Fatal) { "$id FAIL $($Export.Fatal)" }
+    elseif ($Export.ExportDotNetErrors.Count -gt 0) { "$id FAIL $($Export.ExportDotNetErrors[0])" }
     elseif ($Export.Exit -ne 0) { "$id FAIL godot exited $($Export.Exit)" }
     elseif ($Export.Errors.Count -gt 0) { "$id FAIL $($Export.Errors[0])" }
     elseif (-not (Test-Path -LiteralPath $Export.Pack)) { "$id FAIL no pack at $($Export.Pack)" }
@@ -98,13 +107,14 @@ function Test-CleanExport {
 }
 
 # An export expected to report errors: every needle is in some godot-xaml error, and no error holds a forbidden text. A
-# Fatal error line fails it outright, whatever its errors say.
+# Fatal error line or an "Export .NET Project:" error line fails it outright, whatever its errors say.
 function Test-FailedExport {
     param([Parameter(Mandatory)] $Export, [Parameter(Mandatory)][string[]] $Needles, [string[]] $Forbidden = @())
     $id = "EXPORT $($Export.Id)"
     $missing = @($Needles | Where-Object { $needle = $_; -not ($Export.Errors | Where-Object { $_.Contains($needle) }) })
     $unwanted = @($Export.Errors | Where-Object { $errorLine = $_; $Forbidden | Where-Object { $errorLine.Contains($_) } })
     $line = if ($Export.Fatal) { "$id FAIL $($Export.Fatal)" }
+    elseif ($Export.ExportDotNetErrors.Count -gt 0) { "$id FAIL $($Export.ExportDotNetErrors[0])" }
     elseif ($missing.Count -gt 0) { "$id FAIL no godot-xaml error with: $($missing[0])" }
     elseif ($unwanted.Count -gt 0) { "$id FAIL unexpected error: $($unwanted[0])" }
     else { "$id PASS" }

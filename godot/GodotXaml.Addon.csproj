@@ -8,6 +8,9 @@
     <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
     <!-- Godot fixes the folders (addons/godot_xaml/, checks/), so the namespaces cannot follow them. -->
     <NoWarn>$(NoWarn);IDE0130</NoWarn>
+    <!-- Godot 4.8's generated GodotInternal class has no doc comment; the 4.7.2 build still requires the addon's own
+         doc comments. -->
+    <NoWarn Condition="$([MSBuild]::VersionGreaterThanOrEquals('$(PackageVersion_GodotSharp)', '4.8.0'))">$(NoWarn);CS1591</NoWarn>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
 

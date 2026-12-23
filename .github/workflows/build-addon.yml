@@ -1,9 +1,9 @@
 name: Build the addon for export
 
-# Builds the Godot addon project in ExportDebug and ExportRelease, the configurations a game export compiles, where code
-# under #if TOOLS is absent: a non-TOOLS file that reaches an editor-only symbol builds in Debug, which every local gate
-# but the godot-export-build pre-push hook uses, and fails only in a user's export. The builds need the Godot .NET SDK
-# and GodotSharp packages from nuget.org, not a Godot binary.
+# Builds the Godot addon project in ExportDebug and ExportRelease, the configurations a game export compiles, for
+# Godot.NET.Sdk 4.7.2 and 4.8.0, where code under #if TOOLS is absent: a non-TOOLS file that reaches an editor-only symbol
+# builds in Debug, which every local gate but the godot-export-build pre-push hook uses, and fails only in a user's
+# export. The builds need the Godot .NET SDK and GodotSharp packages from nuget.org, not a Godot binary.
 on:
   push:
     branches: [main]
@@ -29,13 +29,14 @@ concurrency:
 
 jobs:
   build:
-    name: Build the addon in ${{ matrix.configuration }}
+    name: Build the addon in ${{ matrix.configuration }} on Godot.NET.Sdk ${{ matrix.sdk }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         configuration: [ExportDebug, ExportRelease]
+        sdk: ['4.7.2', '4.8.0']
     permissions:
       contents: read # actions/checkout reads the repository
     steps:
@@ -49,5 +50,12 @@ jobs:
         with:
           global-json-file: global.json
 
-      - name: Build godot/GodotXaml.Addon.csproj in ${{ matrix.configuration }}
+      - name: Set the project's Godot.NET.Sdk to ${{ matrix.sdk }}
+        env:
+          SDK: ${{ matrix.sdk }}
+        run: |
+          sed -i "s|Godot\.NET\.Sdk/4\.7\.2|Godot.NET.Sdk/${SDK}|" godot/GodotXaml.Addon.csproj
+          grep -Fq "Godot.NET.Sdk/${SDK}" godot/GodotXaml.Addon.csproj
+
+      - name: Build godot/GodotXaml.Addon.csproj in ${{ matrix.configuration }} on Godot.NET.Sdk ${{ matrix.sdk }}
         run: dotnet build godot/GodotXaml.Addon.csproj -c ${{ matrix.configuration }} -warnaserror
