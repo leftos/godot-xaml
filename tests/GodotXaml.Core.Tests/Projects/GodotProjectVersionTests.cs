@@ -81,4 +81,42 @@ public sealed class GodotProjectVersionTests
                 """
             )
         );
+
+    [Fact]
+    public void SkipsAHeaderInsideAMultiLineString() =>
+        Assert.Equal(
+            "4.7",
+            GodotProjectVersion.Read(
+                "[application]\n\nconfig/description=\"line one\n[Beta] line two\"\nconfig/features=PackedStringArray(\"4.7\")\n"
+            )
+        );
+
+    [Fact]
+    public void KeepsTheLastAssignment() =>
+        Assert.Equal(
+            "4.7",
+            GodotProjectVersion.Read("[application]\nconfig/features=PackedStringArray(\"4.6\")\nconfig/features=PackedStringArray(\"4.7\")\n")
+        );
+
+    [Fact]
+    public void ReadsTheKeyAfterACommentedHeader() =>
+        Assert.Equal("4.7", GodotProjectVersion.Read("[application] ; note\nconfig/features=PackedStringArray(\"4.7\")\n"));
+
+    [Fact]
+    public void IgnoresAVersionInAComment() =>
+        Assert.Null(GodotProjectVersion.Read("[application]\nconfig/features=PackedStringArray(\"C#\") ; \"4.6\"\n"));
+
+    [Fact]
+    public void IgnoresTheKeyInsideAMultiLineString() =>
+        Assert.Equal(
+            "4.7",
+            GodotProjectVersion.Read(
+                "[application]\nconfig/features=PackedStringArray(\"4.7\")\n"
+                    + "config/description=\"line one\nconfig/features=PackedStringArray(\\\"4.0\\\")\"\n"
+            )
+        );
+
+    [Fact]
+    public void KeepsASemicolonInsideAString() =>
+        Assert.Equal("4.7", GodotProjectVersion.Read("[application]\nconfig/features=PackedStringArray(\"a;b\", \"4.7\")\n"));
 }
