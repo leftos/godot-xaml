@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- A capitalised attribute that names no property of its element's class warns with `GX0124`, unless the element has a script that may declare it.
+
+### Fixed
+
+- Reading a `.tscn` follows Godot 4.8's loader: a node with no `name` is an error naming its line.
+- `godot-xaml upgrade` no longer warns `GXT0008` for a property the newer Godot lists dynamically, such as `AnimationNodeBlendSpace2D.triangles`.
+- The CLI and language server find the project's Godot version when a setting before it spans several lines.
+- `convert --project` and `upgrade` leave a project's visible `godot/` data folder alone.
+- Converting back to `.tscn`, an animation library file is typed `AnimationLibrary` and an `.escn` file `PackedScene`.
+- Saving or formatting declares only the scene namespaces the file's tags use.
+
 ## 0.6.0 - 2026-11-22
 
 ### Added
