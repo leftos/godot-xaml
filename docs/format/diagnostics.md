@@ -164,7 +164,7 @@ Error. `x:Godot is "4"; it names the Godot version as <major>.<minor>, such as 4
 
 ### GX0122 Needs a newer Godot
 
-Error. `x:Scene needs Godot 4.8 or later; this file is read with Godot 4.7's metadata`, or `a scene inside PackedScene needs Godot 4.8 or later; this file is read with Godot 4.7's metadata`. The file uses a construct that only Godot 4.8 or later can load: an `x:Scene` element, or a scene root inside a `PackedScene` resource. The file is read with an older Godot version's metadata, from its `x:Godot` marker or, unmarked, from the Godot that loads it. Remove the construct, or move the project to Godot 4.8 with `godot-xaml upgrade`.
+Error. `x:Scene needs Godot 4.8 or later; this file is read with Godot 4.7's metadata`, or `a scene inside PackedScene needs Godot 4.8 or later; this file is read with Godot 4.7's metadata`. The file uses a construct that needs 4.8 metadata: an `x:Scene` element, or a scene root inside a `PackedScene` resource. Only the Godot 4.8 betas load either; 4.8 stable refuses them. The file is read with an older Godot version's metadata, from its `x:Godot` marker or, unmarked, from the Godot that loads it. Remove the construct, or move the project to Godot 4.8 with `godot-xaml upgrade`.
 
 ### GX0123 Second x:Scene
 
@@ -358,9 +358,9 @@ Warning. `The file "res://s.gdshader" could not be read (not found), so this sec
 
 Error. `this file holds a Godot 4.8 scene [resource] section or embedded scene, which Godot 4.7 cannot load`
 
-A `.tscn` or `.tres` saved by Godot 4.8, or an `.xscn` or `.xres` holding an `x:Scene` element or an embedded scene, holds a scene's own properties (a `[resource]` section before the first node, or `x:Scene`) or a PackedScene with nodes of its own. The conversion targets an older Godot, whose loader reads neither.
+A `.tscn` or `.tres` saved by a Godot 4.8 beta, or an `.xscn` or `.xres` holding an `x:Scene` element or an embedded scene, holds a scene's own properties (a `[resource]` section before the first node, or `x:Scene`) or a PackedScene with nodes of its own. The conversion targets an older Godot, whose loader reads neither; 4.8 stable reads neither too.
 
-The file is not converted, either way, so nothing in it is dropped; converting an `.xscn` back says `this file holds a Godot 4.8 x:Scene element or embedded scene, which Godot 4.7 cannot load`. Convert it for Godot 4.8 or later, or save the scene again in the older Godot.
+The file is not converted, either way, so nothing in it is dropped; converting an `.xscn` back says `this file holds a Godot 4.8 x:Scene element or embedded scene, which Godot 4.7 cannot load`. Convert it for a Godot 4.8 beta, or save the scene again in the older Godot.
 
 The addon refuses by the running Godot, not by the file's `x:Godot` marker: loading or previewing an `.xscn` or `.xres` holding `x:Scene` or an embedded scene in a Godot older than 4.8 says `this file holds a Godot 4.8 x:Scene element or embedded scene, which the running Godot 4.7.2 cannot load`. A file marked 4.8 that holds neither (an empty PackedScene included) loads, and a rename still rewrites one that does. A back conversion's location is `x:Scene` or `PackedScene`.
 

@@ -4,12 +4,13 @@ What godot-xaml does not do, or does differently from a `.tscn`.
 
 ## Platform
 
-- **Godot 4.7 with .NET, tested on 4.7.2.** The addon is C#, so the GDScript-only build of Godot cannot load it.
+- **Godot 4.7 or 4.8 with .NET, tested on 4.7.2 and 4.8 stable.** The addon is C#, so the GDScript-only build of Godot cannot load it.
 - **Android on Godot 4.7:** the addon needs .NET 10, and Godot 4.7 exports Android without a Gradle build only for a project whose Android target is `net9.0`, so an Android export needs **Use Gradle Build** on. Godot 4.8 targets `net10.0` and has no such limit.
 - **One metadata file per Godot version.** Property types and enum names come from Godot 4.7's metadata, shipped in the package. A later Godot version that renames or retypes a property can change how a file reads; such a release of godot-xaml will say so and say how to upgrade, with `godot-xaml upgrade` ([Upgrading to a new Godot version](upgrading.md)).
 
 ## Format
 
+- **`x:Scene` and embedded scenes load only in the Godot 4.8 betas.** They hold a scene format that 4.8 stable reverted, so 4.8 stable refuses them. A built-in `PackedScene` stored as `_bundled` is not affected.
 - **Order inside a script's exports, and inside a Theme's or a TileSet's own properties, is not kept.** An `.xscn` sorts attributes alphabetically. Converting back to `.tscn` restores Godot's order for everything else.
 - **An editor save drops a stored default.** The conversion keeps a property a `.tscn` stores at its class's default, but Godot's own saver omits a default, so saving the scene in the editor writes it without.
 - **Hand formatting is not kept.** Every save writes the canonical layout; comments are kept.

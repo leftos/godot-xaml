@@ -102,10 +102,11 @@ public static partial class XscnToTscn
                 Editables = [.. placed.Where(element => element.Element.Editable).Select(element => new TscnEditable { Path = element.Path })],
             };
 
-        // 4.8 resource_format_text.cpp:2114-2130: Godot 4.8 writes [resource] for a scene with its own properties or with any
-        // PackedScene sub-resource; .xscn records no flag for it. An older Godot's PackedScene holds _bundled and gets none.
+        // Godot 4.8 stable refuses a [resource] section in a scene file (4.8-stable resource_format_text.cpp:699-704) and saves
+        // a built-in PackedScene as _bundled, so a PackedScene alone must not bring one. Only 4.8's betas wrote the section, so
+        // it goes only with what those betas alone could hold: the scene's own properties and embedded scenes.
         private bool HasSceneResourceSection(TscnDocument minted, ImmutableArray<TscnProperty> sceneProperties) =>
-            XscnFormatVocabulary.ReadsScenes(metadata) && (!sceneProperties.IsEmpty || minted.SubResources.Any(sub => sub.Type == "PackedScene"));
+            XscnFormatVocabulary.ReadsScenes(metadata) && (!sceneProperties.IsEmpty || minted.SubResources.Any(sub => sub.Scene is not null));
 
         // An override's path is relative to the instance it is a direct child of (DECISIONS "Overrides inside an
         // instance are named by path"); elsewhere it is reported and taken under its parent all the same. home says which

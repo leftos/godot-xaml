@@ -344,6 +344,7 @@ public partial class Checks : Node
             ("C179", APreviewNamesEachInlineInstanceRefusalOnce),
             ("C180", AFourEightSaveOfSceneContentRoundTrips),
             ("C181", AScriptsOffPreviewOfAnEmbeddedSceneRunsNoProjectCode),
+            ("C193", ASavedBuiltInSceneLoadsAgain),
             ("C28", ExtensionsSplitByType),
             ("C29", ReportsDependencies),
             ("C30", RenamesDependencies),
@@ -8679,6 +8680,83 @@ public partial class Checks : Node
                 );
             }
         );
+    }
+
+    // A 4.8-marked scene whose root holds a built-in PackedScene as _bundled loads, saves and loads again: Godot 4.7 and
+    // 4.8 stable refuse a scene file with a [resource] section, so neither conversion may write one for it.
+    private static string ASavedBuiltInSceneLoadsAgain()
+    {
+        string path = OutFolder + "built_in_scene.xscn";
+        int tempPathsBeforeLoad = XscnLoadRoute.TempPaths.Count;
+        XscnMetadata.RunningVersion = () => "4.8";
+        try
+        {
+            return WithOutFile(path, BuiltInSceneText(), () => LoadSaveLoadFailure(path));
+        }
+        finally
+        {
+            XscnMetadata.RunningVersion = XscnMetadata.EngineMinor;
+            DeleteKeptTempFiles(tempPathsBeforeLoad);
+        }
+    }
+
+    // An .xscn whose root holds, at metadata/inner, HeldScene as the running engine bundles it.
+    private static string BuiltInSceneText()
+    {
+        using PackedScene held = HeldScene();
+        string bundled = GD.VarToStr(held.Get("_bundled")).Replace("\n", " ", StringComparison.Ordinal);
+        return "<Node xmlns:x=\"https://github.com/leftos/godot-xaml/format/1\" x:Godot=\"4.8\" Name=\"Root\">\n"
+            + "  <Node.Metadata.inner>\n    <PackedScene>\n      <x:Prop Name=\"_bundled\" Value='"
+            + bundled
+            + "' />\n    </PackedScene>\n  </Node.Metadata.inner>\n</Node>\n";
+    }
+
+    private static string LoadSaveLoadFailure(string path)
+    {
+        (Resource? first, WarningLog firstLog) = LoadLogged(path);
+        using Resource? loaded = first;
+        string before = BuiltInSceneFailure("the first load", loaded, firstLog);
+        if (before.Length > 0)
+        {
+            return before;
+        }
+
+        Error error = ResourceSaver.Save(loaded, path);
+        if (error != Error.Ok)
+        {
+            return $"ResourceSaver.Save({path}) returned {error}";
+        }
+
+        (Resource? second, WarningLog secondLog) = LoadLogged(path);
+        using Resource? again = second;
+        return BuiltInSceneFailure("the load after the save", again, secondLog);
+    }
+
+    // The load gave a scene that instantiates and whose root still holds HeldScene as a PackedScene that instantiates.
+    private static string BuiltInSceneFailure(string what, Resource? loaded, WarningLog log)
+    {
+        if (loaded is not PackedScene scene)
+        {
+            return $"{what} gave {loaded?.GetClass() ?? "null"}, not a PackedScene: [{LogText(log.Entries)}]";
+        }
+
+        Node? root = scene.InstantiateOrNull<Node>();
+        if (root is null)
+        {
+            return $"{what}'s scene does not instantiate";
+        }
+
+        using var inner = root.GetMeta("inner", default).AsGodotObject() as PackedScene;
+        root.Free();
+        return inner is null ? $"{what}'s metadata/inner is not a PackedScene" : HeldSceneFailure(what, inner);
+    }
+
+    private static string HeldSceneFailure(string what, PackedScene inner)
+    {
+        Node? held = inner.InstantiateOrNull<Node>();
+        bool whole = held?.Name == "HeldRoot" && held.HasNode("HeldChild");
+        held?.Free();
+        return whole ? "" : $"{what}'s inner scene does not give HeldRoot with HeldChild";
     }
 
     // Whether the running engine is Godot 4.8 or newer, which loads the scene's own properties and embedded scenes.

@@ -14,8 +14,8 @@ The language server (diagnostics, formatting, hover and completions over LSP on 
 | `<x:Override Path="A/B" …>` | Direct child of an instance | Changes to the node `A/B` inside the instance; new child nodes nest in it |
 | `<x:Connect Signal="…" To="…" Method="…" Flags="…" Binds='[…]' Unbinds="n" />` | Child of the emitter | A connection that is not the plain root-receiver case |
 | `<x:Resources>` | First children of the root, after `x:Uids` | Shared sub-resources, each with `x:Key` |
-| `<x:Scene … />` | Child of the root, after `x:Resources`; Godot 4.8 or later | The scene's own properties, as a `PackedScene`'s (attributes, `x:Prop`, `<x:Scene.Prop>`); one per scene |
-| `<PackedScene><Node Name="…" /></PackedScene>` | A resource element; Godot 4.8 or later | An embedded scene: the scene's root (a node class, `x:Instance` or a scene tag) is the resource's last child, with its tree under it |
+| `<x:Scene … />` | Child of the root, after `x:Resources`; 4.8 metadata, loaded only by the 4.8 betas (4.8 stable refuses it) | The scene's own properties, as a `PackedScene`'s (attributes, `x:Prop`, `<x:Scene.Prop>`); one per scene |
+| `<PackedScene><Node Name="…" /></PackedScene>` | A resource element; 4.8 metadata, loaded only by the 4.8 betas (4.8 stable refuses it) | An embedded scene: the scene's root (a node class, `x:Instance` or a scene tag) is the resource's last child, with its tree under it |
 | `<x:Uids><x:Uid Path="res://…" Value="uid://…" /></x:Uids>` | First child of the root | Uids of referenced files, maintained by the tools |
 | `<x:Prop Name="godot/name" Value="value text" />` | Child of a node or resource | A property that cannot be an attribute |
 | `<Owner.Property><Class … /></Owner.Property>` | Child of `Owner` | A sub-resource used once, inline |

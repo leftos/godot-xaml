@@ -2,7 +2,5 @@
 
 [sub_resource type="PackedScene" id="PackedScene_ymsae"]
 
-[resource]
-
 [node name="Root" type="Node" unique_id=984374456]
 metadata/empty = SubResource("PackedScene_ymsae")

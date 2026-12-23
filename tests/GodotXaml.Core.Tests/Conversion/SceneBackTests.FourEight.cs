@@ -125,6 +125,27 @@ public sealed partial class SceneBackTests
         Assert.DoesNotContain("[resource]", TscnWriter.Write(back.Document), StringComparison.Ordinal);
     }
 
+    // Godot 4.8 stable saves a built-in PackedScene as _bundled and refuses a scene file with a [resource] section
+    // (4.8-stable scene/resources/resource_format_text.cpp:699-704), as 4.7 does.
+    [Fact]
+    public void AFourEightSceneWithABundledPackedSceneGetsNoResourceSection()
+    {
+        var packed = new XscnResource { Type = Class48("PackedScene"), Properties = [new XscnProperty("_bundled", new XscnScalar(new GodotInt(0)))] };
+        var root = new XscnNode
+        {
+            Type = Class48("Node"),
+            Name = "Root",
+            Properties = [new XscnProperty("metadata/scene", new XscnInline(packed))],
+        };
+        var document = new XscnDocument(XscnDocumentKind.Scene, [], [], [], root, null);
+
+        ConversionResult<TscnDocument> back = XscnToTscn.Convert(document, Metadata48, Options);
+
+        Assert.Empty(back.Issues);
+        Assert.Equal("PackedScene", Assert.Single(back.Document.SubResources).Type);
+        Assert.DoesNotContain("[resource]", TscnWriter.Write(back.Document), StringComparison.Ordinal);
+    }
+
     // Godot saves a scene as a .tscn, never as a .tres, and its loader refuses a node after a resource file's [resource]; the
     // refusal comes before the older Godot's, which the root's own scene does not reach.
     [Theory]
