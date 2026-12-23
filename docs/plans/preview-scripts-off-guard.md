@@ -10,8 +10,9 @@ Orchestrator decisions, open to the owner:
 
 - The three-part design below is taken as recommended: the text judge decides, the load guard backs it up, containment closes the moments neither covers.
 - The judge and the guard both ship, on one condition: a canary load proves the guard at arming and at disarming, and an unanswered canary refuses the preview. The check at disarming has not been run.
-- The ports of Godot's comment stripper, tokenizer and BBCode path scan are pure functions with no Godot reference. They live in the addon, in files of their own that the core test project compiles by link, so xUnit reaches them and the core's public surface does not grow.
 - A `.gd` or `.tscn` named by BBCode is refused too, although the type hint stops it today. An imported font is refused until GXAML-204 (preview a scene that uses a compressed imported font).
+
+Owner ruling on the parsers: the ports of Godot's comment stripper, tokenizer and BBCode path scan live in the core library, `src/GodotXaml.Core`, as plain string code with one variant per Godot version. The core's xUnit suite replays them against paths recorded from each Godot version, and the preview's judge in the addon calls them.
 
 Owner ruling on the order: GXAML-306 and GXAML-307 come first in the next release, right after GXAML-294.
 
