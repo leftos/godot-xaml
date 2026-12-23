@@ -17,16 +17,17 @@ internal sealed record CompletionOptions(string[] TriggerCharacters);
 
 /// <summary>A completion's answer: every item, filtered by the server.</summary>
 /// <param name="IsIncomplete">Whether typing more should ask again; false, the list is whole.</param>
-/// <param name="Items">The items, sorted by label.</param>
+/// <param name="Items">The items, sorted by label, a path's folders before its files.</param>
 internal sealed record CompletionList(bool IsIncomplete, CompletionItem[] Items);
 
 /// <summary>One completion.</summary>
 /// <param name="Label">The name it writes.</param>
 /// <param name="Kind">What the name is.</param>
 /// <param name="Detail">A type, <c>signal</c>, a parent class, an enum member's integer or an entry's class shown beside the label, or null.</param>
+/// <param name="SortText">The text the client orders the item by, where that is not the label, or null.</param>
 /// <param name="FilterText">The text the client filters what is typed against, where the label is not what is inserted, or null.</param>
 /// <param name="TextEdit">The edit that writes the label over the token at the cursor.</param>
-internal sealed record CompletionItem(string Label, CompletionItemKind Kind, string? Detail, string? FilterText, TextEdit TextEdit);
+internal sealed record CompletionItem(string Label, CompletionItemKind Kind, string? Detail, string? SortText, string? FilterText, TextEdit TextEdit);
 
 /// <summary>The kinds of completion item the server sends, with LSP's numbers.</summary>
 internal enum CompletionItemKind
@@ -43,8 +44,14 @@ internal enum CompletionItemKind
     /// <summary>A name of the format: an <c>x:</c> element or attribute, <c>Name</c>, <c>Script</c>.</summary>
     Keyword = 14,
 
+    /// <summary>A file of the project.</summary>
+    File = 17,
+
     /// <summary>A <c>{Key}</c> reference to an <c>x:Resources</c> entry.</summary>
     Reference = 18,
+
+    /// <summary>A folder of the project.</summary>
+    Folder = 19,
 
     /// <summary>An enum or flags member in a value.</summary>
     EnumMember = 20,

@@ -8,6 +8,7 @@
 - The language server completes `{Key}` values in theme-override attributes and shows their docs on hover.
 - The language server closes tags as you type, where the editor sends on-type formatting, highlights a tag's partner and folds elements.
 - The language server offers `x:Godot` on a document's root tag.
+- The language server completes `res://` paths in values, scene tags from a prefix's folder, and signal names in `x:Connect`.
 
 ### Fixed
 

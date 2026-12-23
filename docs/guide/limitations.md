@@ -35,7 +35,7 @@ What godot-xaml does not do, or does differently from a `.tscn`.
 ## Tooling
 
 - **The language server has no editor extension yet.** It provides diagnostics, formatting, hover, completions, matching-tag highlight, tag auto-close (in a client that sends on-type formatting) and folding over the Language Server Protocol, as a native executable for win-x64, win-arm64, linux-x64, linux-arm64, osx-x64 and osx-arm64 ([Getting started](getting-started.md#editor-support)); the Visual Studio and VS Code extensions that launch it, and a live preview pane in Visual Studio, are planned for later releases.
-- **Completion of `res://` paths, scene-instance tags and `x:Connect` values is not built.**
+- **Some completions are narrow.** A path such as an `x:Instance`'s `Scene` or a `Script` offers nothing until `res://` is typed, and it then lists every file in the folder, whatever type the attribute takes. In an `x:Connect`, only `Signal` is completed, with the signals of the node's Godot class: a script's own signals, a scene instance's and `GodotSignal` get none.
 - **The macOS zips are notarised but not stapled.** A bare executable cannot hold a stapled ticket, so a Mac's first launch of the server checks the ticket with Apple online.
 - **The live preview pane in Visual Studio is not released.** The editor side of the preview exists: a [server in the Godot editor](editor.md#live-preview-server) renders `.xscn` text for a client, and is off by default.
 - `godot-xaml check` and `format` are the tools outside the editor.

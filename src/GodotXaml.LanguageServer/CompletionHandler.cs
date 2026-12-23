@@ -8,14 +8,16 @@ namespace GodotXaml.LanguageServer;
 /// <summary>
 /// Answers a completion with the names or values the cursor's context takes: Godot classes, property elements and
 /// <c>x:</c> elements in a tag name; properties, signals, theme overrides and the format's attributes in a start tag; enum
-/// and flags members, <c>True</c>/<c>False</c> and <c>{Key}</c> references in a property's value. Each item replaces the
-/// token at the cursor (a flags value's part); the list holds every candidate the context takes, and the client filters it.
+/// and flags members, <c>True</c>/<c>False</c> and <c>{Key}</c> references in a property's value; the project's files and
+/// folders in a <c>res://</c> path; a node's signals in an <c>x:Connect</c>. Each item replaces the token at the cursor (a
+/// flags value's part, a path's segment); the list holds every candidate the context takes, and the client filters it.
 /// Other values, content, comments and end tags get no list.
 /// </summary>
 /// <param name="store">The open documents.</param>
 /// <param name="projects">The projects, which give a document its metadata.</param>
 /// <param name="cache">The documents' parses, which give a completion its prefixes and the root's entries.</param>
-internal sealed class CompletionHandler(DocumentStore store, ProjectCache projects, ParseCache cache)
+/// <param name="log">Where a folder that cannot be read is logged.</param>
+internal sealed class CompletionHandler(DocumentStore store, ProjectCache projects, ParseCache cache, TextWriter log)
 {
     /// <summary>The completions at a cursor of a document.</summary>
     /// <param name="uri">The document's URI.</param>
@@ -39,7 +41,7 @@ internal sealed class CompletionHandler(DocumentStore store, ProjectCache projec
             return null;
         }
 
-        CompletionList? list = await Task.Run(() => new CompletionScope(document, project.Metadata, cache, trigger).Complete(position), cancellation)
+        CompletionList? list = await Task.Run(() => new CompletionScope(document, project, cache, trigger, log).Complete(position), cancellation)
             .ConfigureAwait(false);
 
         // A change or a close that landed while it ran makes the list complete text the buffer no longer holds.
@@ -83,16 +85,22 @@ internal sealed class CompletionScope
 
     /// <summary>Reads a document with its project's metadata.</summary>
     /// <param name="document">The document.</param>
-    /// <param name="metadata">The metadata.</param>
+    /// <param name="project">The document's project, which gives its metadata and its root.</param>
     /// <param name="cache">The documents' parses.</param>
     /// <param name="trigger">How the client triggered the request, or null for one it invoked.</param>
-    public CompletionScope(OpenDocument document, GodotMetadata metadata, ParseCache cache, CompletionContext? trigger)
+    /// <param name="log">Where a folder that cannot be read is logged.</param>
+    public CompletionScope(OpenDocument document, ProjectContext project, ParseCache cache, CompletionContext? trigger, TextWriter log)
     {
+        GodotMetadata metadata = project.Metadata;
         Text = document.Text;
         Kind = document.Kind;
+        DocumentPath = document.Path;
+        ProjectRoot = project.Root;
+        Log = log;
         Metadata = metadata;
         Names = XscnParser.NamesOf(metadata);
         SpaceTyped = trigger is { TriggerKind: 2, TriggerCharacter: " " };
+        SlashTyped = trigger is { TriggerKind: 2, TriggerCharacter: "/" };
         lines = new LineMap(Text);
         parse = new(() => cache.Get(document, metadata));
     }
@@ -103,6 +111,15 @@ internal sealed class CompletionScope
     /// <summary>Scene or resource.</summary>
     public XscnDocumentKind Kind { get; }
 
+    /// <summary>The document's full path, or null for one that is not a file.</summary>
+    public string? DocumentPath { get; }
+
+    /// <summary>The full path of the root of the document's project, or null outside any project.</summary>
+    public string? ProjectRoot { get; }
+
+    /// <summary>Where a folder that cannot be read is logged.</summary>
+    public TextWriter Log { get; }
+
     /// <summary>The metadata.</summary>
     public GodotMetadata Metadata { get; }
 
@@ -111,6 +128,9 @@ internal sealed class CompletionScope
 
     /// <summary>Whether a space typed in the document asked for the list.</summary>
     public bool SpaceTyped { get; }
+
+    /// <summary>Whether a slash typed in the document asked for the list.</summary>
+    public bool SlashTyped { get; }
 
     /// <summary>The document's parse, the one its diagnostics made when it is kept for the text.</summary>
     public XscnParseResult Parse => parse.Value;
@@ -122,16 +142,14 @@ internal sealed class CompletionScope
     /// <param name="position">The cursor.</param>
     /// <returns>
     /// The list, or null where nothing is completed, and at once for a typed space anywhere but a start tag's attributes
-    /// and a flags value.
+    /// and a flags value, and for a typed slash anywhere but a <c>res://</c> path.
     /// </returns>
     public CompletionList? Complete(LspPosition position)
     {
         int offset = lines.ClampedOffset(new LinePosition(position.Line, position.Character));
         XscnCursorContext context = ContextAt(offset);
 
-        // A space is syntax only in a start tag, between its attributes or on one's name, and in a flags value; in content,
-        // a comment, an end tag or any other part of a tag it is text, and asks for no list.
-        if (SpaceTyped && context.Kind is not (XscnCursorKind.AttributeValue or XscnCursorKind.AttributeName or XscnCursorKind.BetweenAttributes))
+        if (!TriggerAsksFor(context.Kind))
         {
             return null;
         }
@@ -148,6 +166,19 @@ internal sealed class CompletionScope
             _ => null,
         };
         return candidates is null ? null : List(context.Replace, candidates);
+    }
+
+    // A space is syntax only in a start tag, between its attributes or on one's name, and in a flags value; in content, a
+    // comment, an end tag or any other part of a tag it is text, and asks for no list. A slash asks for one only in a value,
+    // where it separates a path's folders: in a tag it closes the element.
+    private bool TriggerAsksFor(XscnCursorKind kind)
+    {
+        if (SlashTyped)
+        {
+            return kind == XscnCursorKind.AttributeValue;
+        }
+
+        return !SpaceTyped || kind is XscnCursorKind.AttributeValue or XscnCursorKind.AttributeName or XscnCursorKind.BetweenAttributes;
     }
 
     /// <summary>The context at an offset of the text.</summary>
@@ -262,7 +293,30 @@ internal sealed class CompletionScope
     private CompletionCandidate ClassCandidate(GodotClassInfo cls) =>
         new(cls.CSharpName, CompletionItemKind.Class, cls.Parent is { } parent ? NameRules.CSharpClassName(Metadata, parent) : null, cls.CSharpName);
 
-    // Each label once (the first candidate of a label wins), sorted by label; the client filters by what is typed.
+    // A client orders a list by its labels unless an item says otherwise: a path's folders go before its files.
+    private static string? SortText(CompletionCandidate candidate) =>
+        candidate.Kind switch
+        {
+            CompletionItemKind.Folder => "0" + candidate.Label,
+            CompletionItemKind.File => "1" + candidate.Label,
+            _ => null,
+        };
+
+    private static CompletionItem Item(CompletionCandidate candidate, LspRange range)
+    {
+        string? filter = candidate.Insert == candidate.Label ? null : candidate.Insert;
+        return new CompletionItem(
+            candidate.Label,
+            candidate.Kind,
+            candidate.Detail,
+            SortText(candidate),
+            filter,
+            new TextEdit(range, candidate.Insert)
+        );
+    }
+
+    // Each label once (the first candidate of a label wins), sorted by label, a path's folders before its files; the client
+    // filters by what is typed.
     private CompletionList List(TextSpan replace, IEnumerable<CompletionCandidate> candidates)
     {
         LinePosition start = lines.ZeroBased(replace.Start);
@@ -273,8 +327,8 @@ internal sealed class CompletionScope
         [
             .. candidates
                 .Where(c => seen.Add(c.Label))
-                .OrderBy(c => c.Label, StringComparer.OrdinalIgnoreCase)
-                .Select(c => new CompletionItem(c.Label, c.Kind, c.Detail, c.Insert == c.Label ? null : c.Insert, new TextEdit(range, c.Insert))),
+                .OrderBy(c => SortText(c) ?? c.Label, StringComparer.OrdinalIgnoreCase)
+                .Select(c => Item(c, range)),
         ];
         return new CompletionList(false, items);
     }

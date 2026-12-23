@@ -14,7 +14,8 @@ namespace GodotXaml.LanguageServer;
 /// <c>x:Scene</c>, what a resource takes; in a <c>PackedScene</c> with Godot 4.8 or later, also the node classes and
 /// <c>x:Instance</c>, its scene's root; in a property element, the classes of the property's hint; in <c>x:Resources</c>,
 /// the resource classes; in <c>x:Uids</c>, <c>x:Uid</c>. A scene's root is a node class or <c>x:Instance</c>, a resource
-/// file's a resource class. A scene tag's or an unknown prefix gets none.
+/// file's a resource class. A scene prefix takes the scenes of its folder as a scene's root and in a node, never directly
+/// in a <c>PackedScene</c>; an unknown prefix gets none.
 /// </summary>
 /// <param name="scope">The document.</param>
 /// <param name="context">The tag name's context.</param>
@@ -31,11 +32,6 @@ internal sealed class TagCompletions(CompletionScope scope, XscnCursorContext co
     /// <returns>The candidates, or null where the tag takes none.</returns>
     public IEnumerable<CompletionCandidate>? Candidates()
     {
-        if (context.ElementPrefix is { } prefix && prefix != scope.FormatPrefix)
-        {
-            return null;
-        }
-
         int lessThan = context.Replace.Start - 1;
         if (lessThan < 0 || scope.Text[lessThan] != '<')
         {
@@ -44,7 +40,35 @@ internal sealed class TagCompletions(CompletionScope scope, XscnCursorContext co
 
         // The elements the tag is in are the context's ancestors.
         ImmutableArray<XscnOpenElement> chain = context.Ancestors;
+        if (context.ElementPrefix is { } prefix && prefix != scope.FormatPrefix)
+        {
+            return TakesNode(chain) ? Scenes(prefix) : null;
+        }
+
         return chain.Length == 0 ? Root() : InElement(chain);
+    }
+
+    // The scenes of the folder the root binds a prefix to.
+    private IEnumerable<CompletionCandidate>? Scenes(string prefix) =>
+        scope.Parse.Document.Namespaces.FirstOrDefault(n => n.Prefix == prefix) is { } bound ? new PathCompletions(scope).Scenes(bound) : null;
+
+    // Whether the tag is a scene's root or a node's child, where a scene can be instanced.
+    private bool TakesNode(ImmutableArray<XscnOpenElement> chain)
+    {
+        if (chain.Length == 0)
+        {
+            return scope.Kind == XscnDocumentKind.Scene;
+        }
+
+        int index = chain.Length - 1;
+        XscnOpenElement parent = chain[index];
+        return scope.ShapeOf(parent) switch
+        {
+            ElementShape.ClassElement => !scope.IsResource(chain, index),
+            ElementShape.FormatElement => parent.LocalName is "Instance" or "Override",
+            ElementShape.SceneTag => true,
+            _ => false,
+        };
     }
 
     private IEnumerable<CompletionCandidate> Root() =>

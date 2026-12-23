@@ -53,7 +53,7 @@ internal static class LanguageServerHost
             new RequestHandlers(
                 new FormattingHandler(store, projects, client, cache),
                 new HoverHandler(store, projects, cache, seams.LoadDocs),
-                new CompletionHandler(store, projects, cache),
+                new CompletionHandler(store, projects, cache, log),
                 new ElementFeatures(store)
             )
         );
@@ -310,8 +310,9 @@ internal sealed record RequestHandlers(FormattingHandler Formatting, HoverHandle
 /// <summary>The RPC methods: the lifecycle and its order rules, then the document notifications and requests.</summary>
 internal sealed class LanguageServerTarget(IClientMessages client, DiagnosticsPublisher publisher, RequestHandlers handlers) : ILanguageServerTarget
 {
-    // The characters that open a tag, a prefix's name, a property element's name, an attribute, a value and a flags part.
-    private static readonly string[] CompletionTriggers = ["<", ":", ".", " ", "\"", ","];
+    // The characters that open a tag, a prefix's name, a property element's name, an attribute, a value, a flags part and
+    // a path's folder.
+    private static readonly string[] CompletionTriggers = ["<", ":", ".", " ", "\"", ",", "/"];
 
     private readonly Lock gate = new();
     private readonly TaskCompletionSource exited = new(TaskCreationOptions.RunContinuationsAsynchronously);

@@ -16,7 +16,9 @@ internal sealed record ValueCandidates(TextSpan Replace, IEnumerable<CompletionC
 /// over the whole value; a flags member over the space- or comma-separated word at the cursor, less the members the other
 /// parts hold; <c>True</c> and <c>False</c> for a bool; and, for a resource property or a theme override whose hint takes
 /// a resource, a <c>{Key}</c> for each root <c>x:Resources</c> entry whose class the hint takes (an entry of unknown class
-/// included). An unknown class or attribute, an <c>x:</c> attribute, a signal and every other type get none.
+/// included). A <c>res://</c> path in any attribute takes the entries of its folder. An <c>x:Connect</c>'s
+/// <c>Signal</c> takes the signals of the node it sits in. Otherwise an unknown class or attribute, an <c>x:</c>
+/// attribute, a signal and every other type get none.
 /// </summary>
 /// <param name="scope">The document.</param>
 /// <param name="context">The value's context.</param>
@@ -26,6 +28,44 @@ internal sealed class ValueCompletions(CompletionScope scope, XscnCursorContext 
     /// <summary>The candidates.</summary>
     /// <returns>The candidates and their range, or null where the value takes none.</returns>
     public ValueCandidates? Candidates()
+    {
+        if (context.Typed.StartsWith(PathCompletions.Scheme, StringComparison.Ordinal))
+        {
+            return Paths();
+        }
+
+        // A typed slash asks for a path's next folder only: in any other value it is text.
+        if (scope.SlashTyped)
+        {
+            return null;
+        }
+
+        return IsConnectSignal() ? Signals() : PropertyValues();
+    }
+
+    // The attribute's name is read first: the format's prefix needs the document's parse.
+    private bool IsConnectSignal() =>
+        context is { AttributeName: "Signal", ElementName: "Connect", ElementPrefix: { } prefix } && prefix == scope.FormatPrefix;
+
+    // The signals of the node the connection sits in; a parent whose class the document does not say, such as a scene's
+    // instance, has none.
+    private ValueCandidates? Signals()
+    {
+        if (scope.SpaceTyped || context.Ancestors is not [.., { Class: { } cls } parent])
+        {
+            return null;
+        }
+
+        bool isNode = scope.ShapeOf(parent) == ElementShape.ClassElement && scope.Metadata.Inherits(cls, "Node");
+        return isNode ? Values(scope.Metadata.SignalsOf(cls).Select(s => Signal(s.CSharpName!))) : null;
+    }
+
+    private static CompletionCandidate Signal(string name) => new(name, CompletionItemKind.Event, "signal", name);
+
+    // A typed space asks for nothing here: in a path it is text.
+    private ValueCandidates? Paths() => !scope.SpaceTyped && Value() is { } value ? new PathCompletions(scope).Entries(value, offset) : null;
+
+    private ValueCandidates? PropertyValues()
     {
         if (NameRules.PropertyOf(scope.Metadata, context) is { } property)
         {
@@ -270,8 +310,10 @@ internal sealed class ValueCompletions(CompletionScope scope, XscnCursorContext 
         }
     }
 
-    // A key's text as the document writes it, since the key holds the characters an attribute escapes.
-    private static string Escaped(string text) =>
+    /// <summary>A text as an attribute's value writes it: a key or a file name may hold characters an attribute escapes.</summary>
+    /// <param name="text">The text.</param>
+    /// <returns>The escaped text, for either quote.</returns>
+    public static string Escaped(string text) =>
         text.Replace("&", "&amp;", StringComparison.Ordinal)
             .Replace("<", "&lt;", StringComparison.Ordinal)
             .Replace("\"", "&quot;", StringComparison.Ordinal)

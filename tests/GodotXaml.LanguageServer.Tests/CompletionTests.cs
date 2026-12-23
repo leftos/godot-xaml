@@ -6,7 +6,7 @@ using GodotXaml.LanguageServer.Protocol;
 
 namespace GodotXaml.LanguageServer.Tests;
 
-public sealed class CompletionTests
+public sealed partial class CompletionTests
 {
     private const string FormatNamespace = "https://github.com/leftos/godot-xaml/format/1";
 
