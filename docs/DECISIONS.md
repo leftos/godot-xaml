@@ -463,7 +463,7 @@ The owner's ruling: a document holding any `Node3D` gets the editor's default su
 
 Godot facts (4.7.2): the values are those `Node3DEditor` starts with, from its constructor, `_load_default_preview_settings` and `_preview_settings_changed` (`editor/scene/3d/node_3d_editor_plugin.cpp`), and a light or environment counts wherever it sits under the edited scene, as `Node3DEditor::_node_added` counts it.
 
-A viewport draws 3D only when it has a camera (`servers/rendering/renderer_viewport.cpp`), and the preview adds none.
+A viewport draws 3D only when it has a camera (`servers/rendering/renderer_viewport.cpp`), and the preview adds none, so a 3D scene without a `Camera3D` is a flat grey picture. The owner's ruling, not built yet (GXAML-327): the preview adds a camera of its own that fits the whole scene in the picture, and a scene with a camera keeps its own view.
 
 Godot simulates a `GPUParticles3D` only once something has asked for it, before the viewports draw, and its fallback for new particles runs only on the frame's first 3D draw, which the editor's own 3D view can take. So the preview asks for each one's simulation before its single draw (`XscnPreviewWorld.RequestParticles`); without that, 3D particles are missing while the editor shows its 3D screen.
 

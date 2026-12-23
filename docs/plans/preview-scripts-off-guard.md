@@ -2,7 +2,9 @@
 
 Design for GXAML-301 (a shader `#include` can load a project script with scripts off), GXAML-302 (RichTextLabel BBCode can load a scripted resource), GXAML-306 (refuse editor-only and extension classes) and GXAML-307 (keep a scripts-off document out of the editor around it). It comes from a design review over the measurements in GXAML-301's comments ("the map" below: the case table, the grammars, the include bases).
 
-Nothing here is built. The engine behaviour is read from source, and [Probes](#probes) records what runs on 4.7.2 and 4.8 showed.
+Built: the class refusal (`XscnPreviewClasses`), the translation containment, the preview's own 3D world with the default sun and sky (`XscnPreviewWorld`), the dropped properties (`XscnPreviewReach`), and the two path finders of the core (`src/GodotXaml.Core/LoadPaths/`), which the addon does not call yet. The judge and the guard are not built.
+
+The engine behaviour is read from source, and [Probes](#probes) records what runs on 4.7.2 and 4.8 showed.
 
 Owner ruling: with scripts off, the preview refuses a shader include or a BBCode path that names a file that could run code, with `GXC0121` naming the path. Includes of `.gdshaderinc` files, images, and resources that hold no script still preview. A scene that uses a native-extension class is refused, naming the class.
 
@@ -16,13 +18,13 @@ Owner ruling on the parsers: the ports of Godot's comment stripper, tokenizer an
 
 Owner ruling on the order: GXAML-306 and GXAML-307 come first in the next release, right after GXAML-294.
 
-Order of work: GXAML-306 (it removes every string home inside an `Object()` value); GXAML-307; the judge with GXAML-301 and GXAML-302; the guard. One at a time, since all of them edit the same addon files and `godot/checks/Checks.cs`, and after the second landing of GXAML-294 (remove the 4.8 betas' scene format), which edits them too.
+Order of work: the rest of GXAML-307; the judge with GXAML-301 and GXAML-302; the guard. One at a time, since all of them edit the same addon files.
 
-## Open today: Preview Translation runs a project script
+## Why translation is contained
 
-With the editor's View > Preview Translation on, a translated string holding an `[img]` path runs a project script through the real preview server, with scripts off. `PackedScene.Instantiate` sets `text` while the node is outside the tree, and such a node translates in the main domain (`node.cpp:1387`), so the preview viewport's own domain cannot cover the build.
+With the editor's View > Preview Translation on, a translated string holding an `[img]` path would run a project script through the preview server, with scripts off. `PackedScene.Instantiate` sets `text` while the node is outside the tree, and such a node translates in the main domain (`node.cpp:1387`), so the preview viewport's own domain cannot cover the build.
 
-Switching the main domain off for the build closes it, whichever way the rest of this design goes. The editor keeps that domain off unless Preview Translation is on, and remembers the choice per project.
+So the main domain is off for the build ([`DECISIONS.md`](../DECISIONS.md), "The preview server", Translation). The editor keeps that domain off unless Preview Translation is on, and remembers the choice per project.
 
 ## Recommendation
 
@@ -66,7 +68,12 @@ Unarmed or off the main thread, `_RecognizePath` returns false after one volatil
 2. Include candidates are judged under every known tokenizer variant (4.7.2 and 4.8), whatever engine runs. This replaces the map's invariant 3: a union needs no version switch and fails closed.
 3. One classifier: the judge and the guard both call `XscnPreviewReferences.Classification` (`:435`) on `PlaceholderPath` (`:347`); the guard never re-enters `ResourceLoader`.
 4. A candidate naming no file, sidecar or remap is safe (map decision 1).
-5. A VisualShader string is never judged as written, since Godot indents, renames, re-quotes and joins its parts first: GXAML-301's description holds the rule for names, enum names, global expressions and every other string. Containers are judged joined as well as by element.
+5. A VisualShader string is never judged as written, since Godot indents, renames, re-quotes and joins its parts first. Containers are judged joined as well as by element. The rule, checked by reading and still to be replayed against what a recorder sees each engine ask for:
+   - A port name or a parameter name is an ASCII identifier.
+   - An enum name holds no double quote, backslash, `#` or newline.
+   - In a `VisualShaderNodeGlobalExpression`, after comments are stripped, a double quote stands only on a line that is exactly `#include "path"`, with no backslash and no `#` in the path, and the text does not end inside a quote or a comment, nor with `/`. Each such path is judged like any other.
+   - Every other string of a `VisualShader` or one of its nodes holds no double quote.
+   - Anything else is refused with GXC0121. The cost: an honest `#include`, or a quoted word in a comment, inside a `VisualShaderNodeExpression` is refused.
 6. The guard is armed only on the scripts-off path, on the main thread, from before `XscnPreviewScene.LoadAndInstantiate` (`:106`) until `host.AddChild(viewport)` (`XscnPreviewServer.cs:780`) returns, and disarmed in `finally`. A canary proves it at both ends.
 
    Open: a scene tile is built later than that, in `TileMapLayer`'s deferred update, so the guard as designed does not see what a tile's text asks for (row "Scene tile" below).
@@ -117,7 +124,7 @@ All the map's case-table rows, plus one per gap:
 | A build whose canary goes unanswered | refused |
 | `[b]hello[/b]`; a Label whose text is `#include "x.gd"` naming no file; `safe.gdshaderinc` | preview |
 
-- **Where the ports live.** They are pure string functions; put them where xUnit reaches them and replay an engine-recorded corpus per Godot version (string to asked paths). Whether that is the core is the owner's call, since it touches the core's boundary. The fuzz with the recorder stays as a Godot-side check.
+- **Where the ports live.** They are pure string functions in `src/GodotXaml.Core/LoadPaths/`, where xUnit replays an engine-recorded corpus per Godot version (string to asked paths). The fuzz with the recorder stays as a Godot-side check.
 - **Fixtures.** The map's rig ran `--scene`, which is game mode. In the editor only `@tool` scripts run on load (`gdscript.cpp:853, 889`), so editor-check fixtures need `@tool`; the rule stays "holds a script". A draw marker goes in `_draw_rect`, which is what RichTextLabel's drawing reaches.
 
 ## Upkeep per Godot version
@@ -179,8 +186,12 @@ What the preview must do:
 - **Classes**: a node type is an instantiable core-API class that is a Node, a resource type one that is a Resource, and neither is a Script. Core API alone is not enough, since `ProjectSettings` and `AudioServer` are core. Every `Object(...)` value is refused; Godot does save one for metadata holding a plain object, so the message names the property and the class. With scripts off a `CameraTexture` is refused by name (owner's ruling), since its constructor turns on the computer's cameras.
 - **Dropped in every home** (instances, referenced resources and `_bundled` too): `resource_path`, `force_native`, `use_native_dialog` and the other native-window flags, `world_scale`, audio `autoplay` and `playing`, `ShaderGlobalsOverride` values. A window is drawn in the picture with `exclusive = false`, and a `StatusIndicator` is hidden.
 - **Own world**: the preview viewport gets its own World3D and embeds sub-windows.
-- **NodePaths** that leave their own scene are emptied; the preview still draws.
-- **`ProcessMode = Disabled`** on the preview viewport is a second defence, once particles and `AnimatedSprite2D` are seen to draw the same.
+- **NodePaths** that leave their own scene are emptied; the preview still draws. Each file is judged alone, by a walk of the path's raw segments from the node's depth in that file (the root is 0): `.` stays, a name goes down one, `..` goes up one, `%Name` sets the depth to 1. An absolute path, or one whose walk goes below 0 at any step, is emptied.
+  - A node's depth is one more than that of its deepest ancestor whose whole chain the file declares as typed or instance nodes, since Godot can attach a node shallower than `parent=` says.
+  - Where the text does not give the base node (a sub-resource, a `[resource]`, an animation track, `Polygon2D` bones), the path is judged from depth 0. Accepted: an honest `SkeletonModification2D` or `LightmapGIData` path that climbs loses its link in the picture, and so does an instanced scene that climbs into its holder.
+  - A String on a property that holds a NodePath is judged too, since Godot converts it. A `_bundled` variant is shared between nodes, so the emptied path is an appended copy. A dictionary entry whose key is a path to empty is dropped.
+  - `node_paths`, `parent=`, `owner=` and `[editable]` paths need no rule: they resolve while the built root has no parent.
+- **`ProcessMode = Disabled`** on the preview viewport is a second defence, with scripts off only, and every node's own `process_mode` is dropped, since it outranks a disabled parent's (`Node::_can_process`). Measured in the editor on 4.7.2 and 4.8.0: scene tiles, BBCode text, containers, windows, buttons and `AnimatedSprite2D` draw the same bytes; 2D and CPU particles are drawn about one step earlier, and the BBCode wave, rainbow and shake effects at time 0.
 
 These five are orchestrator decisions, open to the owner, and so are refusing old class names such as `Spatial` in a `.tscn` and refusing an editor-API node in a user's own tool scene (documented in the limitations page).
 
