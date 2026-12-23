@@ -125,7 +125,12 @@ internal sealed class XscnPreviewInstances : IDisposable
             ExtResources = [.. document.ExtResources.Select(Redirected)],
             MainScene = document.MainScene with { Nodes = [.. document.Nodes.Select(RedirectedPlaceholder)] },
         };
-        return XscnPreviewScene.WithoutScripts(redirected, KindOf, RefusePathValue);
+        TscnDocument stripped = XscnPreviewScene.WithoutScripts(redirected, KindOf, RefusePathValue);
+
+        // The strip nulls each reference to a script it removes, which can leave a _bundled no longer readable, so the
+        // stripped values are judged again.
+        RefuseBundledPlaceholders(stripped, location);
+        return stripped;
     }
 
     // A node whose instance= is anything but an ExtResource instances what the value builds as written (packed_scene.cpp,
@@ -181,12 +186,16 @@ internal sealed class XscnPreviewInstances : IDisposable
             is GodotReal { Kind: GodotRealKind.Vector2 or GodotRealKind.Vector3 or GodotRealKind.Vector4 }
                 or GodotInts { Kind: GodotIntKind.Vector2I or GodotIntKind.Vector3I or GodotIntKind.Vector4I };
 
-    // A built-in scene's placeholder names its scene by a String no copy can stand in for (XscnPreviewBundled).
+    // A built-in scene's placeholder names its scene by a String no copy can stand in for (XscnPreviewBundled). A message
+    // already given for this document is not given again when the strip has made another value unreadable too.
     private void RefuseBundledPlaceholders(TscnDocument document, string location)
     {
         foreach (string message in XscnPreviewBundled.Refusals(document, location))
         {
-            Failed(location, message);
+            if (!issues.Any(issue => issue.Location == location && issue.Message == message))
+            {
+                Failed(location, message);
+            }
         }
     }
 

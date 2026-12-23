@@ -11,9 +11,10 @@ namespace GodotXaml.Addon;
 /// Judges and strips every <c>_bundled</c> value a preview's document holds. A PackedScene saved inside another file
 /// keeps its nodes there as ints, and a node flagged as an instance placeholder names its scene by a plain String among
 /// the <c>variants</c>, which the editor's instantiation loads as written, scripts included: the strip redirects
-/// references, and that String is not one. So a value that names a placeholder is refused, and so is one that is not in
-/// the saver's shape, since what it loads is then not known; any other built-in scene previews, with no connection and no
-/// animation that plays, as the strip leaves the document's own nodes.
+/// references, and that String is not one. So a value that names a placeholder is refused, and so is one that is not
+/// in the saver's shape, or holds an index Godot reads that names nothing, since what it loads is then not known; any
+/// other built-in scene previews, with no connection and no animation that plays, as the strip leaves the document's
+/// own nodes.
 /// </summary>
 /// <remarks>
 /// The node layout is SceneState::set_bundled_scene's (scene/resources/packed_scene.cpp, 4.7.2 :1656-1790, 4.8 :1734), the
@@ -32,6 +33,15 @@ internal static class XscnPreviewBundled
 
     // packed_scene.h, FLAG_INSTANCE_IS_PLACEHOLDER.
     private const int PlaceholderFlag = 1 << 30;
+
+    // packed_scene.h, FLAG_ID_IS_PATH: a parent or owner index names a NodePath in node_paths, not a node.
+    private const int IdIsPathFlag = 1 << 30;
+
+    // packed_scene.h, FLAG_MASK: the bits of a parent, owner or instance index.
+    private const int FlagMask = 0xFFFFFF;
+
+    // packed_scene.h, NAME_MASK (NAME_INDEX_BITS 18): the bits of a node's name index among names.
+    private const int NameMask = 0x3FFFF;
 
     // packed_scene.h, TYPE_INSTANTIATED: the type index of a node that names no class.
     private const int NoType = int.MaxValue;
@@ -121,8 +131,9 @@ internal static class XscnPreviewBundled
         return properties.Where((property, index) => index == last || !IsBundled(property.Name));
     }
 
-    // The _bundled with no connection, no node that plays an animation, and each node that may be a RichTextLabel written
-    // translation Disabled first, as the document's own nodes are.
+    // The _bundled with no connection, no node that plays an animation, no node id, so Godot's recovery of a node whose
+    // parent vanished cannot walk to a null parent (scene/resources/packed_scene.cpp:286-298), and each node that may be a
+    // RichTextLabel written translation Disabled first, as the document's own nodes are.
     private static GodotValue Stilled(GodotValue bundled)
     {
         if (Read(bundled) is not { Complete: true } scene)
@@ -149,6 +160,7 @@ internal static class XscnPreviewBundled
                     "nodes" => new GodotPackedInts(nodes.ToImmutable()),
                     "conn_count" => new GodotInt(0),
                     "conns" => new GodotPackedInts([]),
+                    "node_ids" => new GodotPackedInts([]),
                     _ => null,
                 }
         );
@@ -272,8 +284,12 @@ internal static class XscnPreviewBundled
         return WithNames(new BundledScene(dictionary, [], [], nodes.ToImmutable()), whole);
     }
 
-    // The scene with its names and variants, complete when its nodes are whole and each index the strip reads is one they
-    // hold. Godot refuses an index past the end, but the strip appends to both, which would give that index a meaning.
+    // The scene with its names and variants, complete when its nodes are whole, its keys leave Godot a scene to load, and
+    // every index Godot reads names something in its lists. Godot checks property names, property values and groups, a
+    // plain parent or owner against the node count, and the root's parent and type, answering with an error and no
+    // scene; it reads without a check the name, the type, the instance, base_scene, a parent or owner given as a path,
+    // and a parent or owner that is not an earlier node. The strip appends to both lists, which would give an index a
+    // meaning it lacks.
     private static BundledScene WithNames(BundledScene scene, bool whole)
     {
         if (
@@ -285,7 +301,10 @@ internal static class XscnPreviewBundled
         }
 
         BundledScene named = scene with { Names = names.Items, Variants = variants.Items };
-        return named with { Complete = whole && named.Nodes.All(named.Holds) };
+        return named with
+        {
+            Complete = whole && named.KeysHold() && named.Nodes.Select((node, index) => named.Holds(node, index)).All(holds => holds),
+        };
     }
 
     // The value under the key, a String or a StringName, which Godot looks up alike. A key the text repeats is already one
@@ -342,7 +361,13 @@ internal static class XscnPreviewBundled
     {
         public const int HeadLength = 5;
 
+        public int Parent => Head[0];
+
+        public int Owner => Head[1];
+
         public int Type => Head[2];
+
+        public int Name => Head[3];
 
         public int Instance => Head[4];
 
@@ -350,7 +375,8 @@ internal static class XscnPreviewBundled
         public bool IsPlaceholder => Instance >= 0 && (Instance & PlaceholderFlag) != 0;
     }
 
-    // A _bundled as Godot reads it, but for its connections; complete when every part the strip rewrites could be read.
+    // A _bundled as Godot reads it, but for its connections; complete when its keys leave Godot a scene to load and every
+    // index Godot reads names something in its lists.
     private sealed record BundledScene(
         GodotDictionary Dictionary,
         ImmutableArray<string> Names,
@@ -360,10 +386,92 @@ internal static class XscnPreviewBundled
     {
         public bool Complete { get; init; }
 
-        // Whether the names and variants hold the node's class and each of its properties.
-        public bool Holds(BundledNode node) =>
+        // The scene's own keys: a node to instantiate, the connection keys, a version Godot reads, node_paths Godot can
+        // read as a path list, and a base_scene among the variants when it names one.
+        public bool KeysHold() =>
+            Nodes.Length >= 1
+            && Entry(Dictionary, "conn_count") is not null
+            && Entry(Dictionary, "conns") is not null
+            && VersionHolds()
+            && NodePathsHold()
+            && BaseSceneHolds();
+
+        // Whether the node at its position names a class, a name and a group among the lists, an instance among the
+        // variants, its properties, and where Godot looks its parent and owner up.
+        public bool Holds(BundledNode node, int position) =>
+            NodeHolds(node) && ReferenceHolds(node, position) && InstanceHolds(node) && PropertiesHold(node);
+
+        // A node's class, name and each of its groups name something in names. The name int's high bits hold the child
+        // index, so only the low NAME_MASK bits are the index, and the int may be negative.
+        private bool NodeHolds(BundledNode node) =>
             (node.Type == NoType || Name(node.Type) is not null)
-            && node.Properties.All(property => Name(property.Name & PropertyNameMask) is not null && Variant(property.Value) is not null);
+            && Name(node.Name & NameMask) is not null
+            && node.Groups.All(group => Name(group) is not null);
+
+        // A node's parent and owner name where Godot looks them up: the root has neither, and a child's parent is an
+        // earlier node or a path, its owner none, an earlier node or a path.
+        private bool ReferenceHolds(BundledNode node, int position) => position == 0 ? RootHolds(node) : ChildHolds(node, position);
+
+        private bool RootHolds(BundledNode node) =>
+            node.Parent == -1 && node.Owner == -1 && (node.Type != NoType || Entry(Dictionary, "base_scene") is not null);
+
+        private bool ChildHolds(BundledNode node, int position) =>
+            (Earlier(node.Parent, position) || PathHolds(node.Parent))
+            && (node.Owner == -1 || Earlier(node.Owner, position) || PathHolds(node.Owner));
+
+        // Whether a reference names an earlier node, the only nodes already made when Godot resolves it.
+        private static bool Earlier(int reference, int position) => reference >= 0 && reference < position;
+
+        // A path reference is non-negative, carries FLAG_ID_IS_PATH with no other flag bit, and indexes node_paths.
+        private bool PathHolds(int reference) =>
+            reference >= 0
+            && (reference & IdIsPathFlag) != 0
+            && (reference & ~(IdIsPathFlag | FlagMask)) == 0
+            && (reference & FlagMask) < NodePathCount;
+
+        // How many node_paths entries a path reference can index: none when node_paths is absent or not an untyped Array.
+        private int NodePathCount => Entry(Dictionary, "node_paths") is GodotArray { ElementType: null } paths ? paths.Items.Length : 0;
+
+        // Version absent, or 1 to the version Godot reads: a newer one leaves set_bundled_scene with no state.
+        private bool VersionHolds() =>
+            Entry(Dictionary, "version") switch
+            {
+                null => true,
+                GodotInt { Value: >= 1 and <= 3 } => true,
+                _ => false,
+            };
+
+        // node_paths absent, or an untyped Array: Godot reads a typed Array too, but the saver writes only untyped ones.
+        private bool NodePathsHold() => Entry(Dictionary, "node_paths") is null or GodotArray { ElementType: null };
+
+        // base_scene absent, or a 64-bit int over a variant holding an External scene: Godot truncates it before it
+        // reads the variant, and reads the variant without a check.
+        private bool BaseSceneHolds() =>
+            Entry(Dictionary, "base_scene") switch
+            {
+                null => true,
+                GodotInt { Value: var index } => index >= 0
+                    && index < Variants.Length
+                    && Variants[(int)index] is GodotResourceRef { Kind: GodotRefKind.External },
+                _ => false,
+            };
+
+        // An instance is none, or an External scene among the variants, below FLAG_MASK and within the variants.
+        private bool InstanceHolds(BundledNode node) =>
+            node.Instance == -1
+            || (
+                node.Instance >= 0
+                && node.Instance <= FlagMask
+                && node.Instance < Variants.Length
+                && Variants[node.Instance] is GodotResourceRef { Kind: GodotRefKind.External }
+            );
+
+        // A property's name index is not negative, and its name and value are in names and variants: the three things
+        // Godot checks a property against, with the sign the name int can carry.
+        private bool PropertiesHold(BundledNode node) =>
+            node.Properties.All(property =>
+                property.Name >= 0 && Name(property.Name & PropertyNameMask) is not null && Variant(property.Value) is not null
+            );
 
         public string? Name(int index) => index >= 0 && index < Names.Length ? Names[index] : null;
 

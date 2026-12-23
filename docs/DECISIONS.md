@@ -551,6 +551,14 @@ The owner's ruling: with scripts off, a file is refused with GXC0121 when a `_bu
 
 Every home is judged: a sub-resource and a resource file's root (an inline `Object(PackedScene, …)` is refused with every `Object(...)` value). Only the types Godot's saver writes are read, since Godot converts others by rules that could hide a placeholder. A scene's own `_bundled` would sit in its `[resource]` section, which the reader refuses before the preview sees it.
 
+A `_bundled` cannot be read with certainty when its shape is not the saver's, or when an index, a count or a key Godot reads leads nowhere: a name, group, property, parent, owner, instance or `base_scene` reference outside its list, or a value that gives Godot no scene. An `instance` or a `base_scene` must name an ExtResource, so a built-in scene nested in another as a SubResource is refused. Both engines share this rule.
+
+Godot answers some of these with an error and no scene (a property name or value, a group, a parent or owner past the node count), and reads the others without a check: a name, a type, an instance, `base_scene`, a parent or owner given as a path, or one that is not an earlier node (`SceneState::set_bundled_scene` and `SceneState::instantiate`, `scene/resources/packed_scene.cpp`). A value Godot answers only with an error is refused too, because TileMapLayer uses the instanced scene without a null check (`scene/2d/tile_map_layer.cpp`).
+
+A `_bundled` is stripped before the strip nulls references to removed scripts, and the stripped document is judged once more, so one whose `instance` or `base_scene` named a removed script is refused, not loaded with its connections.
+
+The stripped `_bundled` carries an empty `node_ids`, so Godot's recovery of a node whose parent vanished cannot reach a null parent. The cost: an override whose target was renamed in its own scene is missing from the preview.
+
 **Text Godot reads differently.** The preview judges names, types and paths from the parsed document, asks Godot's C# API about them and has Godot load what `TscnWriter` writes, so text that changes between these would pass unjudged. A file holding such text is refused with GXC0121 before anything of it is judged (`XscnPreviewText`):
 
 - Any string starting with U+FEFF, which the text loader and the C# API drop (`String::append_utf8` and `append_utf16`, `core/string/ustring.cpp`), or with U+FFFE, after which the C# API swaps the bytes and the text loader does not.

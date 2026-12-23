@@ -341,7 +341,9 @@ With scripts off the preview also refuses an `instance=` value it cannot strip, 
 
 A built-in scene names an instance placeholder's scene inside its `_bundled` value, which the preview cannot strip.
 
-A PackedScene sub-resource or resource root that does so gives `<location> holds a PackedScene whose _bundled names an instance placeholder, which the preview cannot strip`, and one whose `_bundled` cannot be read with certainty gives `<location> holds a PackedScene whose _bundled cannot be read, so the preview cannot tell what it loads`. Other built-in scenes preview.
+A PackedScene sub-resource or resource root that does so gives `<location> holds a PackedScene whose _bundled names an instance placeholder, which the preview cannot strip`, and one whose `_bundled` cannot be read with certainty gives `<location> holds a PackedScene whose _bundled cannot be read, so the preview cannot tell what it loads`.
+
+That includes an index, count or reference Godot would read outside its lists or could not instance, and an `instance` or `base_scene` naming anything but an ExtResource, such as a built-in scene nested as a SubResource. Other built-in scenes preview.
 
 With scripts off the preview also refuses a class that Godot's own runtime does not define for its place, in the text and in every scene and text resource it references, a built-in scene's nodes included: `<location> holds a node of class <class>, which is not a node class of Godot's own runtime; turn on godot_xaml/preview_server/allow_scripts to preview it`, and `<location> holds a resource of class <class>, which is not a resource class of Godot's own runtime; …`. That is an editor class, a native extension's class, an old class name such as `Spatial` or `AnimationTreePlayer`, a class that cannot be instantiated, and one that is not a node or resource as its place needs. Use the class's current name or a runtime class of the right kind, or allow scripts for the preview.
 

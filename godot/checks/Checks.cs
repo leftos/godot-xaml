@@ -374,6 +374,17 @@ public partial class Checks : Node
             ("C206", APreviewRefusesABundledWithANegativeCount),
             ("C207", APreviewRefusesABundledThatIsNoDictionary),
             ("C208", APreviewRefusesABundledWithAMissingKey),
+            // With scripts off, a _bundled is refused when an index Godot reads names nothing or its keys leave Godot no scene.
+            ("C243", APreviewRefusesABundledWithANameIndexOutsideItsNames),
+            ("C244", APreviewRefusesABundledWithAParentGodotCannotFind),
+            ("C245", APreviewRefusesABundledWithAnOwnerGodotCannotFind),
+            ("C246", APreviewRefusesABundledWithAnInstanceOutsideItsVariants),
+            ("C247", APreviewRefusesABundledWithABaseSceneItCannotLoad),
+            ("C248", APreviewRefusesABundledGodotWouldLeaveEmpty),
+            ("C249", APreviewKeepsEveryBundledFormTheSaverWrites),
+            ("C250", AStrippedBundledHoldsNoNodeIds),
+            ("C261", AStripStillsABundledWhoseInstanceItRemoves),
+            ("C262", APreviewRefusesABundledWhoseSceneTheStripRemoves),
             ("C209", APreviewRefusesAByteSwappedUid),
             ("C216", PreviewKeepsAStreamedTextureWhereGodotLoadsOne),
             // With scripts off the preview refuses a class Godot's own runtime does not define for its place.
@@ -8343,11 +8354,7 @@ public partial class Checks : Node
                 TileSetScene(SceneExt("PackedScene", "translated_label.tscn"), "ExtResource(\"1_i\")"),
                 ("translated_label.tscn", TranslatedLabelScene)
             ),
-            await TranslatedTileFailure(
-                "a base scene tile",
-                "translated_base_tile.tscn",
-                TileScene(BundledTranslatedLabel(oldBool: false).Replace("\"version\"", "\"base_scene\": -1, \"version\"", StringComparison.Ordinal))
-            ),
+            await TranslatedBaseTileRefusedFailure(),
             await TranslatedTileFailure(
                 "a base scene tile with a node-path mode",
                 "translated_base_override.tscn",
@@ -8409,6 +8416,24 @@ public partial class Checks : Node
                 File.Delete(ProjectSettings.GlobalizePath(OutFolder + other));
             }
         }
+    }
+
+    // A C241 row: a tile scene whose base_scene is -1 is refused before it loads, so no [img] resource of its text is read.
+    private async Task<string> TranslatedBaseTileRefusedFailure()
+    {
+        string stripped = await PreviewOfTheLast(
+            [
+                (
+                    "translated_base_tile.tscn",
+                    TileScene(
+                        BundledTranslatedLabel(oldBool: false).Replace("\"version\"", "\"base_scene\": -1, \"version\"", StringComparison.Ordinal)
+                    )
+                ),
+            ],
+            scriptsAllowed: false,
+            LabelText
+        );
+        return stripped.Contains(BundledUnreadableRefusal, StringComparison.Ordinal) ? "" : $"a base scene tile was not refused: \"{stripped}\"";
     }
 
     // A file holding an element only the 4.8 betas read loads as nothing, and the log says which format it is in.
@@ -8575,6 +8600,20 @@ public partial class Checks : Node
                 "a _bundled unflagged Disabled mode",
                 header + subResource + BundledBaseOverride(nodePath: false) + node,
                 [-1, -1, 2147483647, 0, -1, 1, 1, 1, 0]
+            ),
+            StrippedBundledNodesFailure(
+                "a typed label root over a base scene",
+                header
+                    + subResource
+                    + Bundled(
+                            "\"Label\", \"RichTextLabel\", \"bbcode_enabled\", \"auto_translate_mode\", \"text\"",
+                            "true, 1, \"key\", ExtResource(\"1_i\")",
+                            1,
+                            "-1, -1, 1, 0, -1, 3, 2, 0, 3, 1, 4, 2, 0"
+                        )
+                        .Replace("\"version\"", "\"base_scene\": 3, \"version\"", StringComparison.Ordinal)
+                    + node,
+                [-1, -1, 1, 0, -1, 3, 5, 4, 2, 0, 4, 2, 0]
             )
         );
     }
@@ -9273,6 +9312,400 @@ public partial class Checks : Node
             )
         );
 
+    // The base _bundled value of the checks below: a Node2D root named Root with a Node2D child named A.
+    private const string BundledBaseNames = "\"Root\", \"Node2D\", \"A\"";
+
+    private const string BundledBaseNodes = "-1, -1, 1, 0, -1, 0, 0, 0, 0, 1, 2, -1, 0, 0";
+
+    private static readonly string BundledBase = Bundled(BundledBaseNames, "", 2, BundledBaseNodes);
+
+    // A node name or group index outside the names: Godot masks a name to its low 18 bits and reads it unchecked.
+    private static string APreviewRefusesABundledWithANameIndexOutsideItsNames() =>
+        Failures(
+            UnreadableBundledFailure(
+                "a root name index equal to the names' count",
+                Bundled(BundledBaseNames, "", 2, "-1, -1, 1, 3, -1, 0, 0, 0, 0, 1, 2, -1, 0, 0")
+            ),
+            UnreadableBundledFailure(
+                "a child name index equal to the names' count",
+                Bundled(BundledBaseNames, "", 2, "-1, -1, 1, 0, -1, 0, 0, 0, 0, 1, 3, -1, 0, 0")
+            ),
+            UnreadableBundledFailure(
+                "a child name past the names under child-index bits",
+                Bundled(BundledBaseNames, "", 2, "-1, -1, 1, 0, -1, 0, 0, 0, 0, 1, 262147, -1, 0, 0")
+            ),
+            UnreadableBundledFailure(
+                "a group index equal to the names' count",
+                Bundled(BundledBaseNames, "", 2, "-1, -1, 1, 0, -1, 0, 0, 0, 0, 1, 2, -1, 0, 1, 3")
+            ),
+            UnreadableBundledFailure("a group index of -1", Bundled(BundledBaseNames, "", 2, "-1, -1, 1, 0, -1, 0, 0, 0, 0, 1, 2, -1, 0, 1, -1"))
+        );
+
+    // A parent Godot cannot find: the root has none, a child's is an earlier node or a path in node_paths.
+    private static string APreviewRefusesABundledWithAParentGodotCannotFind() =>
+        Failures(
+            UnreadableBundledFailure("a root with a parent", Bundled(BundledBaseNames, "", 2, "0, -1, 1, 0, -1, 0, 0, 0, 0, 1, 2, -1, 0, 0")),
+            UnreadableBundledFailure("a child with no parent", Bundled(BundledBaseNames, "", 2, "-1, -1, 1, 0, -1, 0, 0, -1, 0, 1, 2, -1, 0, 0")),
+            UnreadableBundledFailure(
+                "a child that is its own parent",
+                Bundled(BundledBaseNames, "", 2, "-1, -1, 1, 0, -1, 0, 0, 1, 0, 1, 2, -1, 0, 0")
+            ),
+            UnreadableBundledFailure(
+                "a child with a later node as parent",
+                Bundled(BundledBaseNames, "", 3, "-1, -1, 1, 0, -1, 0, 0, 2, 0, 1, 2, -1, 0, 0, 0, 0, 1, 2, -1, 0, 0")
+            ),
+            UnreadableBundledFailure(
+                "a child with a parent past the count",
+                Bundled(BundledBaseNames, "", 2, "-1, -1, 1, 0, -1, 0, 0, 2, 0, 1, 2, -1, 0, 0")
+            ),
+            UnreadableBundledFailure(
+                "a child with a parent of -2",
+                Bundled(BundledBaseNames, "", 2, "-1, -1, 1, 0, -1, 0, 0, -2, 0, 1, 2, -1, 0, 0")
+            ),
+            UnreadableBundledFailure(
+                "a child with a parent of -2147483648",
+                Bundled(BundledBaseNames, "", 2, "-1, -1, 1, 0, -1, 0, 0, -2147483648, 0, 1, 2, -1, 0, 0")
+            ),
+            UnreadableBundledFailure(
+                "a child with a stray bit in its parent",
+                Bundled(BundledBaseNames, "", 2, "-1, -1, 1, 0, -1, 0, 0, 16777216, 0, 1, 2, -1, 0, 0")
+            ),
+            UnreadableBundledFailure(
+                "a child with a parent path over no node_paths",
+                Bundled(BundledBaseNames, "", 2, "-1, -1, 1, 0, -1, 0, 0, 1073741824, 0, 1, 2, -1, 0, 0")
+            ),
+            UnreadableBundledFailure(
+                "a child with NO_PARENT_SAVED as parent",
+                Bundled(BundledBaseNames, "", 2, "-1, -1, 1, 0, -1, 0, 0, 2147483647, 0, 1, 2, -1, 0, 0")
+            )
+        );
+
+    // An owner Godot cannot find: the root has none, a child's is none, an earlier node or a path in node_paths.
+    private static string APreviewRefusesABundledWithAnOwnerGodotCannotFind() =>
+        Failures(
+            UnreadableBundledFailure("a child that owns itself", Bundled(BundledBaseNames, "", 2, "-1, -1, 1, 0, -1, 0, 0, 0, 1, 1, 2, -1, 0, 0")),
+            UnreadableBundledFailure(
+                "a child with an owner past the count",
+                Bundled(BundledBaseNames, "", 2, "-1, -1, 1, 0, -1, 0, 0, 0, 2, 1, 2, -1, 0, 0")
+            ),
+            UnreadableBundledFailure(
+                "a child with an owner path over no node_paths",
+                Bundled(BundledBaseNames, "", 2, "-1, -1, 1, 0, -1, 0, 0, 0, 1073741824, 1, 2, -1, 0, 0")
+            ),
+            UnreadableBundledFailure(
+                "a child with an owner of -2",
+                Bundled(BundledBaseNames, "", 2, "-1, -1, 1, 0, -1, 0, 0, 0, -2, 1, 2, -1, 0, 0")
+            ),
+            UnreadableBundledFailure("a root with an owner", Bundled(BundledBaseNames, "", 2, "-1, 0, 1, 0, -1, 0, 0, 0, 0, 1, 2, -1, 0, 0")),
+            UnreadableBundledFailure(
+                "a root with an owner path over one node_paths entry",
+                Bundled(BundledBaseNames, "", 2, "-1, 1073741824, 1, 0, -1, 0, 0, 0, 0, 1, 2, -1, 0, 0")
+                    .Replace("\"node_paths\": []", "\"node_paths\": [NodePath(\"A\")]", StringComparison.Ordinal)
+            )
+        );
+
+    // An instance that names no External scene among the variants, or is not -1 or a 24-bit index into them.
+    private static string APreviewRefusesABundledWithAnInstanceOutsideItsVariants() =>
+        Failures(
+            UnreadableBundledFailure("an instance over no variants", Bundled(BundledBaseNames, "", 2, "-1, -1, 1, 0, -1, 0, 0, 0, 0, 1, 2, 0, 0, 0")),
+            UnreadableBundledReferencingFailure(
+                "an instance equal to the variants' count",
+                Bundled(BundledBaseNames, "ExtResource(\"1_i\")", 2, "-1, -1, 1, 0, -1, 0, 0, 0, 0, 1, 2, 1, 0, 0")
+            ),
+            UnreadableBundledFailure("an instance of -2", Bundled(BundledBaseNames, "", 2, "-1, -1, 1, 0, -1, 0, 0, 0, 0, 1, 2, -2, 0, 0")),
+            UnreadableBundledReferencingFailure(
+                "an instance with a stray bit",
+                Bundled(BundledBaseNames, "ExtResource(\"1_i\")", 2, "-1, -1, 1, 0, -1, 0, 0, 0, 0, 1, 2, 16777216, 0, 0")
+            ),
+            UnreadableBundledFailure(
+                "an instance naming a String variant",
+                Bundled(BundledBaseNames, "\"x\"", 2, "-1, -1, 1, 0, -1, 0, 0, 0, 0, 1, 2, 0, 0, 0")
+            ),
+            UnreadableBundledFailure(
+                "an instance naming a null variant",
+                Bundled(BundledBaseNames, "null", 2, "-1, -1, 1, 0, -1, 0, 0, 0, 0, 1, 2, 0, 0, 0")
+            ),
+            UnreadableBundledFailure(
+                "an instance naming its own sub-resource",
+                Bundled(BundledBaseNames, "SubResource(\"PackedScene_b\")", 2, "-1, -1, 1, 0, -1, 0, 0, 0, 0, 1, 2, 0, 0, 0")
+            )
+        );
+
+    // A base_scene that names no External scene, a 64-bit value compared before Godot truncates it, or an untyped root.
+    private static string APreviewRefusesABundledWithABaseSceneItCannotLoad() =>
+        Failures(
+            UnreadableBundledFailure("a base_scene over no variants", WithBaseScene(BundledBase, "0")),
+            UnreadableBundledFailure("a base_scene of -1", WithBaseScene(BundledBase, "-1")),
+            UnreadableBundledReferencingFailure(
+                "a base_scene of 4294967296",
+                WithBaseScene(Bundled(BundledBaseNames, "ExtResource(\"1_i\")", 2, BundledBaseNodes), "4294967296")
+            ),
+            UnreadableBundledFailure(
+                "a base_scene naming a String variant",
+                WithBaseScene(Bundled(BundledBaseNames, "\"x\"", 2, BundledBaseNodes), "0")
+            ),
+            UnreadableBundledFailure(
+                "a base_scene naming a null variant",
+                WithBaseScene(Bundled(BundledBaseNames, "null", 2, BundledBaseNodes), "0")
+            ),
+            UnreadableBundledFailure(
+                "a base_scene naming its own sub-resource",
+                WithBaseScene(Bundled(BundledBaseNames, "SubResource(\"PackedScene_b\")", 2, BundledBaseNodes), "0")
+            ),
+            UnreadableBundledFailure("an untyped root with no base_scene", Bundled(BundledBaseNames, "", 1, "-1, -1, 2147483647, 0, -1, 0, 0"))
+        );
+
+    // A value Godot refuses or that leaves it no scene to instantiate: missing connection keys, version 4, node_count 0,
+    // a negative property name. Version 0 and a String node_paths Godot reads, and they are refused because the saver
+    // never writes them.
+    private static string APreviewRefusesABundledGodotWouldLeaveEmpty() =>
+        Failures(
+            UnreadableBundledFailure("no conn_count", BundledBase.Replace("\"conn_count\": 0, ", "", StringComparison.Ordinal)),
+            UnreadableBundledFailure("no conns", BundledBase.Replace(", \"conns\": PackedInt32Array()", "", StringComparison.Ordinal)),
+            UnreadableBundledFailure("a version of 4", BundledBase.Replace("\"version\": 3", "\"version\": 4", StringComparison.Ordinal)),
+            UnreadableBundledFailure("a version of 0", BundledBase.Replace("\"version\": 3", "\"version\": 0", StringComparison.Ordinal)),
+            UnreadableBundledFailure("a node_count of 0", BundledBase.Replace("\"node_count\": 2", "\"node_count\": 0", StringComparison.Ordinal)),
+            UnreadableBundledFailure("a negative property name", Bundled("\"Root\", \"Node2D\"", "0", 1, "-1, -1, 1, 0, -1, 1, -2147483648, 0, 0")),
+            UnreadableBundledFailure(
+                "a String node_paths",
+                BundledBase.Replace("\"node_paths\": []", "\"node_paths\": \"x\"", StringComparison.Ordinal)
+            )
+        );
+
+    // Each saved form Godot's saver writes that must keep previewing with scripts off, stripped with no issue at all.
+    private static string APreviewKeepsEveryBundledFormTheSaverWrites() =>
+        Failures(
+            BundledKeptFailure(
+                "a child and a grandchild",
+                SceneHoldingBundled(Bundled(BundledBaseNames, "", 3, BundledBaseNodes + ", 1, 0, 1, 2, -1, 0, 0"))
+            ),
+            BundledKeptFailure(
+                "an override of an instanced child",
+                SceneHoldingBundledReferencing(
+                    Bundled(
+                        BundledBaseNames,
+                        "ExtResource(\"1_i\")",
+                        3,
+                        "-1, -1, 1, 0, -1, 0, 0, 0, 0, 2147483647, 2, 0, 0, 0, 1, -1, 2147483647, 2, -1, 0, 0"
+                    )
+                )
+            ),
+            BundledKeptFailure(
+                "an inherited scene",
+                SceneHoldingBundledReferencing(
+                    WithBaseScene(Bundled(BundledBaseNames, "ExtResource(\"1_i\")", 1, "-1, -1, 2147483647, 0, -1, 0, 0"), "0")
+                )
+            ),
+            BundledKeptFailure(
+                "a path parent and path owner with repeated names",
+                SceneHoldingBundled(
+                    Bundled("\"Root\", \"Node2D\", \"A\", \"A\"", "", 2, "-1, -1, 1, 0, -1, 0, 0, 1073741824, 1073741824, 1, 3, -1, 0, 0")
+                        .Replace("\"node_paths\": []", "\"node_paths\": [NodePath(\"A\")]", StringComparison.Ordinal)
+                )
+            ),
+            BundledKeptFailure(
+                "a child-index bit in a name",
+                SceneHoldingBundled(Bundled(BundledBaseNames, "", 2, "-1, -1, 1, 0, -1, 0, 0, 0, 0, 1, 262144, -1, 0, 0"))
+            ),
+            BundledKeptFailure(
+                "a negative name with child-index bits",
+                SceneHoldingBundled(Bundled(BundledBaseNames, "", 2, "-1, -1, 1, -2147483648, -1, 0, 0, 0, 0, 1, 2, -1, 0, 0"))
+            ),
+            BundledKeptFailure(
+                "a deferred property of a NodePath, an Array and a Dictionary",
+                SceneHoldingBundled(
+                    Bundled(
+                        BundledBaseNames,
+                        "NodePath(\"A\"), [1], {\"a\": 1}",
+                        1,
+                        "-1, -1, 1, 0, -1, 3, 1073741826, 0, 1073741826, 1, 1073741826, 2, 0"
+                    )
+                )
+            ),
+            BundledKeptFailure(
+                "editable_instances with paths",
+                SceneHoldingBundled(
+                    BundledBase.Replace("\"editable_instances\": []", "\"editable_instances\": [NodePath(\"A\")]", StringComparison.Ordinal)
+                )
+            ),
+            BundledKeptFailure(
+                "a value with connections",
+                SceneHoldingBundled(
+                    BundledBase.Replace(
+                        "\"conn_count\": 0, \"conns\": PackedInt32Array()",
+                        "\"conn_count\": 1, \"conns\": PackedInt32Array(0, 0, 0, 0, 0, 0, 0)",
+                        StringComparison.Ordinal
+                    )
+                )
+            ),
+            BundledKeptFailure(
+                "node_ids, id_paths, node_paths and version absent",
+                SceneHoldingBundled(
+                    BundledBase.Replace(
+                        "\"node_paths\": [], \"editable_instances\": [], \"version\": 3",
+                        "\"editable_instances\": []",
+                        StringComparison.Ordinal
+                    )
+                )
+            ),
+            BundledKeptFailure("node_paths absent", SceneHoldingBundled(BundledBase.Replace("\"node_paths\": [], ", "", StringComparison.Ordinal))),
+            BundledKeptFailure("version absent", SceneHoldingBundled(BundledBase.Replace(", \"version\": 3", "", StringComparison.Ordinal))),
+            BundledKeptFailure("ints after the last node", SceneHoldingBundled(Bundled(BundledBaseNames, "", 2, BundledBaseNodes + ", 7, 8")))
+        );
+
+    // The strip empties node_ids, so Godot's recovery walk cannot reach a null parent, and changes no other key but
+    // conn_count and conns.
+    private static string AStrippedBundledHoldsNoNodeIds()
+    {
+        string bundled = BundledBase.Replace("\"conn_count\"", "\"node_ids\": PackedInt32Array(5, 6), \"conn_count\"", StringComparison.Ordinal);
+        string text = SceneHoldingBundled(bundled);
+        string written = TscnWriter.Write(XscnPreviewScene.WithoutScripts(TscnReader.Read(text)));
+        GodotDictionary? original = BundledDictionaryOf(text);
+        GodotDictionary? stripped = BundledDictionaryOf(written);
+        if (original is null || stripped is null)
+        {
+            return $"the stripped document holds _bundled {stripped}, not a dictionary: \"{Escaped(written)}\"";
+        }
+
+        GodotEntry? ids = stripped.Entries.FirstOrDefault(entry => BundledKey(entry.Key) == "node_ids");
+        bool empty = ids?.Value is GodotPackedInts { Items: var items } && items.IsEmpty;
+        return Failures(
+            empty ? "" : $"the stripped _bundled has node_ids {ids?.Value.ToString() ?? "none"}, not an empty PackedInt32Array",
+            BundledKeyChanges(original, stripped)
+        );
+    }
+
+    // C261: a _bundled whose instance names a script the strip removes is still stilled on the original value, so its
+    // connections and node_ids are cleared.
+    private static string AStripStillsABundledWhoseInstanceItRemoves()
+    {
+        string written = TscnWriter.Write(XscnPreviewScene.WithoutScripts(TscnReader.Read(BundledNamingRemovedScript())));
+        GodotDictionary? stripped = BundledDictionaryOf(written);
+        if (stripped is null)
+        {
+            return $"the stripped document holds _bundled {stripped}, not a dictionary: \"{Escaped(written)}\"";
+        }
+
+        GodotValue? connCount = BundledValueOf(stripped, "conn_count");
+        GodotValue? conns = BundledValueOf(stripped, "conns");
+        GodotValue? ids = BundledValueOf(stripped, "node_ids");
+        return
+            connCount is GodotInt { Value: 0 }
+            && conns is GodotPackedInts { Items: var connItems }
+            && connItems.IsEmpty
+            && ids is GodotPackedInts { Items: var idItems }
+            && idItems.IsEmpty
+            ? ""
+            : $"the stripped _bundled has conn_count {connCount}, conns {conns} and node_ids {ids}, not 0, empty and empty: \"{Escaped(written)}\"";
+    }
+
+    // C262: the strip nulls a reference to a script it removes, so a _bundled whose instance or base_scene named one is
+    // left unreadable and refused after the strip with the one message.
+    private static string APreviewRefusesABundledWhoseSceneTheStripRemoves()
+    {
+        string message = $"{BuiltPreviewPath} {BundledUnreadableRefusal}";
+        string baseScene = SceneHoldingBundledReferencing(
+                WithBaseScene(Bundled(BundledBaseNames, "ExtResource(\"1_i\")", 1, "-1, -1, 2147483647, 0, -1, 0, 0"), "0")
+            )
+            .Replace(
+                "[node name=\"Root\" type=\"Control\"]\n",
+                "[node name=\"Root\" type=\"Control\"]\nscript = ExtResource(\"1_i\")\n",
+                StringComparison.Ordinal
+            );
+        return Failures(
+            OneInstanceFailure("an instance naming a removed script", BundledNamingRemovedScript(), message),
+            OneInstanceFailure("a base_scene naming a removed script", baseScene, message)
+        );
+    }
+
+    // A document whose _bundled has one connection, two node_ids, and a child whose instance names ExtResource("1_i"), a
+    // Script the strip removes.
+    private static string BundledNamingRemovedScript()
+    {
+        string bundled = Bundled(BundledBaseNames, "ExtResource(\"1_i\")", 2, "-1, -1, 1, 0, -1, 0, 0, 0, 0, 1, 2, 0, 0, 0")
+            .Replace(
+                "\"conn_count\": 0, \"conns\": PackedInt32Array()",
+                "\"conn_count\": 1, \"conns\": PackedInt32Array(0, 0, 3, 4, 2, 1, 1, 0)",
+                StringComparison.Ordinal
+            )
+            .Replace("\"conn_count\"", "\"node_ids\": PackedInt32Array(5, 6), \"conn_count\"", StringComparison.Ordinal);
+        return "[gd_scene format=3]\n\n[ext_resource type=\"Script\" path=\""
+            + CasesPath
+            + "preview_path_value.gd\" id=\"1_i\"]\n\n"
+            + "[sub_resource type=\"PackedScene\" id=\"PackedScene_b\"]\n_bundled = "
+            + bundled
+            + "\n\n[node name=\"Root\" type=\"Control\"]\nmetadata/held = SubResource(\"PackedScene_b\")\n";
+    }
+
+    // A document holding the _bundled that names an ext_resource is refused as unreadable.
+    private static string UnreadableBundledReferencingFailure(string what, string bundled) =>
+        OneInstanceFailure(what, SceneHoldingBundledReferencing(bundled), $"{BuiltPreviewPath} {BundledUnreadableRefusal}");
+
+    // The base value with base_scene set to the given text.
+    private static string WithBaseScene(string bundled, string baseScene) =>
+        bundled.Replace("\"version\"", $"\"base_scene\": {baseScene}, \"version\"", StringComparison.Ordinal);
+
+    // A document holding the _bundled, with an ext_resource for the scene the value names.
+    private static string SceneHoldingBundledReferencing(string bundled) =>
+        $"[gd_scene format=3]\n\n[ext_resource type=\"PackedScene\" path=\"{CasesPath}preview_rect_child.xscn\" id=\"1_i\"]\n\n"
+        + $"[sub_resource type=\"PackedScene\" id=\"PackedScene_b\"]\n_bundled = {bundled}\n\n"
+        + "[node name=\"Root\" type=\"Control\"]\nmetadata/held = SubResource(\"PackedScene_b\")\n";
+
+    // The row's document stripped gives no issue at all.
+    private static string BundledKeptFailure(string what, string text)
+    {
+        using var instances = new XscnPreviewInstances();
+        instances.Stripped(TscnReader.Read(text), BuiltPreviewPath);
+        return instances.Issues.Count == 0 ? "" : $"{what} gave [{IssueText([.. instances.Issues])}]";
+    }
+
+    // The _bundled dictionary of the document's one PackedScene sub-resource.
+    private static GodotDictionary? BundledDictionaryOf(string text) =>
+        TscnReader.Read(text).SubResources.SelectMany(sub => sub.Properties).FirstOrDefault(property => property.Name == "_bundled")?.Value
+        as GodotDictionary;
+
+    private static GodotValue? BundledValueOf(GodotDictionary dictionary, string key) =>
+        dictionary.Entries.FirstOrDefault(entry => BundledKey(entry.Key) == key)?.Value;
+
+    private static string? BundledKey(GodotValue key) =>
+        key switch
+        {
+            GodotString text => text.Value,
+            GodotStringName name => name.Value,
+            _ => null,
+        };
+
+    // What changed between the stripped _bundled and the value, other than conn_count, conns and node_ids.
+    private static string BundledKeyChanges(GodotDictionary original, GodotDictionary stripped)
+    {
+        foreach (GodotEntry entry in stripped.Entries)
+        {
+            string? key = BundledKey(entry.Key);
+            if (key is "conn_count" or "conns" or "node_ids")
+            {
+                continue;
+            }
+
+            GodotEntry? before = original.Entries.FirstOrDefault(candidate => BundledKey(candidate.Key) == key);
+            if (before is null)
+            {
+                return $"the stripped _bundled added the key {key ?? "?"}";
+            }
+
+            if (before.Value != entry.Value)
+            {
+                return $"the stripped _bundled changed {key} from {before.Value} to {entry.Value}";
+            }
+        }
+
+        string? dropped = original
+            .Entries.Select(entry => BundledKey(entry.Key))
+            .FirstOrDefault(key =>
+                key is not ("conn_count" or "conns" or "node_ids") && !stripped.Entries.Any(entry => BundledKey(entry.Key) == key)
+            );
+        return dropped is null ? "" : $"the stripped _bundled dropped the key {dropped}";
+    }
+
     // A 4.8-marked scene whose root holds a built-in PackedScene as _bundled loads, saves and loads again: Godot 4.7 and
     // 4.8 stable refuse a scene file with a [resource] section, so neither conversion may write one for it.
     private static string ASavedBuiltInSceneLoadsAgain()
@@ -9694,7 +10127,7 @@ public partial class Checks : Node
             + LabelTree
             + "[node name=\"Mixer\" type=\"AnimationTree\"]\nroot_node = NodePath(\".\")\nlibraries/ = SubResource(\"L\")\n"
             + LabelTreeRoot;
-        string first = Bundled("\"Root\", \"Control\"", "", 1, "-1, -1, 1, 0, -1, 0, 0")
+        string first = Bundled("\"Root\", \"Control\"", "ExtResource(\"1_i\")", 1, "-1, -1, 1, 0, -1, 0, 0")
             .Replace("\"version\"", "\"base_scene\": 0, \"version\"", StringComparison.Ordinal);
         string last = Bundled(
             "\"Mixer\", \"Control\", \"active\", \"Label\", \"RichTextLabel\", \"text\"",

@@ -230,13 +230,15 @@ internal static class XscnPreviewScene
             document with
             {
                 ExtResources = [.. document.ExtResources.Where(ext => !removedExts.Contains(ext.Id))],
+                // Each _bundled is stilled while its references are still there, then nulled with the rest of the
+                // resource's values: one stilled after nulling loses the External scene it names and is left unstripped.
                 SubResources =
                 [
                     .. document
                         .SubResources.Where(sub => !removedSubs.Contains(sub.Id))
-                        .Select(sub => sub with { Properties = XscnPreviewBundled.Stilled(sub.Type, Stripped(sub.Properties, removed)) }),
+                        .Select(sub => sub with { Properties = Stripped(XscnPreviewBundled.Stilled(sub.Type, sub.Properties), removed) }),
                 ],
-                ResourceProperties = XscnPreviewBundled.Stilled(document.Header.Type, Stripped(document.ResourceProperties, removed)),
+                ResourceProperties = Stripped(XscnPreviewBundled.Stilled(document.Header.Type, document.ResourceProperties), removed),
                 MainScene = StrippedScene(document.MainScene, removed),
             }
         );
