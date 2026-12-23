@@ -63,7 +63,7 @@ public sealed class ResourceForwardTests
         Assert.Equal(golden, XscnWriter.Write(parsed.Document, Metadata));
     }
 
-    public static TheoryData<string> Resources48 => new("scene_holder", "theme_sounds", "mesh_library_category", "visual_shader_group");
+    public static TheoryData<string> Resources48 => new("theme_sounds", "mesh_library_category", "visual_shader_group");
 
     [Theory]
     [MemberData(nameof(Resources48))]
@@ -87,22 +87,6 @@ public sealed class ResourceForwardTests
 
         Assert.Empty(parsed.Diagnostics);
         Assert.Equal(golden, XscnWriter.Write(parsed.Document, Metadata48));
-    }
-
-    [Fact]
-    public void ASceneHolderKeepsItsEmbeddedScene()
-    {
-        TscnDocument source = TscnReader.Read(ReadFixture("tscn48", "scene_holder.tres"));
-
-        ConversionResult<XscnDocument> result = TscnToXscn.Convert(source, Metadata48, Options);
-
-        Assert.Empty(result.Issues);
-        Assert.Equal(XscnDocumentKind.Resource, result.Document.Kind);
-        XscnResource root = Assert.IsType<XscnResource>(result.Document.Root);
-        XscnValue value = Assert.Single(root.Properties, property => property.GodotName == "metadata/scene").Value;
-        XscnNode held = Assert.IsType<XscnNode>(SceneForwardTests.ResourceOf(result.Document, value).SceneRoot);
-        Assert.Equal("HeldRoot", held.Name);
-        Assert.Equal("HeldChild", Assert.IsType<XscnNode>(Assert.Single(held.Children)).Name);
     }
 
     internal static string ReadFixture(string folder, string file) =>

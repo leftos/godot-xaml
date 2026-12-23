@@ -317,33 +317,15 @@ public partial class Checks : Node
             ("C156", ASaveToANewPathWritesTheTableAndTheIds),
             ("C157", ANodeAddedToAFileWithNoIdsGetsNoId),
             ("C158", ASecondSaveOfAFileWithNoIdsChangesNothing),
-            // A Godot older than 4.8 refuses a file holding x:Scene or an embedded scene, whatever its marker says, and the
-            // addon's walkers reach inside embedded scenes.
-            ("C159", AFourEightSceneInAnOlderGodotIsRefused),
-            ("C160", AFourEightResourceInAnOlderGodotIsRefused),
+            // The scene format only the 4.8 betas read is refused; a 4.8 marker on a file without it refuses nothing.
+            ("C159", AFileInTheBetaSceneFormatIsRefused),
             ("C161", AFourEightMarkedFileWithoutTheConstructsLoadsInAnOlderGodot),
-            ("C162", TheRefusalFollowsTheRunningVersionNotTheMarker),
-            ("C163", TheReferenceWalkReachesEmbeddedScenes),
-            ("C164", ScenePathsIncludeEmbeddedScenes),
-            ("C165", TheSaveRouteHoldsEmbeddedSubResources),
-            // With scripts off the preview strips every scene a document holds and the scene's own properties, and refuses an
-            // instance of an embedded scene.
-            ("C166", AnEmbeddedScenesScriptIsStripped),
-            ("C167", AnObjectScriptValueInAnEmbeddedSceneIsNulled),
-            ("C168", AScriptOnTheSceneResourceIsRemoved),
-            ("C169", AScriptInSceneMetadataIsNulled),
-            ("C170", AnEmbeddedSceneInsideAnEmbeddedSceneIsStripped),
-            ("C171", AConnectionInAnyStrippedSceneIsDropped),
-            ("C172", AnInstanceOfAnEmbeddedSceneIsRefused),
-            ("C173", AReferencedFourEightTscnIsStrippedSceneByScene),
-            ("C174", ADocumentWithoutEmbeddedScenesStripsAsBefore),
-            ("C175", APreviewRefusesBundledInTheScenesOwnProperties),
+            // With scripts off the preview strips the document, and refuses an instance whose scene it cannot strip.
+            ("C168", AResourceAScriptPropertyNamesLeavesAReferencedScene),
+            ("C172", APreviewRefusesAnInlineInstanceInAReferencedScene),
+            ("C174", APlainDocumentStripsAsBefore),
             ("C176", APreviewRefusesAnInlineObjectInstance),
-            ("C177", AFourEightMarkedFileWithAnEmptyPackedSceneLoadsInAnOlderGodot),
-            ("C178", AnEmbeddedScenesConnectionToAStrippedInstanceNodeIsDropped),
             ("C179", APreviewNamesEachInlineInstanceRefusalOnce),
-            ("C180", AFourEightSaveOfSceneContentRoundTrips),
-            ("C181", AScriptsOffPreviewOfAnEmbeddedSceneRunsNoProjectCode),
             ("C182", APreviewRefusesABundledPlaceholderInASubResource),
             ("C183", APreviewRefusesABundledPlaceholderInAPackedSceneResource),
             ("C184", APreviewRefusesABundledPlaceholderInAnInlineObject),
@@ -367,7 +349,6 @@ public partial class Checks : Node
             ("C202", APreviewKeepsAQuoteAndABackslashInAValue),
             ("C203", APreviewRefusesABundledPlaceholderInADictionaryKey),
             ("C204", APreviewRefusesABundledPlaceholderInAnotherObjectsProperty),
-            ("C205", APreviewRefusesABundledPlaceholderInTheScenesMetadata),
             ("C206", APreviewRefusesABundledWithANegativeCount),
             ("C207", APreviewRefusesABundledThatIsNoDictionary),
             ("C208", APreviewRefusesABundledWithAMissingKey),
@@ -8160,31 +8141,48 @@ public partial class Checks : Node
         );
     }
 
-    // The path an embedded scene's instance names in tests/fixtures/converted48/embedded_instance.xscn.
-    private const string EmbeddedTargetPath = "res://cases/embedded_target.tscn";
+    // A file holding an element only the 4.8 betas read loads as nothing, and the log says which format it is in.
+    private static string AFileInTheBetaSceneFormatIsRefused() =>
+        Failures(
+            BetaFormatFailure("beta_x_scene.xscn", "  <x:Scene ResourceName=\"Named\" />\n"),
+            BetaFormatFailure(
+                "beta_packed_scene.xscn",
+                "  <Node.Metadata.inner>\n    <PackedScene>\n      <Node Name=\"Inner\" />\n    </PackedScene>\n  </Node.Metadata.inner>\n"
+            )
+        );
 
-    // A 4.8-marked scene with neither x:Scene nor an embedded scene.
+    // A scene whose root holds the elements loads as null and logs an error naming the file and the format's code.
+    private static string BetaFormatFailure(string name, string elements)
+    {
+        string path = OutFolder + name;
+        string text = $"<Node xmlns:x=\"https://github.com/leftos/godot-xaml/format/1\" x:Godot=\"4.8\" Name=\"Root\">\n{elements}</Node>\n";
+        return WithOutFile(
+            path,
+            text,
+            () =>
+            {
+                (Resource? first, WarningLog log) = LoadLogged(path);
+                using Resource? loaded = first;
+                return Failures(
+                    loaded is null ? "" : $"loading {path} returned a {loaded.GetClass()}, not null",
+                    Logged(log.Entries, Logger.ErrorType.Error, name, XscnCodes.BetaSceneFormat)
+                        ? ""
+                        : $"the load of {path} logged no error naming it and {XscnCodes.BetaSceneFormat}: [{LogText(log.Entries)}]"
+                );
+            }
+        );
+    }
+
+    // A 4.8-marked scene with none of the betas' format.
     private const string PlainFourEightScene =
         "<Node xmlns:x=\"https://github.com/leftos/godot-xaml/format/1\" x:Godot=\"4.8\" Name=\"Root\">\n"
         + "  <Node Name=\"Child\" />\n"
         + "</Node>\n";
 
-    // Under a running Godot 4.7, both ToTscn overloads and a load refuse x:Scene and an embedded scene; the refusal names
-    // x:Scene when the scene has one, else PackedScene.
-    private static string AFourEightSceneInAnOlderGodotIsRefused() =>
-        Failures(
-            RefusedInAnOlderGodot("scene_meta.xscn", "x:Scene"),
-            RefusedInAnOlderGodot("embedded_scene.xscn", "x:Scene"),
-            RefusedInAnOlderGodot("embedded_instance.xscn", "PackedScene")
-        );
-
-    // Under a running Godot 4.7, a .xres holding an embedded scene is refused as a .xscn is.
-    private static string AFourEightResourceInAnOlderGodotIsRefused() => RefusedInAnOlderGodot("scene_holder.xres", "PackedScene");
-
     // Under a running Godot 4.7, a 4.8 marker alone refuses nothing.
     private static string AFourEightMarkedFileWithoutTheConstructsLoadsInAnOlderGodot()
     {
-        if (FourEightDocument(PlainFourEightScene, XscnDocumentKind.Scene, out XscnDocument? document) is { } setup)
+        if (FourEightDocument(PlainFourEightScene, out XscnDocument? document) is { } setup)
         {
             return setup;
         }
@@ -8201,348 +8199,76 @@ public partial class Checks : Node
         }
     }
 
-    // Under a running Godot 4.8, a 4.8 embedded scene converts: the refusal reads the running version, not the marker.
-    private static string TheRefusalFollowsTheRunningVersionNotTheMarker()
-    {
-        if (FourEightFixture("embedded_scene.xscn", out XscnDocument? document) is { } setup)
-        {
-            return setup;
-        }
-
-        XscnMetadata.RunningVersion = () => "4.8";
-        try
-        {
-            ImmutableArray<ConversionIssue> issues = XscnLoading.ToTscn(document!).Issues;
-            return issues.Any(issue => issue.Code == ConversionCodes.NeedsNewerGodot)
-                ? "embedded_scene.xscn was refused under Godot 4.8: " + IssueText(issues)
-                : "";
-        }
-        finally
-        {
-            XscnMetadata.RunningVersion = XscnMetadata.EngineMinor;
-        }
-    }
-
-    // The reference walk passes a file property inside an embedded scene to its function.
-    private static string TheReferenceWalkReachesEmbeddedScenes()
-    {
-        const string picture = "res://cases/embedded_target.png";
-        string text = File.ReadAllText(FourEightFixturePath("embedded_instance.xscn"))
-            .Replace(
-                "<Node2D Name=\"Tinted\"",
-                $"<Sprite2D Name=\"Pictured\" Texture=\"{picture}\" />\n        <Node2D Name=\"Tinted\"",
-                StringComparison.Ordinal
-            );
-        if (FourEightDocument(text, XscnDocumentKind.Scene, out XscnDocument? document) is { } setup)
-        {
-            return setup;
-        }
-
-        var reached = new List<string>();
-        var walk = new XscnReferenceWalk(
-            reference => reference,
-            file =>
-            {
-                reached.Add(file.Path);
-                return file;
-            }
-        );
-        walk.Map(document!);
-        return reached.Contains(picture, StringComparer.Ordinal)
-            ? ""
-            : $"the walk reached [{string.Join(", ", reached)}], not {picture} inside the embedded scene";
-    }
-
-    // The scene paths a rename resolves include an instance's inside an embedded scene.
-    private static string ScenePathsIncludeEmbeddedScenes()
-    {
-        if (FourEightFixture("embedded_instance.xscn", out XscnDocument? document) is { } setup)
-        {
-            return setup;
-        }
-
-        var paths = new List<string?>();
-        XscnLoading.AddScenePaths(document!, paths.Add);
-        return paths.Contains(EmbeddedTargetPath, StringComparer.Ordinal)
-            ? ""
-            : $"the scene paths [{string.Join(", ", paths)}] lack {EmbeddedTargetPath}";
-    }
-
-    // The resources a save gives loader ids include a sub-resource inside an embedded scene and x:Scene itself.
-    private static string TheSaveRouteHoldsEmbeddedSubResources()
-    {
-        if (FourEightFixture("embedded_instance.xscn", out XscnDocument? embedded) is { } embeddedSetup)
-        {
-            return embeddedSetup;
-        }
-
-        if (FourEightFixture("scene_meta.xscn", out XscnDocument? meta) is { } metaSetup)
-        {
-            return metaSetup;
-        }
-
-        string[] classes = [.. XscnSaveRoute.Resources(embedded!).Select(ResourceClass)];
-        return Failures(
-            classes.Contains("CanvasItemMaterial", StringComparer.Ordinal)
-                ? ""
-                : $"the resources of embedded_instance.xscn [{string.Join(", ", classes)}] lack the embedded CanvasItemMaterial",
-            XscnSaveRoute.Resources(meta!).Any(resource => ReferenceEquals(resource, meta!.Scene))
-                ? ""
-                : "the resources of scene_meta.xscn lack x:Scene"
-        );
-    }
-
-    // Under a running Godot 4.7, both ToTscn overloads give the one GXC0123 refusal, and a load of the file fails with it.
-    private static string RefusedInAnOlderGodot(string name, string location)
-    {
-        XscnDocumentKind kind = name.EndsWith(".xscn", StringComparison.Ordinal) ? XscnDocumentKind.Scene : XscnDocumentKind.Resource;
-        string text = File.ReadAllText(FourEightFixturePath(name));
-        if (FourEightDocument(text, kind, out XscnDocument? document) is { } setup)
-        {
-            return setup;
-        }
-
-        string path = OutFolder + name;
-        const string message = "this file holds a Godot 4.8 x:Scene element or embedded scene, which the running Godot 4.7 cannot load";
-        DeleteFolder(OutFolder);
-        Directory.CreateDirectory(ProjectSettings.GlobalizePath(OutFolder));
-        int tempPathsBeforeLoad = XscnLoadRoute.TempPaths.Count;
-        XscnMetadata.RunningVersion = () => "4.7";
-        try
-        {
-            File.WriteAllText(ProjectSettings.GlobalizePath(path), text);
-            (Resource? loaded, WarningLog log) = LoadLogged(path);
-            return Failures(
-                RefusalFailure(name, "ToTscn(document)", XscnLoading.ToTscn(document!).Issues, message, location),
-                RefusalFailure(name, "ToTscn(document, path)", XscnLoading.ToTscn(document!, path).Issues, message, location),
-                loaded is null ? "" : $"loading {path} returned a {loaded.GetClass()}, not null",
-                Logged(log.Entries, Logger.ErrorType.Error, name, ConversionCodes.NeedsNewerGodot, message)
-                    ? ""
-                    : $"the load of {path} logged no error naming it, {ConversionCodes.NeedsNewerGodot} and the refusal: [{LogText(log.Entries)}]"
-            );
-        }
-        finally
-        {
-            XscnMetadata.RunningVersion = XscnMetadata.EngineMinor;
-            DeleteKeptTempFiles(tempPathsBeforeLoad);
-            DeleteFolder(OutFolder);
-        }
-    }
-
-    // The failure of a conversion that should give exactly the one GXC0123 error, or "".
-    private static string RefusalFailure(string name, string call, ImmutableArray<ConversionIssue> issues, string message, string location) =>
-        issues is [{ Code: ConversionCodes.NeedsNewerGodot, Severity: ConversionSeverity.Error } issue]
-        && issue.Message == message
-        && issue.Location == location
-            ? ""
-            : $"{call} of {name} gave [{IssueText(issues)}], not the one {ConversionCodes.NeedsNewerGodot} error \"{message}\" at {location}";
-
     private static string IssueText(ImmutableArray<ConversionIssue> issues) =>
         string.Join("; ", issues.Select(issue => $"{issue.Severity} {issue.Code} {issue.Message} ({issue.Location})"));
 
-    private static string ResourceClass(XscnResource resource) =>
-        resource.Type switch
-        {
-            XscnClassType known => known.Class.Name,
-            XscnUnknownType unknown => unknown.Name,
-            _ => resource.Type.ToString(),
-        };
-
-    // A golden of tests/fixtures/converted48, beside the godot/ project in the repository.
-    private static string FourEightFixturePath(string name) =>
-        Path.Combine(ProjectSettings.GlobalizePath("res://"), "..", "tests", "fixtures", "converted48", name);
-
-    private static string? FourEightFixture(string name, out XscnDocument? document)
-    {
-        XscnDocumentKind kind = name.EndsWith(".xscn", StringComparison.Ordinal) ? XscnDocumentKind.Scene : XscnDocumentKind.Resource;
-        return FourEightDocument(File.ReadAllText(FourEightFixturePath(name)), kind, out document);
-    }
-
     // The text parsed with the 4.8 metadata; the failure, or null with the document.
-    private static string? FourEightDocument(string text, XscnDocumentKind kind, out XscnDocument? document)
+    private static string? FourEightDocument(string text, out XscnDocument? document)
     {
-        XscnParseResult result = XscnParser.Parse(text, kind, XscnMetadata.For("4.8"));
+        XscnParseResult result = XscnParser.Parse(text, XscnDocumentKind.Scene, XscnMetadata.For("4.8"));
         document = result.HasErrors ? null : result.Document;
         return result.HasErrors
             ? "setup: the 4.8 text does not parse: " + string.Join("; ", result.Diagnostics.Select(d => $"{d.Code} {d.Message}"))
             : null;
     }
 
-    // The script every embedded-scene strip check names, declared as a Script ext_resource.
-    private const string EmbeddedScriptExt = "[ext_resource type=\"Script\" path=\"" + CasesPath + "preview_signals.gd\" id=\"1_s\"]\n\n";
-
-    // A 4.8 scene whose embedded scene's root has a script, a flat sub_resource with a script held by that scene's child,
-    // and a main root holding the embedded scene.
-    private const string EmbeddedScriptedScene =
-        "[gd_scene format=3]\n\n"
-        + EmbeddedScriptExt
-        + "[sub_resource type=\"Resource\" id=\"Resource_s\"]\nscript = ExtResource(\"1_s\")\n\n"
-        + "[sub_resource type=\"PackedScene\" id=\"PackedScene_e\"]\n"
-        + "[node name=\"Inner\" type=\"Control\"]\nscript = ExtResource(\"1_s\")\n\n"
-        + "[node name=\"Child\" type=\"Control\" parent=\".\"]\nmetadata/held = SubResource(\"Resource_s\")\n\n"
-        + "[resource]\n\n"
-        + "[node name=\"Root\" type=\"Control\"]\nmetadata/inner = SubResource(\"PackedScene_e\")\n";
-
-    // With scripts off, an embedded scene's node loses its script, and nothing the text holds names the script or a removed
-    // resource.
-    private static string AnEmbeddedScenesScriptIsStripped()
+    // A script property names its script whatever type the ext_resource declares, so that ext_resource leaves the copy of a
+    // referenced scene too, not only the property.
+    private static string AResourceAScriptPropertyNamesLeavesAReferencedScene()
     {
-        string written = TscnWriter.Write(XscnPreviewScene.WithoutScripts(TscnReader.Read(EmbeddedScriptedScene)));
-        return Failures(NoScriptFailure(written), DanglingFailure(written));
-    }
-
-    // An Object() value of a Script class in an embedded scene's node property becomes null.
-    private static string AnObjectScriptValueInAnEmbeddedSceneIsNulled()
-    {
-        const string text =
-            "[gd_scene format=3]\n\n"
-            + "[sub_resource type=\"PackedScene\" id=\"PackedScene_e\"]\n"
-            + "[node name=\"Inner\" type=\"Control\"]\nmetadata/o = Object(GDScript,\"script/source\":\"\")\n\n"
-            + "[resource]\n\n"
-            + "[node name=\"Root\" type=\"Control\"]\nmetadata/inner = SubResource(\"PackedScene_e\")\n";
-        TscnDocument stripped = XscnPreviewScene.WithoutScripts(TscnReader.Read(text));
-        TscnProperty? value = stripped.SubResources.Single().Scene?.Nodes.Single().Properties.FirstOrDefault(p => p.Name == "metadata/o");
-        return value?.Value is GodotNull ? "" : $"the embedded node's metadata/o is {value?.Value.ToString() ?? "missing"}, not null";
-    }
-
-    // A script on the scene resource itself leaves the [resource] section, and its ext_resource leaves the text.
-    private static string AScriptOnTheSceneResourceIsRemoved()
-    {
-        const string text =
-            "[gd_scene format=3]\n\n"
-            + "[ext_resource type=\"Resource\" path=\""
-            + PreviewPlainPath
-            + "\" id=\"2_r\"]\n\n"
-            + "[resource]\nscript = ExtResource(\"2_r\")\nresource_name = \"S\"\n\n"
-            + "[node name=\"Root\" type=\"Control\"]\n";
-        TscnDocument stripped = XscnPreviewScene.WithoutScripts(TscnReader.Read(text));
-        string[] names = [.. stripped.SceneProperties.Select(property => property.Name)];
-        string written = TscnWriter.Write(stripped);
-        return Failures(
-            names.SequenceEqual(["resource_name"], StringComparer.Ordinal)
-                ? ""
-                : $"the scene's properties after the strip are [{string.Join(", ", names)}], not [resource_name]",
-            written.Contains("ExtResource(\"2_r\")", StringComparison.Ordinal) || written.Contains("id=\"2_r\"", StringComparison.Ordinal)
-                ? $"the written text still names the scene's script: {Escaped(written)}"
-                : "",
-            DanglingFailure(written)
-        );
-    }
-
-    // A Resource() value naming a script in the scene resource's metadata becomes null.
-    private static string AScriptInSceneMetadataIsNulled()
-    {
-        const string text =
-            "[gd_scene format=3]\n\n"
-            + "[resource]\nmetadata/x = Resource(\""
-            + CasesPath
-            + "preview_signals.gd\")\n\n"
-            + "[node name=\"Root\" type=\"Control\"]\n";
-        TscnDocument stripped = XscnPreviewScene.WithoutScripts(TscnReader.Read(text));
-        TscnProperty? value = stripped.SceneProperties.FirstOrDefault(property => property.Name == "metadata/x");
-        return value?.Value is GodotNull ? "" : $"the scene's metadata/x is {value?.Value.ToString() ?? "missing"}, not null";
-    }
-
-    // An embedded scene held by another embedded scene's node is stripped as the outer one is.
-    private static string AnEmbeddedSceneInsideAnEmbeddedSceneIsStripped()
-    {
-        const string text =
-            "[gd_scene format=3]\n\n"
-            + EmbeddedScriptExt
-            + "[sub_resource type=\"PackedScene\" id=\"PackedScene_in\"]\n"
-            + "[node name=\"Deep\" type=\"Control\"]\nscript = ExtResource(\"1_s\")\n\n"
-            + "[sub_resource type=\"PackedScene\" id=\"PackedScene_out\"]\n"
-            + "[node name=\"Outer\" type=\"Control\"]\nscript = ExtResource(\"1_s\")\nmetadata/inner = SubResource(\"PackedScene_in\")\n\n"
-            + "[resource]\n\n"
-            + "[node name=\"Root\" type=\"Control\"]\nmetadata/outer = SubResource(\"PackedScene_out\")\n";
-        string written = TscnWriter.Write(XscnPreviewScene.WithoutScripts(TscnReader.Read(text)));
-        return Failures(NoScriptFailure(written), DanglingFailure(written));
-    }
-
-    // Every connection is dropped, in an embedded scene and in the main one, whether or not its nodes lost a script.
-    private static string AConnectionInAnyStrippedSceneIsDropped()
-    {
-        const string text =
-            "[gd_scene format=3]\n\n"
-            + EmbeddedScriptExt
-            + "[sub_resource type=\"PackedScene\" id=\"PackedScene_e\"]\n"
-            + "[node name=\"Inner\" type=\"Control\"]\n\n"
-            + "[node name=\"Emitter\" type=\"Control\" parent=\".\"]\nscript = ExtResource(\"1_s\")\n\n"
-            + "[node name=\"Plain\" type=\"Control\" parent=\".\"]\n\n"
-            + "[connection signal=\"poked\" from=\"Emitter\" to=\"Plain\" method=\"hide\"]\n\n"
-            + "[connection signal=\"hidden\" from=\"Plain\" to=\".\" method=\"show\"]\n\n"
-            + "[resource]\n\n"
-            + "[node name=\"Root\" type=\"Control\"]\nmetadata/inner = SubResource(\"PackedScene_e\")\n\n"
-            + "[node name=\"Emitter\" type=\"Control\" parent=\".\"]\n\n"
-            + "[connection signal=\"hidden\" from=\"Emitter\" to=\".\" method=\"show\"]\n";
-        TscnDocument stripped = XscnPreviewScene.WithoutScripts(TscnReader.Read(text));
-        string[] embedded = [.. (stripped.SubResources.Single().Scene?.Connections ?? []).Select(c => $"{c.From}>{c.To}")];
-        string[] main = [.. stripped.Connections.Select(c => $"{c.From}>{c.To}")];
-        return Failures(
-            embedded.Length == 0 ? "" : $"the embedded scene's connections are [{string.Join(", ", embedded)}], not []",
-            main.Length == 0 ? "" : $"the main scene's connections are [{string.Join(", ", main)}], not []"
-        );
-    }
-
-    // A node instancing an embedded scene directly is refused with GXC0121, in a referenced scene and in the previewed one.
-    private static string AnInstanceOfAnEmbeddedSceneIsRefused()
-    {
-        const string held =
-            "[gd_scene format=3]\n\n"
-            + "[sub_resource type=\"PackedScene\" id=\"PackedScene_e\"]\n"
-            + "[node name=\"Inner\" type=\"Control\"]\n\n"
-            + "[resource]\n\n"
-            + "[node name=\"Root\" type=\"Control\"]\n\n"
-            + "[node name=\"Held\" parent=\".\" instance=SubResource(\"PackedScene_e\")]\n";
-        string path = OutFolder + "embedded_instance_ref.tscn";
-        string message = $"{path} instances an embedded scene directly (instance=SubResource), which the preview cannot strip";
+        string path = OutFolder + "script_by_property.tscn";
+        string text =
+            $"[gd_scene format=3]\n\n[ext_resource type=\"Resource\" path=\"{PreviewPlainPath}\" id=\"2_r\"]\n\n"
+            + "[node name=\"Root\" type=\"Control\"]\nscript = ExtResource(\"2_r\")\n";
         return WithOutFile(
             path,
-            held,
-            () =>
-            {
-                using var referencing = new XscnPreviewInstances();
-                referencing.Stripped(ReferencingDocument(path), BuiltPreviewPath);
-                using var direct = new XscnPreviewInstances();
-                direct.Stripped(TscnReader.Read(held), path);
-                return Failures(
-                    referencing.Issues is [{ Code: ConversionCodes.InstanceNotStripped, Severity: ConversionSeverity.Error } issue]
-                    && issue.Message == message
-                    && issue.Location == path
-                        ? ""
-                        : $"the referenced scene gave [{IssueText([.. referencing.Issues])}], not the one {ConversionCodes.InstanceNotStripped} "
-                            + $"error \"{message}\" at {path}",
-                    direct.Issues.Any(issue => issue.Code == ConversionCodes.InstanceNotStripped)
-                        ? ""
-                        : $"the previewed scene gave no {ConversionCodes.InstanceNotStripped} issue: [{IssueText([.. direct.Issues])}]"
-                );
-            }
-        );
-    }
-
-    // A raw .tscn the document references, holding an embedded scene with a script, is copied stripped scene by scene.
-    private static string AReferencedFourEightTscnIsStrippedSceneByScene()
-    {
-        string path = OutFolder + "embedded_scripted_ref.tscn";
-        return WithOutFile(
-            path,
-            EmbeddedScriptedScene,
+            text,
             () =>
             {
                 using var instances = new XscnPreviewInstances();
                 TscnExtResource redirected = instances.Stripped(ReferencingDocument(path), BuiltPreviewPath).ExtResources.Single();
+                string copy = File.Exists(redirected.Path) ? File.ReadAllText(redirected.Path) : "";
                 return Failures(
                     instances.Issues.Count == 0 ? "" : $"issues: [{IssueText([.. instances.Issues])}]",
                     CopyFailure(redirected),
-                    File.Exists(redirected.Path) ? NoScriptFailure(File.ReadAllText(redirected.Path)) : "",
-                    File.Exists(redirected.Path) ? DanglingFailure(File.ReadAllText(redirected.Path)) : ""
+                    copy.Contains("2_r", StringComparison.Ordinal) ? $"the copy still holds the script's ext_resource: {Escaped(copy)}" : ""
                 );
             }
         );
     }
 
-    // C81's scene, converted, strips to the text it stripped to before the strip covered embedded scenes.
-    private static string ADocumentWithoutEmbeddedScenesStripsAsBefore()
+    // A referenced scene is judged as the previewed one is: a node of it that instances a built-in scene is refused under
+    // the referenced file's own path.
+    private static string APreviewRefusesAnInlineInstanceInAReferencedScene()
+    {
+        string path = OutFolder + "inline_instance_ref.tscn";
+        string text =
+            "[gd_scene format=3]\n\n[sub_resource type=\"PackedScene\" id=\"PackedScene_e\"]\n_bundled = "
+            + PlainBundledValue
+            + "\n\n[node name=\"Root\" type=\"Control\"]\n\n[node name=\"Held\" parent=\".\" instance=SubResource(\"PackedScene_e\")]\n";
+        string message = $"{path} instances an embedded scene directly (instance=SubResource), which the preview cannot strip";
+        return WithOutFile(
+            path,
+            text,
+            () =>
+            {
+                PreviewScene preview = XscnPreviewScene.Instantiate(InstancingScene(path), PreviewPath, scriptsRequested: false);
+                bool loaded = preview.Root is not null;
+                preview.Root?.Free();
+                return Failures(
+                    loaded ? "the preview loaded" : "",
+                    preview.Issues is [{ Code: ConversionCodes.InstanceNotStripped, Severity: ConversionSeverity.Error } issue]
+                    && issue.Message == message
+                    && issue.Location == path
+                        ? ""
+                        : $"the preview gave [{PreviewProblems(preview)}], not the one {ConversionCodes.InstanceNotStripped} error \"{message}\""
+                );
+            }
+        );
+    }
+
+    // C81's scene, converted, strips to a fixed text.
+    private static string APlainDocumentStripsAsBefore()
     {
         TscnDocument converted = XscnLoading
             .ToTscn(XscnParser.Parse(PreviewSignalsScene, XscnDocumentKind.Scene, XscnMetadata.Value).Document, PreviewPath)
@@ -8551,7 +8277,7 @@ public partial class Checks : Node
         return written == SignalsSceneStripped ? "" : $"the strip wrote \"{Escaped(written)}\", not \"{Escaped(SignalsSceneStripped)}\"";
     }
 
-    // C81's scene as the strip wrote it before it covered embedded scenes: every connection touches a node that lost its script.
+    // The text C81's scene strips to: every connection touches a node that lost its script.
     private const string SignalsSceneStripped =
         "[gd_scene format=3]\n\n[node name=\"Root\" type=\"Control\"]\n\n[node name=\"Emitter\" type=\"Control\" parent=\".\"]\n\n"
         + "[node name=\"Plain\" type=\"Control\" parent=\".\"]\n\n[node name=\"Ok\" type=\"Button\" parent=\".\"]\n";
@@ -8565,96 +8291,24 @@ public partial class Checks : Node
         + "\"nodes\": PackedInt32Array(-1, -1, 2147483647, 0, 1073741824, 0, 0, 0), \"conn_count\": 0, \"conns\": PackedInt32Array(), "
         + "\"node_paths\": [], \"editable_instances\": [], \"version\": 3}";
 
-    // With scripts off, a _bundled value in a scene's own properties is refused with GXC0121: in a raw .tscn the preview
-    // copies, and in an .xscn whose x:Scene carries it, which either fails to parse or convert or is refused, never loaded.
-    private static string APreviewRefusesBundledInTheScenesOwnProperties()
-    {
-        string path = OutFolder + "bundled_ref.tscn";
-        string raw = "[gd_scene format=3]\n\n[resource]\n_bundled = " + BundledValue + "\n\n[node name=\"Root\" type=\"Control\"]\n";
-        string message = $"{path} holds _bundled in the scene's own properties, which the preview cannot strip";
-        string copied = WithOutFile(
-            path,
-            raw,
-            () =>
-            {
-                using var instances = new XscnPreviewInstances();
-                instances.Stripped(ReferencingDocument(path), BuiltPreviewPath);
-                return
-                    instances.Issues is [{ Code: ConversionCodes.InstanceNotStripped, Severity: ConversionSeverity.Error } issue]
-                    && issue.Message == message
-                    && issue.Location == path
-                    ? ""
-                    : $"the copied .tscn gave [{IssueText([.. instances.Issues])}], not the one {ConversionCodes.InstanceNotStripped} "
-                        + $"error \"{message}\" at {path}";
-            }
+    // With scripts off, an instance= given as an Object(PackedScene) value is refused with GXC0121.
+    private static string APreviewRefusesAnInlineObjectInstance() =>
+        OneInstanceFailure(
+            "an inline instance",
+            "[gd_scene format=3]\n\n[node name=\"Root\" type=\"Control\"]\n\n[node name=\"Held\" parent=\".\" instance="
+                + InlinePackedScene(BundledValue)
+                + "]\n",
+            $"{BuiltPreviewPath} instances a scene given inline (instance=Object(PackedScene)), which the preview cannot strip"
         );
-        const string head = "<Control xmlns:x=\"https://github.com/leftos/godot-xaml/format/1\" x:Godot=\"4.8\" Name=\"Root\">\n";
-        return Failures(
-            copied,
-            BundledXscnFailure("the _Bundled attribute", head + "  <x:Scene _Bundled='" + BundledValue + "' />\n</Control>\n"),
-            BundledXscnFailure(
-                "an x:Prop _bundled",
-                head + "  <x:Scene>\n    <x:Prop Name=\"_bundled\" Value='" + BundledValue + "' />\n  </x:Scene>\n</Control>\n"
-            )
-        );
-    }
-
-    // The .xscn's preview fails to parse, fails to convert, or is refused with the _bundled GXC0121 error; it never loads.
-    // The running version is faked to 4.8, so the older-engine refusal does not stop the text before the strip sees it.
-    private static string BundledXscnFailure(string what, string text)
-    {
-        PreviewScene preview;
-        XscnMetadata.RunningVersion = () => "4.8";
-        try
-        {
-            preview = XscnPreviewScene.Instantiate(text, PreviewPath, scriptsRequested: false);
-        }
-        finally
-        {
-            XscnMetadata.RunningVersion = XscnMetadata.EngineMinor;
-        }
-
-        bool loaded = preview.Root is not null;
-        preview.Root?.Free();
-        string message = $"{PreviewPath} holds _bundled in the scene's own properties, which the preview cannot strip";
-        return !loaded && BundledRefused(preview, message)
-            ? ""
-            : $"{what}: the preview {(loaded ? "loaded" : "gave no root")} with [{PreviewProblems(preview)}], "
-                + $"not a parse error, a conversion error or \"{message}\"";
-    }
-
-    // Whether the preview failed to parse, failed to convert, or refused the text with the message.
-    private static bool BundledRefused(PreviewScene preview, string message) =>
-        preview.Diagnostics.Any(d => d.Severity == XscnSeverity.Error)
-        || preview.Issues.Any(issue => issue.Severity == ConversionSeverity.Error && issue.Code != ConversionCodes.InstanceNotStripped)
-        || preview.Issues.Any(issue => issue.Code == ConversionCodes.InstanceNotStripped && issue.Message == message);
-
-    // With scripts off, an instance= given as an Object(PackedScene) value is refused with GXC0121, in the main scene and
-    // in an embedded scene.
-    private static string APreviewRefusesAnInlineObjectInstance()
-    {
-        const string inline = "instance=Object(PackedScene,\"_bundled\":" + BundledValue + ")";
-        const string main = "[gd_scene format=3]\n\n[node name=\"Root\" type=\"Control\"]\n\n[node name=\"Held\" parent=\".\" " + inline + "]\n";
-        const string embedded =
-            "[gd_scene format=3]\n\n"
-            + "[sub_resource type=\"PackedScene\" id=\"PackedScene_e\"]\n"
-            + "[node name=\"Inner\" type=\"Control\"]\n\n"
-            + "[node name=\"Held\" parent=\".\" "
-            + inline
-            + "]\n\n"
-            + "[resource]\n\n"
-            + "[node name=\"Root\" type=\"Control\"]\nmetadata/inner = SubResource(\"PackedScene_e\")\n";
-        return Failures(InlineInstanceFailure("the main scene", main), InlineInstanceFailure("the embedded scene", embedded));
-    }
 
     // Two nodes refused alike give one GXC0121 between them, and an inline value is named by its kind in lower case.
     private static string APreviewNamesEachInlineInstanceRefusalOnce()
     {
         const string twoSubResources =
             "[gd_scene format=3]\n\n"
-            + "[sub_resource type=\"PackedScene\" id=\"PackedScene_e\"]\n"
-            + "[node name=\"Inner\" type=\"Control\"]\n\n"
-            + "[resource]\n\n"
+            + "[sub_resource type=\"PackedScene\" id=\"PackedScene_e\"]\n_bundled = "
+            + PlainBundledValue
+            + "\n\n"
             + "[node name=\"Root\" type=\"Control\"]\n\n"
             + "[node name=\"A\" parent=\".\" instance=SubResource(\"PackedScene_e\")]\n\n"
             + "[node name=\"B\" parent=\".\" instance=SubResource(\"PackedScene_e\")]\n";
@@ -8673,14 +8327,6 @@ public partial class Checks : Node
             OneInstanceFailure("an array instance", array, $"{BuiltPreviewPath} instances a scene given inline (instance=an array), {tail}")
         );
     }
-
-    // The text's strip gives exactly the one inline-instance GXC0121 error.
-    private static string InlineInstanceFailure(string what, string text) =>
-        OneInstanceFailure(
-            what,
-            text,
-            $"{BuiltPreviewPath} instances a scene given inline (instance=Object(PackedScene)), which the preview cannot strip"
-        );
 
     // The text's strip gives exactly the one GXC0121 error with the message.
     private static string OneInstanceFailure(string what, string text, string message)
@@ -8988,13 +8634,6 @@ public partial class Checks : Node
     private static string APreviewRefusesABundledPlaceholderInAnotherObjectsProperty() =>
         HeldPlaceholderFailure("another object's property", "Object(Resource,\"metadata/inner\":" + InlinePackedScene(BundledValue) + ")");
 
-    private static string APreviewRefusesABundledPlaceholderInTheScenesMetadata() =>
-        OneInstanceFailure(
-            "the scene's own metadata",
-            "[gd_scene format=3]\n\n[resource]\nmetadata/held = " + InlinePackedScene(BundledValue) + "\n\n[node name=\"Root\" type=\"Control\"]\n",
-            $"{BuiltPreviewPath} {BundledPlaceholderRefusal}"
-        );
-
     private static string UnreadableBundledFailure(string what, string bundled) =>
         OneInstanceFailure(what, SceneHoldingBundled(bundled), $"{BuiltPreviewPath} {BundledUnreadableRefusal}");
 
@@ -9018,76 +8657,6 @@ public partial class Checks : Node
                 PlainBundledValue.Replace("\"nodes\": PackedInt32Array(-1, -1, 1, 0, -1, 0, 0), ", "", StringComparison.Ordinal)
             )
         );
-
-    // Under a running Godot 4.7, a 4.8-marked file whose only PackedScene is empty converts with no [resource] section, which
-    // Godot 4.7 refuses in a scene file, and loads.
-    private static string AFourEightMarkedFileWithAnEmptyPackedSceneLoadsInAnOlderGodot()
-    {
-        const string name = "embedded_empty.xscn";
-        string text = File.ReadAllText(FourEightFixturePath(name));
-        if (FourEightDocument(text, XscnDocumentKind.Scene, out XscnDocument? document) is { } setup)
-        {
-            return setup;
-        }
-
-        string path = OutFolder + name;
-        DeleteFolder(OutFolder);
-        Directory.CreateDirectory(ProjectSettings.GlobalizePath(OutFolder));
-        int tempPathsBeforeLoad = XscnLoadRoute.TempPaths.Count;
-        XscnMetadata.RunningVersion = () => "4.7";
-        try
-        {
-            ConversionResult<TscnDocument> converted = XscnLoading.ToTscn(document!, path);
-            string written = TscnWriter.Write(converted.Document);
-            File.WriteAllText(ProjectSettings.GlobalizePath(path), text);
-            (Resource? loaded, WarningLog log) = LoadLogged(path);
-            return Failures(
-                converted.Issues.Any(issue => issue.Severity == ConversionSeverity.Error)
-                    ? "the conversion failed: " + IssueText(converted.Issues)
-                    : "",
-                written.Contains("[resource]", StringComparison.Ordinal) ? $"the converted text holds [resource]: {Escaped(written)}" : "",
-                loaded is null ? $"loading {path} returned null: [{LogText(log.Entries)}]" : ""
-            );
-        }
-        finally
-        {
-            XscnMetadata.RunningVersion = XscnMetadata.EngineMinor;
-            DeleteKeptTempFiles(tempPathsBeforeLoad);
-            DeleteFolder(OutFolder);
-        }
-    }
-
-    // An embedded scene's connection from a node under its own instance of a scripted scene is dropped, by that scene's own
-    // paths, once the instanced scene's root loses its script.
-    private static string AnEmbeddedScenesConnectionToAStrippedInstanceNodeIsDropped()
-    {
-        string scripted = OutFolder + "scripted_instance.tscn";
-        string text =
-            "[gd_scene format=3]\n\n"
-            + "[ext_resource type=\"PackedScene\" path=\""
-            + scripted
-            + "\" id=\"1_i\"]\n\n"
-            + "[sub_resource type=\"PackedScene\" id=\"PackedScene_e\"]\n"
-            + "[node name=\"Inner\" type=\"Control\"]\n\n"
-            + "[node name=\"Inst\" parent=\".\" instance=ExtResource(\"1_i\")]\n\n"
-            + "[connection signal=\"poked\" from=\"Inst\" to=\".\" method=\"hide\"]\n\n"
-            + "[resource]\n\n"
-            + "[node name=\"Root\" type=\"Control\"]\nmetadata/inner = SubResource(\"PackedScene_e\")\n";
-        return WithOutFile(
-            scripted,
-            "[gd_scene format=3]\n\n" + EmbeddedScriptExt + "[node name=\"S\" type=\"Control\"]\nscript = ExtResource(\"1_s\")\n",
-            () =>
-            {
-                using var instances = new XscnPreviewInstances();
-                TscnDocument stripped = instances.Stripped(TscnReader.Read(text), BuiltPreviewPath);
-                string[] connections = [.. (stripped.SubResources.Single().Scene?.Connections ?? []).Select(c => $"{c.From}>{c.To}")];
-                return Failures(
-                    instances.Issues.Count == 0 ? "" : $"issues: [{IssueText([.. instances.Issues])}]",
-                    connections.Length == 0 ? "" : $"the embedded scene's connections are [{string.Join(", ", connections)}], not []"
-                );
-            }
-        );
-    }
 
     // A 4.8-marked scene whose root holds a built-in PackedScene as _bundled loads, saves and loads again: Godot 4.7 and
     // 4.8 stable refuse a scene file with a [resource] section, so neither conversion may write one for it.
@@ -9166,84 +8735,8 @@ public partial class Checks : Node
         return whole ? "" : $"{what}'s inner scene does not give HeldRoot with HeldChild";
     }
 
-    // Whether the running engine is Godot 4.8 or newer, which loads the scene's own properties and embedded scenes.
+    // Whether the running engine is Godot 4.8 or newer.
     private static bool FourEightRuns() => Version.Parse(XscnMetadata.EngineMinor()) >= new Version(4, 8);
-
-    // Under Godot 4.8, a scene with its own name and metadata and an embedded scene in its root's metadata saves as an
-    // .xscn holding x:Scene and the embedded scene's root, and loads back with each of them. Older engines pass.
-    private static string AFourEightSaveOfSceneContentRoundTrips()
-    {
-        if (!FourEightRuns())
-        {
-            return "";
-        }
-
-        string path = OutFolder + "scene_content.xscn";
-        DeleteFolder(OutFolder);
-        Directory.CreateDirectory(ProjectSettings.GlobalizePath(OutFolder));
-        try
-        {
-            using PackedScene scene = SceneWithContent();
-            Error error = ResourceSaver.Save(scene, path);
-            if (error != Error.Ok)
-            {
-                return $"ResourceSaver.Save({path}) returned {error}";
-            }
-
-            string text = File.ReadAllText(ProjectSettings.GlobalizePath(path));
-            if (FourEightDocument(text, XscnDocumentKind.Scene, out XscnDocument? document) is { } setup)
-            {
-                return setup;
-            }
-
-            return Failures(
-                document!.Scene is null ? $"the saved text has no x:Scene: {Escaped(text)}" : "",
-                HoldsEmbeddedScene(document) ? "" : $"the saved text holds no embedded scene root: {Escaped(text)}",
-                document.Scene?.Properties.Any(p => p.Value is XscnInline { Resource.SceneRoot: not null }) == true
-                    ? ""
-                    : $"the saved x:Scene holds no embedded scene: {Escaped(text)}",
-                LoadedContentFailure(path)
-            );
-        }
-        finally
-        {
-            DeleteFolder(OutFolder);
-        }
-    }
-
-    // A packed Root with a Child, named Content with metadata/answer 42 and the held scene in its own metadata/held, whose
-    // root holds the inner scene in metadata/inner.
-    private static PackedScene SceneWithContent()
-    {
-        var root = new Node { Name = "Root" };
-        var child = new Node { Name = "Child" };
-        root.AddChild(child);
-        child.Owner = root;
-        using PackedScene inner = InnerScene();
-        root.SetMeta("inner", inner);
-        PackedScene scene = Packed(root);
-        using PackedScene held = HeldScene();
-        scene.ResourceName = "Content";
-        scene.SetMeta("answer", 42);
-        scene.SetMeta("held", held);
-        return scene;
-    }
-
-    // A packed InnerRoot with a Node2D InnerChild whose material is an additive CanvasItemMaterial and whose renamed signal
-    // is connected, deferred and persistent, to InnerRoot's queue_free.
-    private static PackedScene InnerScene()
-    {
-        var root = new Node { Name = "InnerRoot" };
-        var child = new Node2D
-        {
-            Name = "InnerChild",
-            Material = new CanvasItemMaterial { BlendMode = CanvasItemMaterial.BlendModeEnum.Add },
-        };
-        root.AddChild(child);
-        child.Owner = root;
-        child.Connect(Node.SignalName.Renamed, new Callable(root, Node.MethodName.QueueFree), (uint)(ConnectFlags.Persist | ConnectFlags.Deferred));
-        return Packed(root);
-    }
 
     // A packed HeldRoot with a HeldChild.
     private static PackedScene HeldScene()
@@ -9270,95 +8763,6 @@ public partial class Checks : Node
         }
     }
 
-    // Whether the document holds a PackedScene with a scene root, in x:Resources or inline in the root's properties.
-    private static bool HoldsEmbeddedScene(XscnDocument document) =>
-        document.Resources.Any(resource => resource.SceneRoot is not null)
-        || (document.Root is XscnNodeElement node && node.Properties.Any(p => p.Value is XscnInline { Resource.SceneRoot: not null }));
-
-    // The file loaded back: its name, its metadata and the embedded scene's nodes and connection, or why not.
-    private static string LoadedContentFailure(string path)
-    {
-        if (ResourceLoader.Load(path, "PackedScene", ResourceLoader.CacheMode.Ignore) is not PackedScene loaded)
-        {
-            return $"loading {path} did not return a PackedScene";
-        }
-
-        using (loaded)
-        {
-            Node root = loaded.Instantiate();
-            try
-            {
-                return Failures(
-                    loaded.ResourceName == "Content" ? "" : $"the loaded scene's resource_name is \"{loaded.ResourceName}\", not \"Content\"",
-                    loaded.GetMeta("answer", default(Variant)).Obj is long answer && answer == 42
-                        ? ""
-                        : $"the loaded scene's metadata/answer is {loaded.GetMeta("answer", default(Variant))}, not 42",
-                    root.GetNodeOrNull("Child") is null ? "the loaded scene has no node Child" : "",
-                    root.GetMeta("inner", default(Variant)).Obj is PackedScene inner
-                        ? InnerStateFailure(inner)
-                        : "the root's metadata/inner holds no PackedScene",
-                    loaded.GetMeta("held", default(Variant)).Obj is PackedScene held
-                        ? HeldStateFailure(held)
-                        : "the loaded scene's metadata/held holds no PackedScene"
-                );
-            }
-            finally
-            {
-                root.Free();
-            }
-        }
-    }
-
-    // The inner scene's state: InnerRoot and InnerChild, InnerChild's additive material, and the one renamed connection
-    // from InnerChild to the root's queue_free, deferred and persistent.
-    private static string InnerStateFailure(PackedScene inner)
-    {
-        SceneState state = inner.GetState();
-        string[] connections =
-        [
-            .. Enumerable
-                .Range(0, state.GetConnectionCount())
-                .Select(c =>
-                    $"{state.GetConnectionSource(c)} {state.GetConnectionSignal(c)} -> {state.GetConnectionTarget(c)} "
-                    + $"{state.GetConnectionMethod(c)} flags={state.GetConnectionFlags(c)}"
-                ),
-        ];
-        string expected = $"InnerChild renamed -> . queue_free flags={(int)(ConnectFlags.Persist | ConnectFlags.Deferred)}";
-        Node root = inner.Instantiate();
-        try
-        {
-            return Failures(
-                NodesFailure("inner", state, ["InnerRoot", "InnerChild"]),
-                connections.SequenceEqual([expected], StringComparer.Ordinal)
-                    ? ""
-                    : $"the inner scene's connections are [{string.Join("; ", connections)}], not [{expected}]",
-                root.GetNodeOrNull<Node2D>("InnerChild")?.Material is CanvasItemMaterial { BlendMode: CanvasItemMaterial.BlendModeEnum.Add }
-                    ? ""
-                    : "the inner scene's InnerChild has no CanvasItemMaterial with blend mode Add"
-            );
-        }
-        finally
-        {
-            root.Free();
-        }
-    }
-
-    // The held scene's state: HeldRoot and HeldChild.
-    private static string HeldStateFailure(PackedScene held) => NodesFailure("held", held.GetState(), ["HeldRoot", "HeldChild"]);
-
-    // The state's node names in order are the expected ones, or the failure names the scene.
-    private static string NodesFailure(string scene, SceneState state, string[] expected)
-    {
-        string[] nodes = [.. Enumerable.Range(0, state.GetNodeCount()).Select(node => state.GetNodeName(node).ToString())];
-        return nodes.SequenceEqual(expected, StringComparer.Ordinal)
-            ? ""
-            : $"the {scene} scene's nodes are [{string.Join(", ", nodes)}], not [{string.Join(", ", expected)}]";
-    }
-
-    // Each probe of C181: a route's x:Scene probe and root probe, and the direct-load control. Each has its own script, so
-    // no probe is reused from the cache, where a loaded GDScript does not run its static initializer again.
-    private static readonly string[] Probes = ["direct_scene", "direct_node", "ref_scene", "ref_node", "control"];
-
     private static string ProbePath(string probe) => OutFolder + $"probe_{probe}.gd";
 
     // The project setting the probe's static initializer sets when its script loads.
@@ -9366,113 +8770,6 @@ public partial class Checks : Node
 
     private static string ProbeScript(string probe) =>
         "extends Node\n\nstatic func _static_init():\n\tProjectSettings.set_setting(\"" + ProbeMarker(probe) + "\", true)\n";
-
-    // A text whose embedded scenes each hold a node Probed with a probe: the one in x:Scene's metadata/inner the scene
-    // probe, the one in the root's metadata/inner the node probe.
-    private static string EmbeddedProbeScene(string sceneProbe, string nodeProbe) =>
-        "<Node xmlns:x=\"https://github.com/leftos/godot-xaml/format/1\" x:Godot=\"4.8\" Name=\"Root\">\n"
-        + "  <Node.Metadata.inner>\n"
-        + "    <PackedScene>\n"
-        + $"      <Node Name=\"InnerRoot\">\n        <Node Name=\"Probed\" Script=\"{ProbePath(nodeProbe)}\" />\n      </Node>\n"
-        + "    </PackedScene>\n"
-        + "  </Node.Metadata.inner>\n"
-        + "  <x:Scene>\n"
-        + "    <x:Scene.Metadata.inner>\n"
-        + "      <PackedScene>\n"
-        + $"        <Node Name=\"SceneRoot\">\n          <Node Name=\"Probed\" Script=\"{ProbePath(sceneProbe)}\" />\n        </Node>\n"
-        + "      </PackedScene>\n"
-        + "    </x:Scene.Metadata.inner>\n"
-        + "  </x:Scene>\n"
-        + "</Node>\n";
-
-    // Under Godot 4.8, a scripts-off preview of a scene whose embedded scenes hold probes, directly and through an instanced
-    // .xscn, neither runs nor caches a probe, while a scripts-allowed preview of the same text runs each. Only the node
-    // probes are also checked to be kept, in the root's embedded scene: the preview's tree cannot reach the embedded scene
-    // in the scene resource's own properties, so its probe is proved by the runs alone. Older engines pass.
-    private static string AScriptsOffPreviewOfAnEmbeddedSceneRunsNoProjectCode()
-    {
-        if (!FourEightRuns())
-        {
-            return "";
-        }
-
-        string heldPath = OutFolder + "held_probe.xscn";
-        using var previous = new PreviewSettingScope();
-        DeleteFolder(OutFolder);
-        Directory.CreateDirectory(ProjectSettings.GlobalizePath(OutFolder));
-        try
-        {
-            foreach (string probe in Probes)
-            {
-                ProjectSettings.SetSetting(ProbeMarker(probe), default(Variant));
-                File.WriteAllText(ProjectSettings.GlobalizePath(ProbePath(probe)), ProbeScript(probe));
-            }
-
-            File.WriteAllText(ProjectSettings.GlobalizePath(heldPath), EmbeddedProbeScene("ref_scene", "ref_node"));
-            return Failures(
-                ProbeRouteFailure("the previewed scene", EmbeddedProbeScene("direct_scene", "direct_node"), ".", "direct_scene", "direct_node"),
-                ProbeRouteFailure("the instanced .xscn", InstancingScene(heldPath), "Inst", "ref_scene", "ref_node"),
-                // Last: every preview above runs before any probe script has been loaded by anything but a preview, so
-                // its HasCached reads and markers say what that preview alone did.
-                ProbeRunsFailure("control")
-            );
-        }
-        finally
-        {
-            foreach (string probe in Probes)
-            {
-                ProjectSettings.SetSetting(ProbeMarker(probe), default(Variant));
-            }
-
-            DeleteFolder(OutFolder);
-        }
-    }
-
-    // One route: with scripts off, the preview keeps the holder's embedded scene with its Probed node and leaves both probes
-    // unrun and uncached; with scripts allowed, the preview of the same text runs both.
-    private static string ProbeRouteFailure(string route, string text, string holder, string sceneProbe, string nodeProbe)
-    {
-        const string previewPath = OutFolder + "previewed.xscn";
-        string[] probes = [sceneProbe, nodeProbe];
-        ProjectSettings.SetSetting(PreviewScriptsSetting, false);
-        string stripped = WithPreview(text, previewPath, scriptsRequested: true, root => ProbedNodeFailure(root, holder));
-        string[] ran = [.. probes.Where(probe => ProjectSettings.HasSetting(ProbeMarker(probe)))];
-        string[] cached = [.. probes.Where(probe => ResourceLoader.HasCached(ProbePath(probe)))];
-        ProjectSettings.SetSetting(PreviewScriptsSetting, true);
-        string allowed = WithPreview(text, previewPath, scriptsRequested: true, _ => "");
-        string[] unrun = [.. probes.Where(probe => !ProjectSettings.HasSetting(ProbeMarker(probe)))];
-        return Failures(
-            stripped.Length == 0 ? "" : $"{route}, scripts off: {stripped}",
-            ran.Length == 0 ? "" : $"{route}: the probes [{string.Join(", ", ran)}] ran in a scripts-off preview",
-            cached.Length == 0 ? "" : $"{route}: the probes [{string.Join(", ", cached)}] are cached after a scripts-off preview",
-            allowed.Length == 0 ? "" : $"{route}, scripts allowed: {allowed}",
-            unrun.Length == 0 ? "" : $"{route}: the probes [{string.Join(", ", unrun)}] did not run in a scripts-allowed preview"
-        );
-    }
-
-    // The holder node is in the preview's tree, and the embedded scene in its metadata/inner still holds Probed.
-    private static string ProbedNodeFailure(Node root, string holder)
-    {
-        if (root.GetNodeOrNull(holder) is not { } held)
-        {
-            return HasNode(root, holder);
-        }
-
-        if (held.GetMeta("inner", default(Variant)).Obj is not PackedScene inner)
-        {
-            return $"{holder}'s metadata/inner holds no PackedScene";
-        }
-
-        Node innerRoot = inner.Instantiate();
-        try
-        {
-            return HasNode(innerRoot, "Probed") is { Length: > 0 } missing ? $"{holder}'s embedded scene: {missing}" : "";
-        }
-        finally
-        {
-            innerRoot.Free();
-        }
-    }
 
     // The positive control: loading the probe's script runs its _static_init.
     private static string ProbeRunsFailure(string probe)
@@ -9941,32 +9238,6 @@ public partial class Checks : Node
         {
             DeleteFolder(OutFolder);
         }
-    }
-
-    // Whether the written text names no script: no script line, no script file and no Script-typed resource.
-    private static string NoScriptFailure(string written) =>
-        written.Contains("script =", StringComparison.Ordinal)
-        || written.Contains(".gd\"", StringComparison.Ordinal)
-        || written.Contains("type=\"Script\"", StringComparison.Ordinal)
-            ? $"the stripped text still holds a script: {Escaped(written)}"
-            : "";
-
-    // Whether every ExtResource and SubResource id the written text references is declared in it.
-    private static string DanglingFailure(string written)
-    {
-        var declared = new HashSet<string>(
-            Regex.Matches(written, "^\\[(?:ext|sub)_resource [^\\n]*\\bid=\"([^\"]+)\"", RegexOptions.Multiline).Select(m => m.Groups[1].Value),
-            StringComparer.Ordinal
-        );
-        string[] dangling =
-        [
-            .. Regex
-                .Matches(written, "(?:Ext|Sub)Resource\\(\"([^\"]+)\"\\)")
-                .Select(m => m.Groups[1].Value)
-                .Where(id => !declared.Contains(id))
-                .Distinct(StringComparer.Ordinal),
-        ];
-        return dangling.Length == 0 ? "" : $"the stripped text references undeclared [{string.Join(", ", dangling)}]: {Escaped(written)}";
     }
 
     private static string Escaped(string text) =>

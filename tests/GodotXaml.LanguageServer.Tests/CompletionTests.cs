@@ -891,23 +891,6 @@ public sealed partial class CompletionTests
     }
 
     [Fact]
-    public async Task OffersNoSecondRootInsideAPackedScene()
-    {
-        JsonElement result = await CompleteAsync(
-            Marked(
-                "4.8",
-                "<x:Resources>\n    <PackedScene x:Key=\"P\">\n      <Node2D Name=\"A\" />\n      <|\n    </PackedScene>\n  </x:Resources>"
-            ),
-            seams: Seams48
-        );
-
-        List<string> labels = Labels(result);
-        Assert.DoesNotContain("Node2D", labels);
-        Assert.DoesNotContain("x:Instance", labels);
-        Assert.Contains("x:Prop", labels);
-    }
-
-    [Fact]
     public async Task APackedScenesChildIsNoNodeUnder47()
     {
         JsonElement result = await CompleteAsync(

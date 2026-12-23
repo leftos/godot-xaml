@@ -14,6 +14,7 @@
 
 ## Glossary
 
+- **4.8 beta scene format**: the scene format only the Godot 4.8 betas read and 4.8 stable reverted (a `[resource]` section in a scene, a built-in `PackedScene` saved as `[node]` sections, `format=5`; in `.xscn` an `x:Scene` element or nodes inside a `PackedScene`), which godot-xaml refuses ([`DECISIONS.md`](DECISIONS.md)).
 - **Backup folder**: `<root's parent>/.godot-xaml-backup/<project name>/<UTC stamp>/`, beside the project so no scan of it finds the copies (inside the root only when the root has no folder above it), where `convert --project` (also `--back`) and `upgrade` copy each original, its `.uid`, each script or `project.godot` it edits and each output it overwrites, at their paths under the root, before changing anything.
 - **Builder**: another machine the gate routes a run to, by this PC's gate `remote.json` (`gate remote add`); the editor checks run there, on a hidden desktop.
 - **Built path**: a path a script assembles at run time (`"res://ui/" + name + ".tscn"`) instead of writing whole; `convert` cannot rewrite it and warns (`GXP0006`) when a literal ends in an extension the run converts.
@@ -32,7 +33,6 @@
 - **Dump**: the canonical text of one loaded scene or resource that the scene comparison and the project comparison diff.
 - **Editor checks**: `godot/editor-checks.ps1`, which runs the real addon in a real Godot editor on a hidden desktop and checks opening, editing, saving, running, instancing, a save after an assembly reload and the FileSystem dock, Paste and Save As (`tools/editor-checks/`).
 - **Effective default**: a property's default for a given class, as Godot saves against it: none for a class Godot keeps no defaults for (a virtual class such as `BaseButton`); else the class's own declaration's default (none when it declares the property without one); else its override; else its parent's effective default. `GodotMetadata.FindDefault`.
-- **Embedded scene**: a `PackedScene` sub-resource that holds its own node tree; the 4.8 betas save it as `[node]` sections inside the resource (4.8 stable refuses it), and the format writes it as a scene root, the last child of the `<PackedScene>` element ([format reference](format/README.md#the-scenes-own-properties-and-embedded-scenes)).
 - **Entry kind**: how Godot creates a dynamic family's entries on load, stated by each row of `DynamicPropertyFamilies`: `AnyOrder` (each name sets its value on its own, or any key creates the entry), `SizedFirst` (a named count property, ranked before the family, sizes the entries; a row may carry the declaring class's key order and a nested level), `OnKey` (only the creating key creates an entry), `ByMode`, `Ranked`, `ByName` (Godot lists the names in code-point order) or `BySource` (the order comes from a sibling property's shader or mesh).
 
   `ByMode`: the key order is chosen by a sibling property's integer value, as VisualShader `flags/` by `mode`. `Ranked`: a ranker method computes the family's whole rank, as `DynamicPropertyFamilies.AtlasTileRank` does for TileSetAtlasSource tiles; the row names a class only when the ranker reads that class's key list.
@@ -59,7 +59,6 @@
 - **Minted id**: a new ext-resource or sub-resource id the core makes from a caller's seed, in Godot's id form (`TscnDocument.NewExtResourceId`, `NewSubResourceId`).
 - **NativeAOT**: .NET's ahead-of-time compilation to a native executable with no runtime to install; the language server ships this way, one build per platform, since NativeAOT does not cross-compile across operating systems.
 - **NeedsProp**: the result (`XscnNeedsProp`) of writing a value that does not fit its type's compact form; the value is then written as an `<x:Prop>` element with Godot value text.
-- **Nested scene**: the scene a `PackedScene` sub resource holds as its own sections in a 4.8 beta's `.tscn`, a `TscnScene` on `TscnSubResource.Scene`; the format's embedded scene is its `.xscn` side (`XscnResource.SceneRoot`).
 - **Notarisation**: Apple's scan of a signed macOS executable, which leaves a ticket Gatekeeper finds online; a bare executable cannot be stapled, so a Mac's first launch of the language server checks it online (`tools/sign-macos.ps1 -Step Notarise`).
 - **Preview pane**: the Visual Studio tool window that shows the scene being edited, rendered by Godot.
 - **Preview server**: the listener in the open Godot editor's addon that renders the `.xscn` text a client sends and returns an image and each node's rectangle; off unless `godot_xaml/preview_server/enabled` is set.
@@ -74,7 +73,6 @@
 - **Scene comparison**: `godot/compare.ps1`, which loads each scene fixture and its converted `.xscn`, and each `.tres` fixture and its converted `.xres`, in headless Godot and fails unless a canonical dump of both is identical; the Godot half of the round-trip proof.
 - **Scene lookup**: the host's reader of another scene file's text (`ISceneFiles`), which the way back uses to learn the class of an instanced node or an override, and to read a shader's uniforms or a mesh's blend shapes from an external file.
 - **Scene namespace**: an XML namespace on the root binding a prefix to a `res://` folder (`xmlns:c="res://ui/"`), so a scene in that folder is instanced as a tag (`<c:Modal Name="Confirm" />`).
-- **Scene properties**: the stored properties of the `PackedScene` a scene is saved as (`resource_name`, `metadata/…`, a script); the 4.8 betas write them as a `[resource]` section (4.8 stable refuses it) before the first node (`TscnDocument.SceneProperties`), and the format as `x:Scene`.
 - **Scripts off**: the preview's default mode, which strips the previewed text and what it references of scripts, signal connections and playing animation; scripts run only when the request asks and the project setting `godot_xaml/preview_server/allow_scripts` allows it.
 - **Seed scene**: the one-node scene `tools/scene-fixtures/` saves first so the inherited-scene case can be saved from it; a script cannot set up scene inheritance directly.
 - **Sidecar**: the `.uid` file beside a file that has no header to hold its uid (`main.xscn.uid`); `convert` moves a uid between a `.tscn` header and it.
@@ -97,6 +95,5 @@
 - **`x:Instance`**: the element instancing a scene by its `res://` path, used where no scene namespace tag reads back as the same file; at the root, the scene inherits that one.
 - **`x:Override`**: the element, a direct child of an instance, that holds the changes this scene makes to one node inside it, named by `Path` relative to the instance.
 - **`x:Prop`**: the element setting a property by its Godot name with Godot value text, for a property that cannot be a plain attribute.
-- **`x:Scene`**: the element on a scene's root node that holds the scene's own properties, those of the `PackedScene` Godot saves the scene as; needs 4.8 metadata (`GX0122` below that), and only the 4.8 betas load it.
 - **`.xres`**: a Godot resource (a theme, a StyleBox) in the XAML format; the counterpart of `.tres`.
 - **`.xscn`**: a Godot scene in the XAML format; the counterpart of `.tscn`.

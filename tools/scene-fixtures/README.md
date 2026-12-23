@@ -18,7 +18,7 @@ pwsh -NoProfile -File tools/gate.ps1 run --godot=4.8.0 --log .tmp/scene-fixtures
 
 From an `-OutDir` git ignores, only files under `.tmp/scene-fixtures/` come back.
 
-The 4.8 mode never clears its out folder, since `tests/fixtures/tscn48/` also holds files no case here writes (listed under "Cases under Godot 4.8"); each case overwrites its own file.
+The 4.8 mode never clears its out folder, since `tests/fixtures/tscn48/` also holds a file no case here writes (listed under "Cases under Godot 4.8"); each case overwrites its own file.
 
 ## Regenerating is a deliberate act
 
@@ -101,7 +101,7 @@ Written to `tests/fixtures/tscn48/` by `-FourEight`, each holding a dynamic prop
 
 `godot/compare.ps1` proves these pairs in Godot only under a 4.8 engine (see `docs/DEVELOPMENT.md`, Godot-side harnesses): it then copies each with its golden in `tests/fixtures/converted48/`.
 
-The other files in that folder are written by no case here and are kept: `blend2d_scripted.tres` with its script, and `scene_meta`, `scene_holder` and the `embedded_*` scenes, which test the scene `[resource]` section and the embedded scenes' own `[node]` sections that Godot 4.8 stable does not write.
+The other file in that folder, `blend2d_scripted.tres` with its script, is written by no case here and is kept.
 
 ## What a dynamic-family case needs from Godot
 

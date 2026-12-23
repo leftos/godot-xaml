@@ -101,8 +101,11 @@ public static class XscnCodes
     /// <summary>The root's <c>x:Godot</c> is not a Godot version as <c>&lt;major&gt;.&lt;minor&gt;</c>; it is not kept.</summary>
     public const string MalformedGodotMarker = "GX0121";
 
-    /// <summary>A construct only Godot 4.8 or later reads (x:Scene, a scene inside a PackedScene), in a file read with older metadata.</summary>
-    public const string NeedsNewerGodot = "GX0122";
+    /// <summary>
+    /// The scene format only the Godot 4.8 betas read, which 4.8 stable reverted: an <c>x:Scene</c> element, or nodes inside a
+    /// PackedScene. It is reported once per document, at the first site, and what the element holds is not read.
+    /// </summary>
+    public const string BetaSceneFormat = "GX0122";
 
     /// <summary>A second x:Scene on a scene's root node.</summary>
     public const string SecondScene = "GX0123";

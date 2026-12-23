@@ -456,14 +456,14 @@ public partial class Compare : Node
         // The property a PackedScene stores its packed state in, which DumpState reads apart.
         private const string BundledProperty = "_bundled";
 
-        // Whether a built-in PackedScene value is opened: under Godot 4.8 or newer, where a scene file embeds whole scenes.
-        // An older engine's dump names it, as every dump did before 4.8.
+        // Whether a built-in PackedScene value is opened, which compares the content its _bundled holds: under Godot 4.8 or
+        // newer. An older engine's dump only names it.
         private static readonly bool OpensEmbeddedScenes = FourEightOrNewer();
 
         private readonly List<string> lines = [];
         private readonly List<List<string>> connections = [];
 
-        // The resources dumped so far, each with the ordinal of its first visit; an embedded scene's dump shares its holder's.
+        // The resources dumped so far, each with the ordinal of its first visit; a built-in scene's dump shares its holder's.
         private Dictionary<ulong, int> Visited { get; init; } = [];
 
         public List<string> Lines()
@@ -477,12 +477,11 @@ public partial class Compare : Node
             return SceneLines();
         }
 
-        // The packed state and the scene's own properties, then the instantiated tree and its connections, or a
-        // "did not instantiate" line when the scene gave no root.
+        // The packed state, then the instantiated tree and its connections, or a "did not instantiate" line when the scene
+        // gave no root.
         private List<string> SceneLines()
         {
             DumpState();
-            DumpSceneProperties(scene!);
             if (root is null)
             {
                 lines.Add("did not instantiate");
@@ -514,7 +513,7 @@ public partial class Compare : Node
         {
             PackedScene packed = scene!;
             SceneState state = packed.GetState();
-            GodotDictionary bundled = packed.Get("_bundled").AsGodotDictionary();
+            GodotDictionary bundled = packed.Get(BundledProperty).AsGodotDictionary();
             string baseScene = bundled.TryGetValue("base_scene", out Variant baseIndex)
                 ? ResourceName(bundled["variants"].AsGodotArray()[baseIndex.AsInt32()].As<Resource>())
                 : "-";
@@ -538,35 +537,13 @@ public partial class Compare : Node
             }
         }
 
-        // The scene's own stored properties (the [resource] section of a Godot 4.8 scene file, x:Scene in an .xscn), each
-        // as a sceneprop line; _bundled, and a property holding a new PackedScene's value, are left out.
-        private void DumpSceneProperties(PackedScene packed)
-        {
-            using var blank = new PackedScene();
-            foreach (string name in StorageNames(packed).Where(name => name != BundledProperty))
-            {
-                Variant value = packed.Get(name);
-                bool isDefault =
-                    value.VariantType == Variant.Type.Object
-                        ? value.AsGodotObject() is null
-                        : string.Equals(GD.VarToStr(value), GD.VarToStr(blank.Get(name)), StringComparison.Ordinal);
-                if (isDefault)
-                {
-                    continue;
-                }
-
-                var firstVisits = new List<(Resource, string)>();
-                lines.Add($"sceneprop {name} {ValueText(name, value, firstVisits)}");
-                DumpFirstVisits("", firstVisits, lines);
-            }
-        }
-
-        // An embedded scene, dumped whole as a scene is (its state, ids, own properties, tree and connections), each line
-        // after "embedded <path> <key>: ". It shares this dump's visits, so a resource the conversion split or merged across
-        // the scene's boundary reads differently on the two sides; the scene itself is already a visit, so a reference
-        // back to it reads res(seen:<n>).
+        // A built-in scene: its own stored properties, then the whole of it as a scene is dumped (its state, ids, tree and
+        // connections), each of those lines after "embedded <path> <key>: ". It shares this dump's visits, so a resource the
+        // conversion split or merged across the scene's boundary reads differently on the two sides; the scene itself is
+        // already a visit, so a reference back to it reads res(seen:<n>).
         private void DumpEmbedded(string path, string key, PackedScene packed, List<string> into)
         {
+            DumpEmbeddedProperties(path, key, packed, into);
             Node? nested = packed.Instantiate();
             try
             {
@@ -576,6 +553,19 @@ public partial class Compare : Node
             finally
             {
                 nested?.Free();
+            }
+        }
+
+        // The name, metadata and other stored properties of a built-in scene, which Godot saves in its sub_resource, as the
+        // subprop lines any other sub_resource gets.
+        private void DumpEmbeddedProperties(string path, string key, PackedScene packed, List<string> into)
+        {
+            foreach (string name in StorageNames(packed).Where(name => name != BundledProperty))
+            {
+                var firstVisits = new List<(Resource, string)>();
+                string property = $"{key}.{name}";
+                into.Add($"subprop {path} {property}={ValueText(property, packed.Get(name), firstVisits)}");
+                DumpFirstVisits(path, firstVisits, into);
             }
         }
 
@@ -648,8 +638,8 @@ public partial class Compare : Node
         private static string UndoPathRewrite(string source) =>
             source.Replace(".xscn", ".tscn", StringComparison.Ordinal).Replace(".xres", ".tres", StringComparison.Ordinal);
 
-        // The subprop lines of each resource a value named for the first time, after the value's own line; an embedded
-        // scene's embedded lines instead.
+        // The subprop lines of each resource a value named for the first time, after the value's own line; a built-in
+        // scene's own properties and embedded lines instead.
         private void DumpFirstVisits(string path, List<(Resource Resource, string Key)> firstVisits, List<string> into)
         {
             foreach ((Resource resource, string key) in firstVisits)
@@ -679,7 +669,7 @@ public partial class Compare : Node
             {
                 null => "null",
                 Node node => PathOf(node),
-                // An embedded scene is dumped whole at its first visit, so a node, connection or override it lost fails the
+                // A built-in scene is dumped whole at its first visit, so a node, connection or override it lost fails the
                 // pair; a scene file's scene is named and never opened.
                 PackedScene packed when Embedded(packed) => ResourceText(key, packed, firstVisits),
                 PackedScene packed => $"res({ResourceName(packed)})",

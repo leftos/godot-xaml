@@ -5,6 +5,18 @@ namespace GodotXaml.Core.Tscn;
 
 public static partial class TscnReader
 {
+    private const string BetaFormatNumber =
+        "Godot 4.8 stable cannot load this: the file is saved as format=5, which only the 4.8 betas read. "
+        + "If it has no [resource] section and no [node] inside a [sub_resource], change format=5 to format=4";
+
+    private const string BetaSceneResource =
+        "Godot 4.8 stable cannot load this: a scene file has a [resource] section, which only the 4.8 betas read. "
+        + "Delete the section and its lines";
+
+    private const string BetaBuiltInScene =
+        "Godot 4.8 stable cannot load this: a built-in scene is written as [node] sections, which only the 4.8 betas read. "
+        + "Move it into its own .tscn file and instance that";
+
     // The section tags the loader knows (resource_format_text.cpp:191-418, 460-905), each read into the builder; the
     // function returns what to do with the section's properties once they are read.
     private static readonly Dictionary<string, Func<DocumentBuilder, TscnTagFields, Action<ImmutableArray<TscnProperty>>>> SectionReaders = new(
@@ -19,8 +31,8 @@ public static partial class TscnReader
         ["editable"] = (builder, fields) => builder.ReadEditable(fields),
     };
 
-    // The known tags only one kind of file may hold outside a nested scene (4.8 resource_format_text.cpp:861-867,
-    // 894-898); a scene's [resource] holds the PackedScene's own properties (4.8 :697-836).
+    // The known tags only one kind of file may hold (4.8 stable resource_format_text.cpp:843-849, 876-881). A scene's
+    // [resource] is refused before this table is read.
     private static readonly Dictionary<string, TscnKind> SectionKinds = new(StringComparer.Ordinal)
     {
         ["node"] = TscnKind.Scene,
@@ -49,15 +61,14 @@ public static partial class TscnReader
         private readonly List<TscnExtResource> _extResources = [];
         private readonly List<TscnSubResource> _subResources = [];
         private readonly List<TscnProperty> _resourceProperties = [];
-        private readonly List<TscnProperty> _sceneProperties = [];
         private readonly SceneBuilder _main = new();
-        private SceneBuilder? _nested;
         private List<TscnProperty>? _properties;
         private Action<ImmutableArray<TscnProperty>>? _finish;
         private TscnTag? _tag;
-        private TscnTag? _firstAfterResources;
         private int _rank = -1;
         private bool _resourceSeen;
+        private bool _nodeSeen;
+        private bool _nodesFollowABareScene;
 
         public void Add(TscnItem item)
         {
@@ -71,13 +82,9 @@ public static partial class TscnReader
             Start((TscnTag)item);
         }
 
-        // The scene the node, connection and editable tags read now go to: a PackedScene sub-resource's own, or the main one.
-        private SceneBuilder Scene => _nested ?? _main;
-
         public TscnDocument Build(TscnScanner scanner)
         {
             Finish();
-            CloseNestedAtEnd();
             CheckEnd(scanner);
             return new TscnDocument
             {
@@ -86,20 +93,12 @@ public static partial class TscnReader
                 ExtResources = [.. _extResources],
                 SubResources = [.. _subResources],
                 ResourceProperties = [.. _resourceProperties],
-                SceneProperties = [.. _sceneProperties],
-                HasSceneResourceSection = _kind == TscnKind.Scene && _resourceSeen,
                 MainScene = _main.ToScene(),
             };
         }
 
         private void CheckEnd(TscnScanner scanner)
         {
-            if (_kind == TscnKind.Scene && _tag?.Name == "resource")
-            {
-                // 4.8 resource_format_text.cpp:758-764: the file ending inside a scene's [resource] is ERR_FILE_CORRUPT.
-                throw TscnScanner.Error("Scene files need to have at least one node. None was found.", scanner.Line, scanner.Column);
-            }
-
             if (_kind == TscnKind.Resource && !_resourceSeen)
             {
                 // resource_format_text.cpp:1193-1200: the tag read after the header is a parse error whose text load()
@@ -155,10 +154,7 @@ public static partial class TscnReader
                 );
         }
 
-        // 4.8 resource_format_text.cpp:822-828: a scene's [resource] sets the PackedScene's own properties, and a second
-        // one adds to them, as the loop re-enters on another resource tag.
-        public Action<ImmutableArray<TscnProperty>> ReadResource() =>
-            _kind == TscnKind.Scene ? properties => _sceneProperties.AddRange(properties) : properties => _resourceProperties.AddRange(properties);
+        public Action<ImmutableArray<TscnProperty>> ReadResource() => properties => _resourceProperties.AddRange(properties);
 
         public Action<ImmutableArray<TscnProperty>> ReadNode(TscnTagFields fields)
         {
@@ -166,9 +162,9 @@ public static partial class TscnReader
             // placeholder check, since the loader would index a name it never read.
             string name = fields.Name("name") ?? throw Missing("Missing 'name' field from node tag");
 
-            // resource_format_text.cpp:243-253: a placeholder on the node before any other of its scene is
+            // resource_format_text.cpp:243-253: a placeholder on the scene's first node is
             // ERR_FILE_CORRUPT, since that node has nothing to inherit from.
-            List<TscnNode> nodes = Scene.Nodes;
+            List<TscnNode> nodes = _main.Nodes;
             if (fields.Value("instance_placeholder") is not null && nodes.Count == 0)
             {
                 throw Missing("Instance Placeholder can't be used for inheritance");
@@ -207,7 +203,7 @@ public static partial class TscnReader
                 ToUidPath = fields.Ints("to_uid_path"),
                 Binds = Binds(fields),
             };
-            Scene.Connections.Add(
+            _main.Connections.Add(
                 connection with
                 {
                     Flags = fields.Int("flags") ?? TscnConnection.PersistFlags,
@@ -221,7 +217,7 @@ public static partial class TscnReader
         public Action<ImmutableArray<TscnProperty>> ReadEditable(TscnTagFields fields)
         {
             string path = fields.Path("path") ?? throw Missing("Missing 'path' field from editable tag");
-            Scene.Editables.Add(new TscnEditable { Path = path, Extra = fields.Rest() });
+            _main.Editables.Add(new TscnEditable { Path = path, Extra = fields.Rest() });
             return NoProperties;
         }
 
@@ -243,52 +239,39 @@ public static partial class TscnReader
         // and names an unknown or misplaced tag with its own text.
         private void CheckSection(TscnTag tag)
         {
+            if (BetaRefusal(tag) is { } refusal)
+            {
+                throw TscnScanner.Error(refusal, tag.Line, tag.Column);
+            }
+
             if (_kind == TscnKind.Resource && _resourceSeen)
             {
                 // :839-843: the main resource ends the file.
                 throw TscnScanner.Error("Extra tag found when parsing main resource file", tag.Line, tag.Column);
             }
 
-            if (!GoesToNestedScene(tag))
-            {
-                CheckMainSection(tag);
-            }
+            CheckOrder(tag);
+            NoteFirstNode(tag);
+            _rank = SectionRanks[tag.Name];
+            _resourceSeen |= tag.Name == "resource";
         }
 
-        // 4.8 :186-408, 674-681: whether the tag belongs to a PackedScene sub-resource's own scene, opening one on its
-        // first [node]. A nested scene reads node, connection and editable tags until a sub_resource or a resource tag
-        // returns it to the resource loops; any other tag is unknown.
-        private bool GoesToNestedScene(TscnTag tag)
+        // Why the tag is one only the 4.8 betas read, or null. 4.8 stable :699-703 refuses a scene's [resource], and no
+        // released Godot reads a PackedScene sub-resource's nodes as sections of the file. A [resource] once those nodes
+        // have begun is the built-in scene's: deleting it would join them to the main scene.
+        private string? BetaRefusal(TscnTag tag) =>
+            (_kind, tag.Name) switch
+            {
+                (TscnKind.Scene, "resource") when _nodesFollowABareScene => BetaBuiltInScene,
+                (TscnKind.Scene, "resource") => BetaSceneResource,
+                (TscnKind.Resource, "node") when LastSubResourceIsABareScene() => BetaBuiltInScene,
+                (TscnKind.Scene, "sub_resource") when _nodesFollowABareScene => BetaBuiltInScene,
+                _ => null,
+            };
+
+        private void CheckOrder(TscnTag tag)
         {
-            if (_nested is null)
-            {
-                if (!StartsNestedScene(tag))
-                {
-                    return false;
-                }
-
-                _nested = new SceneBuilder();
-                return true;
-            }
-
-            if (tag.Name is "node" or "connection" or "editable")
-            {
-                return true;
-            }
-
-            if (tag.Name is not ("sub_resource" or "resource"))
-            {
-                throw Unknown(tag);
-            }
-
-            CloseNested();
-            return false;
-        }
-
-        private void CheckMainSection(TscnTag tag)
-        {
-            // 4.8 :402-408: the main scene is not nested, so a [resource] after its first node is unknown too.
-            if (!SectionRanks.TryGetValue(tag.Name, out int rank) || rank < _rank || ResourceAfterTheMainScene(tag))
+            if (!SectionRanks.TryGetValue(tag.Name, out int rank) || rank < _rank)
             {
                 throw Unknown(tag);
             }
@@ -302,72 +285,31 @@ public static partial class TscnReader
             {
                 throw Unknown(tag);
             }
-
-            NoteFirstAfterResources(tag);
-            _rank = rank;
-            _resourceSeen |= tag.Name == "resource";
         }
 
-        private bool ResourceAfterTheMainScene(TscnTag tag) => _firstAfterResources is not null && tag.Name == "resource";
-
-        private void NoteFirstAfterResources(TscnTag tag)
+        // A scene's first [node] after a bare PackedScene may be the main scene's root or a beta's built-in one: Godot 4.7.2
+        // skips a property equal to its default (resource_format_text.cpp:1986-1988), so an unpacked PackedScene it saved
+        // has no _bundled. Only a [sub_resource] after the nodes tells the two apart.
+        private void NoteFirstNode(TscnTag tag)
         {
-            if (_kind == TscnKind.Scene && _firstAfterResources is null && tag.Name is not ("ext_resource" or "sub_resource" or "resource"))
+            if (!_nodeSeen && tag.Name == "node")
             {
-                _firstAfterResources = tag;
+                _nodeSeen = true;
+                _nodesFollowABareScene = LastSubResourceIsABareScene();
             }
         }
 
-        // 4.8 :674-681: a [node] right after a PackedScene sub-resource's properties starts that sub-resource's own
-        // scene. 4.8's loader does not look at _bundled, so it would read a 4.7 file whose last sub-resource is a
-        // PackedScene with its main nodes inside that sub-resource; the reader starts a nested scene only when the
-        // sub-resource has no _bundled (every 4.7-saved PackedScene has one), so such a file keeps its main nodes.
-        private bool StartsNestedScene(TscnTag tag) =>
-            tag.Name == "node"
-            && _tag?.Name == "sub_resource"
-            && _subResources[^1] is { Type: "PackedScene" } sub
-            && !sub.Properties.Any(property => property.Name == "_bundled");
-
-        // Attaches the nested scene read so far to its sub-resource.
-        private void CloseNested()
-        {
-            if (_nested is null)
-            {
-                return;
-            }
-
-            // No sub-resource is read while a nested scene is open, so its owner is the last one.
-            _subResources[^1] = _subResources[^1] with
-            {
-                Scene = _nested.ToScene(),
-            };
-            _nested = null;
-        }
-
-        // Godot 4.7.2 skips a property equal to its default (resource_format_text.cpp:1986-1988), so an unpacked
-        // PackedScene it saved has no _bundled, and the main scene's nodes follow it; 4.8 always ends a nested scene
-        // with [sub_resource] or [resource] (4.8 :2122-2134). A nested scene still open at the end of a scene with no
-        // main node is therefore the main scene.
-        private void CloseNestedAtEnd()
-        {
-            if (_kind == TscnKind.Scene && _nested is not null && _main.Nodes.Count == 0)
-            {
-                _main.AddFrom(_nested);
-                _nested = null;
-            }
-
-            CloseNested();
-        }
+        private bool LastSubResourceIsABareScene() =>
+            _subResources is [.., { Type: "PackedScene" } last] && !last.Properties.Any(property => property.Name == "_bundled");
 
         // :904.
         private static TscnParseException Unknown(TscnTag tag) => TscnScanner.Error($"Unknown tag '{tag.Name}' in file", tag.Line, tag.Column);
 
-        // 4.8 :859-899: a scene's first tag after its resources and its [resource] enters _parse_node_tag only when it
-        // is [node]; a connection or an editable there is named as unknown.
-        private bool FirstAfterResourcesIsNotANode(TscnTag tag) =>
-            _kind == TscnKind.Scene && _firstAfterResources is null && tag.Name is not ("ext_resource" or "sub_resource" or "resource" or "node");
+        // 4.8 stable :843-881: a scene's first tag after its resources enters _parse_node_tag only when it is [node]; a
+        // connection or an editable there is named as unknown.
+        private bool FirstAfterResourcesIsNotANode(TscnTag tag) => _kind == TscnKind.Scene && !_nodeSeen && tag.Name is "connection" or "editable";
 
-        // 4.8 :861-867 names a [node] in a resource file; :894-898 leaves the other scene-only tags unknown.
+        // 4.8 stable :843-849 names a [node] in a resource file; :876-881 leaves the other scene-only tags unknown.
         private static TscnParseException WrongKind(TscnTag tag) =>
             tag.Name == "node" ? TscnScanner.Error("Unexpected 'node' tag in a resource file", tag.Line, tag.Column) : Unknown(tag);
 
@@ -413,7 +355,7 @@ public static partial class TscnReader
         }
     }
 
-    // The node, connection and editable sections of one scene, the main one or a PackedScene sub-resource's own.
+    // The node, connection and editable sections of a scene file.
     private sealed class SceneBuilder
     {
         public List<TscnNode> Nodes { get; } = [];
@@ -421,13 +363,6 @@ public static partial class TscnReader
         public List<TscnConnection> Connections { get; } = [];
 
         public List<TscnEditable> Editables { get; } = [];
-
-        public void AddFrom(SceneBuilder other)
-        {
-            Nodes.AddRange(other.Nodes);
-            Connections.AddRange(other.Connections);
-            Editables.AddRange(other.Editables);
-        }
 
         public TscnScene ToScene() =>
             new()

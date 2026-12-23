@@ -10,7 +10,9 @@ What godot-xaml does not do, or does differently from a `.tscn`.
 
 ## Format
 
-- **`x:Scene` and embedded scenes load only in the Godot 4.8 betas.** They hold a scene format that 4.8 stable reverted, so 4.8 stable refuses them. A built-in `PackedScene` stored as `_bundled` is not affected.
+- **The scene format of the Godot 4.8 betas is not supported.** 4.8 stable reverted it, and a file holding it is refused. A `.tscn` or `.tres` gives a message starting `Godot 4.8 stable cannot load this:`, which says what to do: change `format=5` to `format=4` when the file has no `[resource]` section and no `[node]` inside a `[sub_resource]`, delete a scene's `[resource]` section, or move a built-in scene written as `[node]` sections into its own `.tscn` and instance it.
+
+  A `.xscn` or `.xres` gives [`GX0122`](../format/diagnostics.md#gx0122-48-beta-scene-format). A built-in `PackedScene` stored as `_bundled` is not affected.
 - **Order inside a script's exports, and inside a Theme's or a TileSet's own properties, is not kept.** An `.xscn` sorts attributes alphabetically. Converting back to `.tscn` restores Godot's order for everything else.
 - **An editor save drops a stored default.** The conversion keeps a property a `.tscn` stores at its class's default, but Godot's own saver omits a default, so saving the scene in the editor writes it without.
 - **Hand formatting is not kept.** Every save writes the canonical layout; comments are kept.

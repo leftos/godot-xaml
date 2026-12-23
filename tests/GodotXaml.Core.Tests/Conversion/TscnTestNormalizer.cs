@@ -21,8 +21,7 @@ internal static class TscnTestNormalizer
     /// Renumbers the ext_resource ids <c>1</c>, <c>2</c>, … and the sub_resource ids <c>&lt;Type&gt;_&lt;n&gt;</c>, both
     /// in section order (n counts every sub_resource from 1), and rewrites every <c>ExtResource</c> and
     /// <c>SubResource</c> reference in node, sub_resource, <c>[resource]</c> and connection values and in each node's
-    /// <c>instance=</c>, those of every scene a PackedScene sub_resource embeds included. Section and property order are
-    /// left as they are; a reference to an id no section has is kept.
+    /// <c>instance=</c>. Section and property order are left as they are; a reference to an id no section has is kept.
     /// </summary>
     /// <param name="document">The document.</param>
     /// <returns>The document with its ids renumbered.</returns>
@@ -72,12 +71,10 @@ internal static class TscnTestNormalizer
                     {
                         Id = subIds.GetValueOrDefault(sub.Id, sub.Id),
                         Properties = Properties(sub.Properties),
-                        Scene = sub.Scene is { } scene ? Scene(scene) : null,
                     }
                 ),
             ],
             ResourceProperties = Properties(document.ResourceProperties),
-            SceneProperties = Properties(document.SceneProperties),
             MainScene = Scene(document.MainScene),
         };
     }

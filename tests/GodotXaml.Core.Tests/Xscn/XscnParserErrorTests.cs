@@ -11,6 +11,13 @@ public sealed class XscnParserErrorTests
 {
     private const string X = "xmlns:x=\"https://github.com/leftos/godot-xaml/format/1\"";
     private const string Format = "https://github.com/leftos/godot-xaml/format/1";
+
+    private const string XSceneRefusal = "x:Scene is the 4.8 betas' scene format, which Godot 4.8 stable cannot load. Delete the element.";
+
+    private const string NodesRefusal =
+        "Nodes inside a PackedScene are the 4.8 betas' scene format, which Godot 4.8 stable cannot load. "
+        + "Move them into their own .xscn file and refer to it with Resource(\"res://...\").";
+
     private static readonly GodotMetadata Real = GodotMetadata.Load(RepoFiles.PathOf("metadata", "godot-4.7.json"));
 
     [Fact]
@@ -671,112 +678,147 @@ public sealed class XscnParserErrorTests
         Assert.Null(result.Document.Godot);
     }
 
-    [Fact]
-    public void AnXSceneUnderFourSevenMetadataNeedsANewerGodot()
+    [Theory]
+    [InlineData("4.7", "<x:Scene />")]
+    [InlineData("4.7", "<x:Scene ResourceName=\"A\" x:Key=\"K\" Bogus=\"1\"><Node /><x:Nope /></x:Scene>")]
+    [InlineData("4.8", "<x:Scene />")]
+    [InlineData("4.8", "<x:Scene ResourceName=\"A\" x:Key=\"K\" Bogus=\"1\"><Node /><x:Nope /></x:Scene>")]
+    public void AnXSceneIsTheBetaSceneFormat(string version, string element)
     {
         (XscnParseResult result, List<(string, int, int)> positions) = Parse(
-            $"<Control {X} Name=\"Root\">\n  <x:Scene ResourceName=\"A\" />\n</Control>"
+            $"<Control {X} Name=\"Root\">\n  {element}\n</Control>",
+            MetadataOf(version)
         );
 
         Assert.Equal([("GX0122", 2, 3)], positions);
-        Assert.Equal("x:Scene needs Godot 4.8 or later; this file is read with Godot 4.7's metadata", Assert.Single(result.Diagnostics).Message);
-        Assert.Equal("resource_name", Assert.Single(Assert.IsType<XscnResource>(result.Document.Scene).Properties).GodotName);
+        XscnDiagnostic diagnostic = Assert.Single(result.Diagnostics);
+        Assert.Equal((XSceneRefusal, XscnSeverity.Error), (diagnostic.Message, diagnostic.Severity));
+        Assert.Equal(element.IndexOf('>', StringComparison.Ordinal) + 1, diagnostic.Span.Length);
     }
 
     [Fact]
-    public void ANestedSceneUnderFourSevenMetadataNeedsANewerGodot()
+    public void AnXSceneIsNamedWithTheDocumentsOwnPrefix()
     {
         (XscnParseResult result, List<(string, int, int)> positions) = Parse(
-            $"<Control {X} Name=\"Root\">\n  <x:Resources>\n    <PackedScene x:Key=\"P\">\n      <Node Name=\"R\" />\n"
-                + "    </PackedScene>\n  </x:Resources>\n</Control>"
+            $"<Control xmlns:f=\"{Format}\" Name=\"Root\">\n  <f:Scene />\n</Control>"
+        );
+
+        Assert.Equal([("GX0122", 2, 3)], positions);
+        Assert.Equal(XSceneRefusal.Replace("x:Scene", "f:Scene", StringComparison.Ordinal), Assert.Single(result.Diagnostics).Message);
+    }
+
+    // Wherever it stands, x:Scene is the one error: no diagnostic about its place joins it.
+    [Theory]
+    [InlineData("<Label Name=\"A\">\n<x:Scene />\n</Label>")]
+    [InlineData("<x:Resources>\n<x:Scene />\n</x:Resources>")]
+    [InlineData("<x:Resources><PackedScene x:Key=\"P\">\n<x:Scene />\n</PackedScene></x:Resources>")]
+    [InlineData("<Control.Theme>\n<x:Scene />\n</Control.Theme>")]
+    [InlineData("<x:Uids>\n<x:Scene />\n</x:Uids>")]
+    [InlineData("<x:Prop Name=\"a\" Value=\"1\">\n<x:Scene />\n</x:Prop>")]
+    public void AnXSceneAnywhereInASceneIsTheBetaSceneFormat(string content)
+    {
+        (XscnParseResult result, List<(string, int, int)> positions) = Parse($"<Control {X} Name=\"Root\">\n{content}\n</Control>");
+
+        Assert.Equal([("GX0122", 3, 1)], positions);
+        Assert.Equal(XSceneRefusal, Assert.Single(result.Diagnostics).Message);
+    }
+
+    [Fact]
+    public void AnXSceneInAResourceFileIsTheBetaSceneFormat()
+    {
+        (XscnParseResult result, List<(string, int, int)> positions) = ParseResource($"<Theme {X}>\n  <x:Scene />\n</Theme>");
+
+        Assert.Equal([("GX0122", 2, 3)], positions);
+        Assert.Equal(XSceneRefusal, Assert.Single(result.Diagnostics).Message);
+    }
+
+    [Theory]
+    [InlineData(XscnDocumentKind.Scene)]
+    [InlineData(XscnDocumentKind.Resource)]
+    public void AnXSceneAsTheRootIsTheBetaSceneFormat(XscnDocumentKind kind)
+    {
+        (XscnParseResult result, List<(string, int, int)> positions) = ParseAs($"<x:Scene {X}><x:Uids Bogus=\"1\" /></x:Scene>", kind, Real);
+
+        Assert.Equal([("GX0122", 1, 1)], positions);
+        Assert.Equal(XSceneRefusal, Assert.Single(result.Diagnostics).Message);
+    }
+
+    // The root's class is unknown, the scene tag's folder declared and the instance without its Scene: none of it is read.
+    [Theory]
+    [InlineData("4.7", "<Node Name=\"R\"><Nope /></Node>")]
+    [InlineData("4.8", "<Node Name=\"R\"><Nope /></Node>")]
+    [InlineData("4.7", "<Nope />")]
+    [InlineData("4.7", "<x:Instance Name=\"R\" />")]
+    [InlineData("4.8", "<x:Instance Name=\"R\" />")]
+    [InlineData("4.7", "<ui:Menu />")]
+    [InlineData("4.8", "<ui:Menu />")]
+    [InlineData("4.7", "<Node Name=\"R\" /><Node Name=\"S\" />")]
+    public void ANodeInAPackedSceneIsTheBetaSceneFormat(string version, string nodes)
+    {
+        (XscnParseResult result, List<(string, int, int)> positions) = Parse(
+            $"<Control {X} xmlns:ui=\"res://ui/\" Name=\"Root\">\n  <x:Resources>\n    <PackedScene x:Key=\"P\">\n      {nodes}\n"
+                + "    </PackedScene>\n  </x:Resources>\n</Control>",
+            MetadataOf(version)
         );
 
         Assert.Equal([("GX0122", 4, 7)], positions);
-        Assert.Equal(
-            "a scene inside PackedScene needs Godot 4.8 or later; this file is read with Godot 4.7's metadata",
-            Assert.Single(result.Diagnostics).Message
-        );
-        Assert.Equal("R", Assert.IsType<XscnNode>(Assert.Single(result.Document.Resources).SceneRoot).Name);
+        XscnDiagnostic diagnostic = Assert.Single(result.Diagnostics);
+        Assert.Equal((NodesRefusal, XscnSeverity.Error), (diagnostic.Message, diagnostic.Severity));
     }
 
     [Fact]
-    public void ASecondXSceneIsAnError()
+    public void ANodeInAnInlinePackedSceneIsTheBetaSceneFormat()
     {
         (XscnParseResult result, List<(string, int, int)> positions) = Parse(
-            $"<Control {X} Name=\"Root\">\n  <x:Scene ResourceName=\"A\" />\n  <x:Scene ResourceName=\"B\" />\n</Control>",
-            Metadata48.Version48
+            $"<Control {X} Name=\"Root\">\n<Control.Metadata.inner><PackedScene>\n<Node Name=\"R\" />\n"
+                + "</PackedScene></Control.Metadata.inner>\n</Control>"
         );
 
-        Assert.Equal([("GX0123", 3, 4)], positions);
-        Assert.Equal("a second x:Scene; a scene has one", Assert.Single(result.Diagnostics).Message);
-        Assert.Equal(
-            "A",
-            Assert.Single(result.Document.Scene!.Properties).Value is XscnScalar { Value: GodotString { Value: var name } } ? name : null
-        );
+        Assert.Equal([("GX0122", 3, 1)], positions);
+        Assert.Equal(NodesRefusal, Assert.Single(result.Diagnostics).Message);
     }
 
     [Fact]
-    public void AnXSceneInAResourceFileIsMisplaced()
+    public void ANodeInARootPackedSceneIsTheBetaSceneFormat()
     {
-        (XscnParseResult result, List<(string, int, int)> positions) = ParseAs(
-            $"<Theme {X}>\n  <x:Scene />\n</Theme>",
-            XscnDocumentKind.Resource,
-            Metadata48.Version48
-        );
+        (XscnParseResult result, List<(string, int, int)> positions) = ParseResource($"<PackedScene {X}>\n  <Node Name=\"R\" />\n</PackedScene>");
 
-        Assert.Equal([("GX0111", 2, 4)], positions);
-        Assert.Contains("x:Scene belongs on a scene's root node", Assert.Single(result.Diagnostics).Message, StringComparison.Ordinal);
-        Assert.Null(result.Document.Scene);
+        Assert.Equal([("GX0122", 2, 3)], positions);
+        Assert.Equal(NodesRefusal, Assert.Single(result.Diagnostics).Message);
     }
 
     [Fact]
-    public void AnXSceneOnAChildNodeIsMisplaced()
+    public void TheBetaSceneFormatIsReportedOnceAtItsFirstSite()
     {
-        (XscnParseResult result, List<(string, int, int)> positions) = Parse(
-            $"<Control {X} Name=\"Root\">\n  <Label Name=\"A\">\n    <x:Scene />\n  </Label>\n</Control>",
-            Metadata48.Version48
-        );
+        const string Packed = "<x:Resources><PackedScene x:Key=\"P\"><Node Name=\"R\" /></PackedScene></x:Resources>";
+        const string Own = "<x:Scene />";
 
-        Assert.Equal([("GX0111", 3, 6)], positions);
-        Assert.Contains("x:Scene belongs on a scene's root node", Assert.Single(result.Diagnostics).Message, StringComparison.Ordinal);
-        Assert.Null(result.Document.Scene);
+        AssertFirstSite($"{Own}\n{Own}", XSceneRefusal);
+        AssertFirstSite($"{Own}\n{Packed}", XSceneRefusal);
+        AssertFirstSite($"{Packed}\n{Own}", NodesRefusal);
+        // x:Uids is read before the rest of the root, wherever it stands.
+        AssertFirstSite($"{Packed}\n<x:Uids>{Own}</x:Uids>", NodesRefusal);
     }
 
-    [Fact]
-    public void AnXSceneInsideANestedSceneRootIsMisplaced()
+    private static void AssertFirstSite(string content, string message)
     {
-        (XscnParseResult result, List<(string, int, int)> positions) = Parse(
-            $"<Control {X} Name=\"Root\">\n  <x:Resources>\n    <PackedScene x:Key=\"P\">\n      <Node Name=\"R\">\n"
-                + "        <x:Scene />\n      </Node>\n    </PackedScene>\n  </x:Resources>\n</Control>",
-            Metadata48.Version48
-        );
+        (XscnParseResult result, List<(string, int, int)> positions) = Parse($"<Control {X} Name=\"Root\">\n{content}\n</Control>");
 
-        Assert.Equal([("GX0111", 5, 10)], positions);
-        Assert.Contains("x:Scene belongs on a scene's root node", Assert.Single(result.Diagnostics).Message, StringComparison.Ordinal);
-        Assert.Null(result.Document.Scene);
+        (string code, int line, _) = Assert.Single(positions);
+        Assert.Equal(("GX0122", 2, message), (code, line, Assert.Single(result.Diagnostics).Message));
     }
 
-    [Fact]
-    public void ASecondRootInAPackedSceneIsMisplaced()
+    [Theory]
+    [InlineData("<PackedScene x:Key=\"P\" />")]
+    [InlineData("<PackedScene x:Key=\"P\" ResourceName=\"N\"><x:Prop Name=\"_bundled\" Value=\"{}\" /></PackedScene>")]
+    public void APackedSceneWithOnlyPropertiesIsNoError(string resource)
     {
-        (XscnParseResult result, List<(string, int, int)> positions) = Parse(
-            $"<Control {X} Name=\"Root\">\n  <x:Resources>\n    <PackedScene x:Key=\"P\">\n      <Node Name=\"R\" />\n"
-                + "      <Node Name=\"S\" />\n    </PackedScene>\n  </x:Resources>\n</Control>",
-            Metadata48.Version48
-        );
+        (_, List<(string, int, int)> positions) = Parse($"<Control {X} Name=\"Root\"><x:Resources>{resource}</x:Resources></Control>");
 
-        Assert.Equal([("GX0111", 5, 8)], positions);
-        Assert.Contains("a PackedScene holds one scene root", Assert.Single(result.Diagnostics).Message, StringComparison.Ordinal);
-        Assert.Equal("R", Assert.IsType<XscnNode>(Assert.Single(result.Document.Resources).SceneRoot).Name);
+        Assert.Empty(positions);
     }
 
-    [Fact]
-    public void AKeyOnXSceneIsAnUnknownFormatAttribute()
-    {
-        (_, List<(string, int, int)> positions) = Parse($"<Control {X} Name=\"Root\">\n  <x:Scene x:Key=\"K\" />\n</Control>", Metadata48.Version48);
-
-        Assert.Equal([("GX0102", 2, 12)], positions);
-    }
+    private static GodotMetadata MetadataOf(string version) => version == "4.8" ? Metadata48.Version48 : Real;
 
     private static (XscnParseResult Result, List<(string Code, int Line, int Column)> Positions) Parse(string text) => Parse(text, Real);
 

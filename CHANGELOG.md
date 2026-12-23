@@ -10,6 +10,10 @@
 - The language server offers `x:Godot` on a document's root tag.
 - The language server completes `res://` paths in values, scene tags from a prefix's folder, and signal names in `x:Connect`.
 
+### Changed
+
+- A file in the scene format of Godot 4.8's betas, which 4.8 stable cannot load, gets one error saying how to fix it.
+
 ### Fixed
 
 - With scripts off, the live preview refuses a scene whose built-in scenes or odd text could hide a scene or script it would load.

@@ -14,7 +14,6 @@ Every value type's text is in [values.md](values.md), and every error and warnin
 - [Resources](#resources)
 - [Files and uids](#files-and-uids)
 - [Instanced scenes](#instanced-scenes)
-- [The scene's own properties and embedded scenes](#the-scenes-own-properties-and-embedded-scenes)
 - [Signals](#signals)
 - [`x:` attributes on a node](#x-attributes-on-a-node)
 - [`x:Prop`](#xprop)
@@ -44,7 +43,7 @@ A `.tscn` lists its nodes as flat sections, each naming its parent by path, and 
 
 - Each node is an element, tagged with its class's C# name (`VBoxContainer`, `CpuParticles2D`).
 - Each property is an attribute, named in PascalCase as in C# (`SizeFlagsHorizontal`), with enum values by their C# member names (`ExpandFill`), never by integer.
-- Everything the format adds to Godot's own property list takes the `x:` prefix: tables, overrides, groups, the scene's own properties (`<x:Scene>`, Godot 4.8 or later), and the bookkeeping a `.tscn` keeps.
+- Everything the format adds to Godot's own property list takes the `x:` prefix: tables, overrides, groups, and the bookkeeping a `.tscn` keeps. `<x:Scene>`, from the scene format of the Godot 4.8 betas, is refused with [`GX0122`](diagnostics.md#gx0122-48-beta-scene-format).
 
 ## The file
 
@@ -212,6 +211,8 @@ A conversion names a new key after its type (`StyleBoxFlat1`, `CanvasItemMateria
 
 `{x:Null}` sets a resource property to null.
 
+A `PackedScene` resource keeps its scene in `_Bundled`, as value text, and holds no node elements (`GX0122`). A scene to be edited as nodes goes in its own `.xscn` file.
+
 ## Files and uids
 
 A file is referred to by its `res://` path where it is used. Each referenced file's uid is kept in the `<x:Uids>` table, the root's first child, so a reference still resolves after the file moves:
@@ -305,39 +306,6 @@ A node loaded later through `InstancePlaceholder` is an `<InstancePlaceholder>` 
 ```
 
 A placeholder's properties are never dropped as defaults, since Godot saves them against the instanced scene.
-
-## The scene's own properties and embedded scenes
-
-Two constructs hold what only the Godot 4.8 betas save and load: a scene's own properties and a `PackedScene` that holds a node tree. Godot 4.8 stable reverted that format and refuses both. The format accepts them under 4.8 metadata. A file that uses either, read with the metadata of an older Godot, is an error (`GX0122`), though the node inside a `PackedScene` is still read. The examples here need 4.8 metadata, so the docs tests do not check them against the 4.7 metadata.
-
-**`x:Scene`** holds the scene's own properties, those of the `PackedScene` that Godot saves the scene as. It is a child of the root node, written after `x:Resources`, and takes the properties of `PackedScene` as attributes, `x:Prop` and property elements (`<x:Scene.Prop>`). A scene has one (`GX0123`), and only on its root node (`GX0111`), so an `.xres` has none:
-
-```xml
-<Node xmlns:x="https://github.com/leftos/godot-xaml/format/1" x:Godot="4.8" Name="Root">
-  <x:Scene Script="res://scene_data.gd" />
-  <Node Name="Child" />
-</Node>
-```
-
-**An embedded scene** is a `PackedScene` resource that holds its own node tree, which the 4.8 betas save as `[node]` sections inside the resource. In the format the scene's root is the resource element's last child, after its property elements, with its whole tree under it. The root is a node class, an `x:Instance` or a scene-namespace tag, and a resource holds at most one (`GX0111`):
-
-```xml
-<Control xmlns:x="https://github.com/leftos/godot-xaml/format/1" x:Godot="4.8" Name="Root">
-  <x:Resources>
-    <PackedScene x:Key="Inner">
-      <Node Name="Inner">
-        <Label Name="Title" Text="Hi" />
-      </Node>
-    </PackedScene>
-  </x:Resources>
-</Control>
-```
-
-The embedded tree declares no namespaces, `x:Godot` marker or tables of its own: it uses the file's.
-
-Both convert to and from a 4.8 beta's `.tscn` or `.tres`: `x:Scene` is the `[resource]` section's properties and an embedded scene is its PackedScene sub-resource's own `[node]`, `[connection]` and `[editable]` sections. The `.xscn` records no flag for the `[resource]` section, since the way back writes it only when the scene has its own properties or an embedded scene. A `PackedScene` stored as `_bundled`, or an empty one, brings none, so such a scene loads in 4.8 stable.
-
-Converting for an older Godot refuses the file (`GXC0123`), and an `.xres` whose root PackedScene holds a scene is refused under any version (`GXC0107`). A moved file is renamed inside `x:Scene` and embedded scenes too.
 
 ## Signals
 
@@ -504,11 +472,9 @@ Every save, by the editor or by `godot-xaml format`, writes one fixed layout, so
 - **Content order** inside an element:
   1. `x:Uids`, sorted by path;
   2. `x:Resources`;
-  3. `x:Scene`, after `x:Resources`, on a scene root (Godot 4.8 or later);
-  4. property elements and `x:Prop`, sorted by Godot name;
-  5. on a `PackedScene`, its scene root (Godot 4.8 or later);
-  6. `x:Connect`;
-  7. child nodes in scene order.
+  3. property elements and `x:Prop`, sorted by Godot name;
+  4. `x:Connect`;
+  5. child nodes in scene order.
 - **Defaults:** a property equal to its default is kept, so a `.tscn` that stores a default converts without loss and a hand-written default survives a format. `layout_mode` is omitted only under a Container, which decides it; elsewhere it is always written, since Godot's loader honours a written value.
 - **Signals as attributes:** only the leading run of common-case connections whose names sort in order is written as attributes. The rest are `x:Connect`.
 - **Prefix clashes:** a scene prefix that would clash with the format's is written `x1`, `x2`.

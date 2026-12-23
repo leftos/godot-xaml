@@ -2,6 +2,7 @@ using System.Collections.Frozen;
 using System.Collections.Immutable;
 using GodotXaml.Core.Diagnostics;
 using Microsoft.Language.Xml;
+using TextSpan = GodotXaml.Core.Diagnostics.TextSpan;
 
 namespace GodotXaml.Core.Xscn;
 
@@ -26,7 +27,7 @@ internal sealed partial class XscnTreeReader
             "Prop" => (reader, parent, element) => reader.AddProp(parent, element),
             "Uids" => (reader, parent, element) => reader.AddUidTable(parent, element),
             "Resources" => (reader, parent, element) => reader.AddResourceTable(parent, element),
-            "Scene" => (reader, parent, element) => reader.AddScene(parent, element),
+            "Scene" => (reader, _, element) => reader.RefusedBetaScene(element),
             "Uid" => null,
             _ => throw new InvalidOperationException($"The vocabulary lists x:{name}, which the reader cannot read."),
         };
@@ -175,7 +176,6 @@ internal sealed partial class XscnTreeReader
             Type = type,
             Key = parts.Key,
             Properties = [.. parts.Properties],
-            SceneRoot = parts.SceneRoot,
             LeadingComments = leading,
             TrailingComments = CommentList(parts.Pending),
             Span = SpanOf(parts.Syntax.AsNode),
@@ -296,11 +296,7 @@ internal sealed partial class XscnTreeReader
     {
         if (HoldsScene(parent) && !NamesResource(element, kind))
         {
-            if (IsFirstSceneRoot(parent, element))
-            {
-                XscnType type = NodeType(element, kind);
-                parent.SceneRoot = ReadNode(new ElementParts(element, ElementKind.Node, ClassOf(type), isRoot: false), type, TakePending(parent));
-            }
+            RefuseBetaNodes(element);
         }
         else if (RequireNode(parent, element))
         {
@@ -313,10 +309,7 @@ internal sealed partial class XscnTreeReader
     {
         if (HoldsScene(parent))
         {
-            if (IsFirstSceneRoot(parent, element))
-            {
-                parent.SceneRoot = ReadNode(new ElementParts(element, ElementKind.Instance, null, isRoot: false), null, TakePending(parent));
-            }
+            RefuseBetaNodes(element);
         }
         else if (RequireNode(parent, element))
         {
@@ -324,63 +317,40 @@ internal sealed partial class XscnTreeReader
         }
     }
 
-    // A PackedScene resource holds its scene's root node as its one child element (Godot 4.8); x:Scene, the outer scene's
-    // own properties, holds none.
+    // A PackedScene keeps its scene in _bundled; only the 4.8 betas wrote the scene's nodes in its place.
     private bool HoldsScene(ElementParts parts) =>
         parts.Kind is ElementKind.Resource or ElementKind.TableEntry && parts.Class is { } cls && metadata.Inherits(cls, PackedSceneClass);
 
-    // A class tag naming a Resource is no scene root: it stays the error any element but a property is in a resource.
+    // A class tag naming a Resource is no scene's node: it stays the error any element but a property is in a resource.
     private bool NamesResource(IXmlElementSyntax element, TagKind kind) =>
         kind == TagKind.Class && metadata.FindClassByCSharpName(LocalName(element)) is { } cls && metadata.Inherits(cls, "Resource");
 
-    // The scene root is read as the document's root is, though it is not the document's: it takes no namespace
-    // declaration, no x:Godot and no table. A second one is reported and not read.
-    private bool IsFirstSceneRoot(ElementParts parent, IXmlElementSyntax element)
+    // Whether the element is x:Scene, which is reported and not read, wherever it stands.
+    private bool RefusedBetaScene(IXmlElementSyntax element)
     {
-        if (parent.SceneRoot is not null)
+        if (!IsFormat(element, "Scene"))
         {
-            Report(XscnCodes.MisplacedElement, $"<{FullName(element)}> is not read: a PackedScene holds one scene root.", NameSpan(element));
             return false;
         }
 
-        CheckReadsScenes(element, "a scene inside PackedScene");
-        CheckPlaceholderRoot(element);
+        ReportBetaFormat(element, $"{FullName(element)} is the 4.8 betas' scene format, which Godot 4.8 stable cannot load. Delete the element.");
         return true;
     }
 
-    // x:Scene, the scene's own properties, read as a PackedScene's content. Only a scene's root node holds it, and once;
-    // a second is reported and skipped, the comments before it left to lead the next element.
-    private void AddScene(ElementParts parent, IXmlElementSyntax element)
+    private void RefuseBetaNodes(IXmlElementSyntax element) =>
+        ReportBetaFormat(
+            element,
+            "Nodes inside a PackedScene are the 4.8 betas' scene format, which Godot 4.8 stable cannot load. "
+                + "Move them into their own .xscn file and refer to it with Resource(\"res://...\")."
+        );
+
+    // Reported over the start tag, and only for the site that comes first in the text.
+    private void ReportBetaFormat(IXmlElementSyntax element, string message)
     {
-        if (documentKind != XscnDocumentKind.Scene || !parent.IsRoot)
+        TextSpan span = element is XmlElementSyntax syntax ? SpanOf(syntax.StartTag) : SpanOf(element.AsNode);
+        if (betaFormat is null || span.Start < betaFormat.Span.Start)
         {
-            Report(XscnCodes.MisplacedElement, $"<{FullName(element)}> is not read here: x:Scene belongs on a scene's root node.", NameSpan(element));
-            return;
-        }
-
-        if (sceneSeen)
-        {
-            Report(XscnCodes.SecondScene, "a second x:Scene; a scene has one", NameSpan(element));
-            return;
-        }
-
-        sceneSeen = true;
-        CheckReadsScenes(element, "x:Scene");
-        XscnType type = metadata.FindClass(PackedSceneClass) is { } cls ? new XscnClassType(cls) : new XscnUnknownType(PackedSceneClass);
-        scene = ReadResource(new ElementParts(element, ElementKind.Scene, ClassOf(type), isRoot: false), type, TakePending(parent));
-    }
-
-    // Godot reads x:Scene and a scene inside a PackedScene from 4.8 on; under older metadata the construct is reported
-    // over its start tag and still read.
-    private void CheckReadsScenes(IXmlElementSyntax element, string construct)
-    {
-        if (!XscnFormatVocabulary.ReadsScenes(metadata))
-        {
-            Report(
-                XscnCodes.NeedsNewerGodot,
-                $"{construct} needs Godot 4.8 or later; this file is read with Godot {metadata.Version}'s metadata",
-                element is XmlElementSyntax syntax ? SpanOf(syntax.StartTag) : SpanOf(element.AsNode)
-            );
+            betaFormat = new XscnDiagnostic(XscnCodes.BetaSceneFormat, XscnSeverity.Error, message, span);
         }
     }
 
@@ -516,7 +486,7 @@ internal sealed partial class XscnTreeReader
 
     private XscnResource? ListedResource(IXmlElementSyntax element, ElementKind kind, ImmutableArray<string> leading)
     {
-        if (TooDeep(element))
+        if (TooDeep(element) || RefusedBetaScene(element))
         {
             return null;
         }
@@ -596,7 +566,11 @@ internal sealed partial class XscnTreeReader
             return ReadUid(entry);
         }
 
-        Report(XscnCodes.MisplacedElement, $"<{FullName(entry)}> does not belong in x:Uids, which holds x:Uid entries.", NameSpan(entry));
+        if (!RefusedBetaScene(entry))
+        {
+            Report(XscnCodes.MisplacedElement, $"<{FullName(entry)}> does not belong in x:Uids, which holds x:Uid entries.", NameSpan(entry));
+        }
+
         return null;
     }
 
@@ -613,7 +587,10 @@ internal sealed partial class XscnTreeReader
     {
         foreach (IXmlElementSyntax child in element.Elements)
         {
-            Report(XscnCodes.MisplacedElement, $"<{FullName(element)}> holds no elements.", NameSpan(child));
+            if (!RefusedBetaScene(child))
+            {
+                Report(XscnCodes.MisplacedElement, $"<{FullName(element)}> holds no elements.", NameSpan(child));
+            }
         }
     }
 }

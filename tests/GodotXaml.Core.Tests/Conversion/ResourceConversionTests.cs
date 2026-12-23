@@ -77,9 +77,8 @@ public sealed partial class ResourceConversionTests
         Assert.Equal(Renumber(UnorderedNames.Text(fixture, text)), Renumber(TscnWriter.Write(UnorderedNames.Sort(fixture, back.Document))));
     }
 
-    // Godot 4.8's saves of a PackedScene whose nodes are its own sections and of the dynamic property families it added.
-    public static TheoryData<string> Fixtures48 =>
-        new("scene_holder.tres", "theme_sounds.tres", "mesh_library_category.tres", "visual_shader_group.tres");
+    // Godot 4.8's saves of the dynamic property families it added.
+    public static TheoryData<string> Fixtures48 => new("theme_sounds.tres", "mesh_library_category.tres", "visual_shader_group.tres");
 
     // With the forward ids kept, the way back writes the bytes Godot 4.8 wrote.
     [Theory]

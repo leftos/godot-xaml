@@ -79,131 +79,8 @@ public sealed class StableKeyTests
         AssertKeys(forward, "Kept");
     }
 
-    // Two PackedScene entries with no properties of their own differ only in the scenes they embed: the sub_resource
-    // takes the key of the one whose scene has its shape, never the first.
     [Fact]
-    public void APackedSceneEntryKeepsTheKeyOfTheEntryWithTheSameScene()
-    {
-        var metadata = GodotMetadata.LoadBundled("4.8");
-        const string previousText = """
-            <Node xmlns:x="https://github.com/leftos/godot-xaml/format/1" x:Godot="4.8" Name="Root">
-              <x:Resources>
-                <PackedScene x:Key="PackedScene1">
-                  <Node Name="A" />
-                </PackedScene>
-                <PackedScene x:Key="PackedScene2">
-                  <Node Name="B" />
-                </PackedScene>
-              </x:Resources>
-              <Node Name="One" Metadata.a="{PackedScene1}" Metadata.b="{PackedScene2}" />
-              <Node Name="Two" Metadata.a="{PackedScene1}" Metadata.b="{PackedScene2}" />
-            </Node>
-            """;
-        XscnParseResult parsed = XscnParser.Parse(previousText, XscnDocumentKind.Scene, metadata);
-        Assert.Empty(parsed.Diagnostics);
-        const string text = """
-            [gd_scene format=3]
-
-            [sub_resource type="PackedScene" id="1"]
-            [node name="B" type="Node"]
-
-            [resource]
-
-            [node name="Root" type="Node"]
-
-            [node name="One" type="Node" parent="."]
-            metadata/b = SubResource("1")
-
-            [node name="Two" type="Node" parent="."]
-            metadata/b = SubResource("1")
-            """;
-
-        ConversionResult<XscnDocument> forward = TscnToXscn.Convert(
-            TscnReader.Read(text),
-            metadata,
-            Options with
-            {
-                Previous = new PreviousDocument(parsed.Document, metadata),
-                // No sub_resource is the save's own, so none pairs by the id it loaded with: only the content pairs.
-                OwnedSubResourceIds = new Dictionary<string, string>(),
-            }
-        );
-
-        Assert.Equal(["PackedScene2"], KeysOf(forward.Document));
-    }
-
-    // A placeholder's section names no class, so the entry's scene and the save's have one shape.
-    [Fact]
-    public void AnUnchangedEntryWithAPlaceholderKeepsItsKey()
-    {
-        string text = PackedEntry(
-            """
-            <Node Name="MenuRoot">
-                      <InstancePlaceholder Name="Later" x:InstancePlaceholder="res://later.tscn" />
-                    </Node>
-            """
-        );
-
-        Assert.Equal(["Menu"], KeysThroughASave(text, text));
-    }
-
-    // An override that changes nothing of its node writes no section, so the shape leaves it out too.
-    [Fact]
-    public void AnUnchangedEntryWithAnEmptyOverrideKeepsItsKey()
-    {
-        string text = PackedEntry(
-            """
-            <Node Name="MenuRoot">
-                      <x:Instance Name="Btn" Scene="res://btn.tscn">
-                        <x:Override Path="Panel">
-                          <Label Name="Extra" />
-                        </x:Override>
-                      </x:Instance>
-                    </Node>
-            """
-        );
-
-        Assert.Equal(["Menu"], KeysThroughASave(text, text));
-    }
-
-    [Fact]
-    public void TwoPackedScenesThatEmbedNoSceneKeepTheKey()
-    {
-        string text = PackedEntry("");
-
-        Assert.Equal(["Menu"], KeysThroughASave(text, text));
-    }
-
-    [Fact]
-    public void APackedSceneThatNoLongerEmbedsASceneGetsANewKey()
-    {
-        string previousText = PackedEntry("""<Node Name="MenuRoot" />""");
-
-        Assert.NotEqual(["Menu"], KeysThroughASave(previousText, PackedEntry("")));
-    }
-
-    [Fact]
-    public void AnEmbeddedSceneWithItsNodesReorderedGetsANewKey()
-    {
-        string previousText = PackedEntry(
-            """
-            <Node Name="MenuRoot">
-                      <Node Name="A" />
-                      <Node Name="B" />
-                    </Node>
-            """
-        );
-        string text = PackedEntry(
-            """
-            <Node Name="MenuRoot">
-                      <Node Name="B" />
-                      <Node Name="A" />
-                    </Node>
-            """
-        );
-
-        Assert.NotEqual(["Menu"], KeysThroughASave(previousText, text));
-    }
+    public void AnUnchangedEmptyPackedSceneKeepsItsKey() => Assert.Equal(["Menu"], KeysThroughASave(PackedEntry));
 
     [Fact]
     public void TheSameResourceNameKeepsItsKey()
@@ -600,32 +477,29 @@ public sealed class StableKeyTests
 
     private static string?[] KeysOf(XscnDocument document) => [.. document.Resources.Select(entry => entry.Key)];
 
-    // A 4.8 scene whose one PackedScene entry, Menu, embeds the scene given, used twice so it stays in the table.
-    private static string PackedEntry(string scene) =>
-        $$"""
-            <Node xmlns:x="https://github.com/leftos/godot-xaml/format/1" x:Godot="4.8" Name="Root">
-              <x:Resources>
-                <PackedScene x:Key="Menu">
-                  {{scene}}
-                </PackedScene>
-              </x:Resources>
-              <Node Name="One" Metadata.a="{Menu}" />
-              <Node Name="Two" Metadata.a="{Menu}" />
-            </Node>
-            """;
+    // A 4.8 scene whose one PackedScene entry, Menu, holds nothing, used twice so it stays in the table.
+    private const string PackedEntry = """
+        <Node xmlns:x="https://github.com/leftos/godot-xaml/format/1" x:Godot="4.8" Name="Root">
+          <x:Resources>
+            <PackedScene x:Key="Menu" />
+          </x:Resources>
+          <Node Name="One" Metadata.a="{Menu}" />
+          <Node Name="Two" Metadata.a="{Menu}" />
+        </Node>
+        """;
 
-    // The keys a save of the next text keeps from the previous one, paired by content alone: no sub_resource is the
+    // The keys a save of the text keeps from the text itself, paired by content alone: no sub_resource is the
     // save's own, so none pairs by the id it loaded with.
-    private static string?[] KeysThroughASave(string previousText, string nextText)
+    private static string?[] KeysThroughASave(string text)
     {
         var metadata = GodotMetadata.LoadBundled("4.8");
-        ConversionResult<TscnDocument> back = XscnToTscn.Convert(Parsed48(nextText, metadata), metadata, Options);
+        ConversionResult<TscnDocument> back = XscnToTscn.Convert(Parsed48(text, metadata), metadata, Options);
         ConversionResult<XscnDocument> forward = TscnToXscn.Convert(
             back.Document,
             metadata,
             Options with
             {
-                Previous = new PreviousDocument(Parsed48(previousText, metadata), metadata),
+                Previous = new PreviousDocument(Parsed48(text, metadata), metadata),
                 OwnedSubResourceIds = new Dictionary<string, string>(),
             }
         );

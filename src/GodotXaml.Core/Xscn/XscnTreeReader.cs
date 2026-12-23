@@ -15,7 +15,7 @@ internal sealed partial class XscnTreeReader(string source, GodotMetadata metada
 {
     private const string ResourcePrefix = "res://";
 
-    // The class of a scene's own properties and of a resource that holds a scene.
+    // The class of a resource that holds a scene.
     private const string PackedSceneClass = "PackedScene";
 
     // A document deeper than this would exhaust the stack of every program that reads it, which .NET cannot catch; no
@@ -38,12 +38,9 @@ internal sealed partial class XscnTreeReader(string source, GodotMetadata metada
     private bool uidTableSeen;
     private bool resourceTableSeen;
 
-    // Whether the document is a scene or a resource, which decides where x:Scene belongs.
-    private XscnDocumentKind documentKind;
-
-    // The root node's x:Scene, once it is read.
-    private XscnResource? scene;
-    private bool sceneSeen;
+    // The document's one diagnostic for the 4.8 betas' scene format, kept apart from the rest: a file holding the format
+    // often holds it many times over, and x:Uids is read before the elements that stand ahead of it.
+    private XscnDiagnostic? betaFormat;
 
     // The depth of the element being read: the root is 1, and every element inside another is one deeper.
     private int elementDepth = 1;
@@ -58,14 +55,14 @@ internal sealed partial class XscnTreeReader(string source, GodotMetadata metada
     }
 
     /// <summary>The diagnostics found so far, in source order.</summary>
-    public ImmutableArray<XscnDiagnostic> Diagnostics => [.. diagnostics.OrderBy(d => d.Span.Start)];
+    public ImmutableArray<XscnDiagnostic> Diagnostics =>
+        [.. (betaFormat is null ? diagnostics : diagnostics.Append(betaFormat)).OrderBy(d => d.Span.Start)];
 
     /// <summary>Reads the document.</summary>
     /// <param name="kind">Whether the root is a node or a resource.</param>
-    /// <returns>The document; a stand-in root of unknown type when the text has no root element.</returns>
+    /// <returns>The document; a stand-in root of unknown type when the text has no root element or its root is x:Scene.</returns>
     public XscnDocument Read(XscnDocumentKind kind)
     {
-        documentKind = kind;
         XmlDocumentSyntax syntax = Parser.ParseText(source);
         diagnostics.AddRange(XmlSyntaxErrors.Collect(syntax));
         IXmlElementSyntax? root = syntax.RootSyntax;
@@ -76,12 +73,16 @@ internal sealed partial class XscnTreeReader(string source, GodotMetadata metada
         }
 
         ImmutableArray<XscnNamespace> namespaces = ReadNamespaces(root);
+        if (RefusedBetaScene(root))
+        {
+            return new XscnDocument(kind, namespaces, [], [], StandInRoot(kind), null) { FormatPrefix = formatPrefix };
+        }
+
         uids = root.Elements.FirstOrDefault(e => IsFormat(e, "Uids")) is { } table ? [.. ReadUidTable(table)] : [];
         XscnElement element = kind == XscnDocumentKind.Scene ? ReadRootNode(root) : (XscnElement)ReadRootResource(root);
         return new XscnDocument(kind, namespaces, uids, [.. resources], WithDocumentComments(element, syntax), godot)
         {
             FormatPrefix = formatPrefix,
-            Scene = scene,
             UidsLeadingComments = CommentList(uidsLeading),
             UidsTrailingComments = CommentList(uidsTrailing),
             ResourcesLeadingComments = CommentList(resourcesLeading),

@@ -6,6 +6,18 @@ namespace GodotXaml.Core.Tests.Tscn;
 
 public sealed class TscnReaderTests
 {
+    private const string FormatRefusal =
+        "Godot 4.8 stable cannot load this: the file is saved as format=5, which only the 4.8 betas read. "
+        + "If it has no [resource] section and no [node] inside a [sub_resource], change format=5 to format=4";
+
+    private const string ResourceRefusal =
+        "Godot 4.8 stable cannot load this: a scene file has a [resource] section, which only the 4.8 betas read. "
+        + "Delete the section and its lines";
+
+    private const string BuiltInRefusal =
+        "Godot 4.8 stable cannot load this: a built-in scene is written as [node] sections, which only the 4.8 betas read. "
+        + "Move it into its own .tscn file and instance that";
+
     [Fact]
     public void ReadsAnInstancedSceneWithAnOverrideAnIndexAndAnEditablePath()
     {
@@ -365,7 +377,8 @@ public sealed class TscnReaderTests
     [Theory]
     [InlineData("", "Unexpected end of file")]
     [InlineData("[gd_thing format=3]\n", "Unrecognized file type 'gd_thing'")]
-    [InlineData("[gd_scene format=5]\n", "Saved with newer format version")]
+    [InlineData("[gd_scene format=6]\n", "Saved with newer format version")]
+    [InlineData("[gd_resource type=\"Resource\" format=7]\n", "Saved with newer format version")]
     [InlineData("[gd_resource format=3]\n", "Missing 'type' field in 'gd_resource' tag")]
     [InlineData("[gd_scene format=3]\n\n[ext_resource type=\"Script\" id=\"1\"]\n", "Missing 'path' in external resource tag")]
     [InlineData(
@@ -385,7 +398,6 @@ public sealed class TscnReaderTests
         "Missing 'method' field from connection tag"
     )]
     [InlineData("[gd_resource type=\"Resource\" format=3]\n\n[node name=\"R\"]\n", "Unexpected 'node' tag in a resource file")]
-    [InlineData("[gd_scene format=3]\n\n[resource]\n", "Scene files need to have at least one node. None was found.")]
     [InlineData("[gd_scene format=3]\n\n[node name=\"R\"\n", "Unexpected EOF while parsing tag 'node'")]
     [InlineData("[gd_scene format=3]\n\n[node name=\"R\"]\na = Vector2(1)\n", "Expected 2 arguments for constructor")]
     public void RejectsWhatGodotsLoaderRejects(string text, string reason) =>
@@ -415,139 +427,98 @@ public sealed class TscnReaderTests
         Assert.Throws<TscnParseException>(() => TscnReader.Read(Text));
     }
 
-    // Godot 4.8 (resource_format_text.cpp:2114-2117, 2137-2139): the scene's own properties in a [resource] section
-    // before the first node.
-    [Fact]
-    public void ReadsMeta()
-    {
-        TscnDocument document = Fixture48("scene_meta.tscn");
-
-        Assert.Equal(TscnKind.Scene, document.Kind);
-        Assert.Empty(document.SubResources);
-        Assert.True(document.HasSceneResourceSection);
-        Assert.Equal(
-            [new TscnProperty("resource_name", new GodotString("Hello")), new TscnProperty("metadata/answer", new GodotInt(42))],
-            document.SceneProperties
-        );
-        Assert.Equal(["Root", "Child"], document.Nodes.Select(node => node.Name));
-    }
-
-    // Godot 4.8 (resource_format_text.cpp:674-681, 402-404, 2122-2125): a PackedScene sub-resource's nodes and
-    // connection follow its header, ended by the next sub-resource; the scene's [resource] refers to both.
-    [Fact]
-    public void ReadsNested()
-    {
-        TscnDocument document = Fixture48("embedded_scene.tscn");
-
-        Assert.Equal(["PackedScene", "Resource"], document.SubResources.Select(sub => sub.Type));
-        TscnSubResource packed = document.SubResources[0];
-        Assert.Empty(packed.Properties);
-        AssertInnerScene(packed.Scene);
-        Assert.Null(document.SubResources[1].Scene);
-        Assert.Equal([new TscnProperty("resource_name", new GodotString("Other"))], document.SubResources[1].Properties);
-        Assert.Equal(
-            [
-                new TscnProperty("metadata/inner", new GodotResourceRef(GodotRefKind.Sub, packed.Id)),
-                new TscnProperty("metadata/other", new GodotResourceRef(GodotRefKind.Sub, document.SubResources[1].Id)),
-            ],
-            document.SceneProperties
-        );
-        Assert.Equal(["Root", "Child"], document.Nodes.Select(node => node.Name));
-        Assert.Empty(document.Connections);
-    }
-
-    // Godot 4.8 (resource_format_text.cpp:2127-2130): a scene with a nested scene and no property of its own gets an
-    // empty [resource] section.
-    [Fact]
-    public void ReadsNestedOnly()
-    {
-        TscnDocument document = Fixture48("embedded_only.tscn");
-
-        TscnSubResource packed = Assert.Single(document.SubResources);
-        AssertInnerScene(packed.Scene);
-        Assert.Empty(document.SceneProperties);
-        Assert.Equal(["Root", "Child"], document.Nodes.Select(node => node.Name));
-        Assert.Equal(
-            new TscnProperty("metadata/inner", new GodotResourceRef(GodotRefKind.Sub, packed.Id)),
-            Assert.Single(document.Nodes[0].Properties)
-        );
-    }
-
-    // The model's order is the main scene first, then each PackedScene sub-resource's own scene in sub-resource order;
-    // in the file the nested sections come before the main nodes.
-    [Fact]
-    public void ScenesListsMainThenNestedInSubResourceOrder()
-    {
-        var first = new TscnScene { Nodes = [new TscnNode { Name = "First", Type = "Node" }] };
-        var second = new TscnScene { Nodes = [new TscnNode { Name = "Second", Type = "Node" }] };
-        var document = new TscnDocument
-        {
-            Kind = TscnKind.Scene,
-            MainScene = new TscnScene { Nodes = [new TscnNode { Name = "Root", Type = "Node" }] },
-            SubResources =
-            [
-                new TscnSubResource
-                {
-                    Type = "PackedScene",
-                    Id = "P_1",
-                    Scene = first,
-                },
-                new TscnSubResource { Type = "Resource", Id = "R_1" },
-                new TscnSubResource
-                {
-                    Type = "PackedScene",
-                    Id = "P_2",
-                    Scene = second,
-                },
-            ],
-        };
-
-        TscnScene[] scenes = [.. document.Scenes];
-        Assert.Equal(3, scenes.Length);
-        Assert.Same(document.MainScene, scenes[0]);
-        Assert.Same(first, scenes[1]);
-        Assert.Same(second, scenes[2]);
-    }
-
-    // Godot 4.8 (resource_format_text.cpp:674-681, 402-404): a .tres's PackedScene sub-resource holds its nodes too.
-    [Fact]
-    public void ReadsHolder()
-    {
-        TscnDocument document = Fixture48("scene_holder.tres");
-
-        Assert.Equal(TscnKind.Resource, document.Kind);
-        TscnSubResource packed = Assert.Single(document.SubResources);
-        Assert.NotNull(packed.Scene);
-        Assert.Equal(["HeldRoot", "HeldChild"], packed.Scene.Nodes.Select(node => node.Name));
-        Assert.Empty(packed.Scene.Connections);
-        Assert.Empty(document.Nodes);
-        Assert.Equal(
-            new TscnProperty("metadata/scene", new GodotResourceRef(GodotRefKind.Sub, packed.Id)),
-            Assert.Single(document.ResourceProperties)
-        );
-    }
-
-    // Godot 4.8 resource_format_text.cpp:758-764: a scene that ends inside its [resource] has no node.
-    [Fact]
-    public void RejectsASceneThatEndsInsideItsResource() =>
-        Assert.Equal(
-            "Scene files need to have at least one node. None was found.",
-            Assert.Throws<TscnParseException>(() => TscnReader.Read("[gd_scene format=3]\n\n[resource]\nmetadata/a = 1\n")).Reason
-        );
-
-    // Godot 4.8 resource_format_text.cpp:402-408: the main scene is not nested, so a sub-resource or a [resource]
-    // after its first node is unknown.
     [Theory]
-    [InlineData("[sub_resource type=\"Resource\" id=\"R_1\"]", "Unknown tag 'sub_resource' in file")]
-    [InlineData("[resource]", "Unknown tag 'resource' in file")]
-    public void RejectsAResourceSectionAfterTheMainScenesFirstNode(string tag, string reason) =>
-        Assert.Equal(
-            reason,
-            Assert.Throws<TscnParseException>(() => TscnReader.Read($"[gd_scene format=3]\n\n[node name=\"R\" type=\"Node\"]\n\n{tag}\n")).Reason
+    [InlineData(3)]
+    [InlineData(4)]
+    public void ReadsTheFormatsGodotFourEightStableReads(int format) =>
+        Assert.Equal(format, TscnReader.Read($"[gd_scene format={format}]\n\n[node name=\"R\" type=\"Node\"]\n").Header.Format);
+
+    // 4.8 stable resource_format_text.cpp:1121-1127 refuses any format above 4, and only the 4.8 betas wrote 5.
+    [Theory]
+    [InlineData("[gd_scene format=5]\n\n[node name=\"R\" type=\"Node\"]\n")]
+    [InlineData("[gd_resource type=\"Resource\" format=5]\n\n[resource]\n")]
+    public void RejectsTheBetasFormatNumber(string text) => AssertRefused(text, FormatRefusal, 1);
+
+    // 4.8 stable resource_format_text.cpp:699-703 refuses a [resource] section in a scene.
+    [Theory]
+    [InlineData("[resource]\n\n[node name=\"R\" type=\"Node\"]\n", 3)]
+    [InlineData("[resource]\nresource_name = \"Hello\"\n\n[node name=\"R\" type=\"Node\"]\n", 3)]
+    [InlineData("[resource]\nmetadata/a = 1\n", 3)]
+    [InlineData("[resource]\n\n[ext_resource type=\"Script\" path=\"res://a.gd\" id=\"1\"]\n", 3)]
+    [InlineData("[node name=\"R\" type=\"Node\"]\n\n[resource]\n", 5)]
+    public void RejectsAResourceSectionInAScene(string sections, int line) =>
+        AssertRefused("[gd_scene format=3]\n\n" + sections, ResourceRefusal, line);
+
+    // A [resource] after a built-in scene's nodes is that scene's: deleting the section, as the scene-file message says,
+    // would join the built-in scene's nodes to the main scene.
+    [Fact]
+    public void RejectsAResourceSectionAfterABuiltInScenesNodesAsABuiltInScene() =>
+        AssertRefused(
+            "[gd_scene format=3]\n\n[sub_resource type=\"PackedScene\" id=\"P\"]\n\n[node name=\"Inner\" type=\"Node\"]\n\n"
+                + "[resource]\nmetadata/a = 1\n\n[node name=\"Root\" type=\"Node\"]\n",
+            BuiltInRefusal,
+            7
         );
 
-    // Godot 4.8's loader (resource_format_text.cpp:674-681) would read the node into the sub-resource; the reader
-    // keeps it in the main scene, since a PackedScene with _bundled was saved by 4.7 and holds no nested sections.
+    [Fact]
+    public void ReadsAResourceSectionInAResourceFile() =>
+        Assert.Equal(
+            new TscnProperty("metadata/a", new GodotInt(1)),
+            Assert.Single(TscnReader.Read("[gd_resource type=\"Resource\" format=3]\n\n[resource]\nmetadata/a = 1\n").ResourceProperties)
+        );
+
+    [Fact]
+    public void RejectsABuiltInScenesNodesInAResourceFile() =>
+        AssertRefused(
+            "[gd_resource type=\"Resource\" format=3]\n\n[sub_resource type=\"PackedScene\" id=\"P\"]\nresource_name = \"Held\"\n\n"
+                + "[node name=\"R\" type=\"Node\"]\n\n[resource]\nmetadata/scene = SubResource(\"P\")\n",
+            BuiltInRefusal,
+            6
+        );
+
+    // Only the last sub-resource before the node could hold it, and one with _bundled holds its scene there.
+    [Theory]
+    [InlineData("[sub_resource type=\"Resource\" id=\"P\"]\n")]
+    [InlineData("[sub_resource type=\"PackedScene\" id=\"P\"]\n_bundled = {}\n")]
+    [InlineData("[sub_resource type=\"PackedScene\" id=\"P\"]\n\n[sub_resource type=\"Resource\" id=\"Q\"]\n")]
+    public void ANodeInAResourceFileWithNoEmptyPackedSceneBeforeItKeepsGodotsMessage(string subResources) =>
+        Assert.Equal(
+            "Unexpected 'node' tag in a resource file",
+            Assert
+                .Throws<TscnParseException>(() =>
+                    TscnReader.Read($"[gd_resource type=\"Resource\" format=3]\n\n{subResources}\n[node name=\"R\" type=\"Node\"]\n")
+                )
+                .Reason
+        );
+
+    [Fact]
+    public void RejectsABuiltInScenesNodesBeforeASubResource() =>
+        AssertRefused(
+            "[gd_scene format=3]\n\n[sub_resource type=\"PackedScene\" id=\"P\"]\n\n[node name=\"Inner\" type=\"Node\"]\n\n"
+                + "[node name=\"Child\" type=\"Node\" parent=\".\"]\n\n[sub_resource type=\"Resource\" id=\"R\"]\n\n"
+                + "[node name=\"Root\" type=\"Node\"]\n",
+            BuiltInRefusal,
+            9
+        );
+
+    // resource_format_text.cpp:904: a sub-resource after the main scene's first node is unknown.
+    [Theory]
+    [InlineData("")]
+    [InlineData("[sub_resource type=\"Resource\" id=\"P\"]\n\n")]
+    [InlineData("[sub_resource type=\"PackedScene\" id=\"P\"]\n_bundled = {}\n\n")]
+    public void ASubResourceAfterANodeWithNoEmptyPackedSceneBeforeItKeepsGodotsMessage(string subResources) =>
+        Assert.Equal(
+            "Unknown tag 'sub_resource' in file",
+            Assert
+                .Throws<TscnParseException>(() =>
+                    TscnReader.Read(
+                        $"[gd_scene format=3]\n\n{subResources}[node name=\"R\" type=\"Node\"]\n\n[sub_resource type=\"Resource\" id=\"R_1\"]\n"
+                    )
+                )
+                .Reason
+        );
+
+    // A PackedScene with _bundled holds its scene there, so the nodes after it are the main scene's.
     [Fact]
     public void AFourSevenSceneWhoseLastSubResourceIsABundledPackedSceneKeepsItsMainNodes()
     {
@@ -557,37 +528,34 @@ public sealed class TscnReaderTests
         );
 
         Assert.Equal("Root", Assert.Single(document.Nodes).Name);
-        Assert.Null(Assert.Single(document.SubResources).Scene);
+        Assert.Single(document.SubResources);
     }
 
     // Godot 4.7.2 (resource_format_text.cpp:1986-1988) skips a property equal to its default, so an unpacked PackedScene
-    // has no _bundled; a 4.8 save always ends a nested scene with [sub_resource] or [resource] (4.8 :2122-2134), so a
-    // nested scene still open at the end of a scene with no main node is the main scene.
+    // has no _bundled, and the nodes after it are the main scene's.
     [Fact]
     public void AFourSevenSceneWhoseLastSubResourceIsAnEmptyPackedSceneKeepsItsMainNodes()
     {
         TscnDocument document = TscnReader.Read(
             "[gd_scene format=3]\n\n[sub_resource type=\"PackedScene\" id=\"P\"]\n\n"
-                + "[node name=\"Root\" type=\"Node\"]\nmetadata/s = SubResource(\"P\")\n"
+                + "[node name=\"Root\" type=\"Node\"]\nmetadata/s = SubResource(\"P\")\n\n"
+                + "[connection signal=\"ready\" from=\".\" to=\".\" method=\"m\"]\n\n[editable path=\"A\"]\n"
         );
 
         TscnNode root = Assert.Single(document.Nodes);
         Assert.Equal("Root", root.Name);
         Assert.Equal(new TscnProperty("metadata/s", new GodotResourceRef(GodotRefKind.Sub, "P")), Assert.Single(root.Properties));
-        Assert.Null(Assert.Single(document.SubResources).Scene);
-        Assert.False(document.HasSceneResourceSection);
+        Assert.Single(document.SubResources);
+        Assert.Equal("ready", Assert.Single(document.Connections).Signal);
+        Assert.Equal("A", Assert.Single(document.Editables).Path);
     }
 
-    private static void AssertInnerScene(TscnScene? scene)
+    // The reader refuses the text with the reason, at the tag that opens the given line.
+    private static void AssertRefused(string text, string reason, int line)
     {
-        Assert.NotNull(scene);
-        Assert.Equal(["InnerRoot", "InnerChild"], scene.Nodes.Select(node => node.Name));
-        TscnConnection connection = Assert.Single(scene.Connections);
-        Assert.Equal(("visibility_changed", "InnerChild", ".", "show"), (connection.Signal, connection.From, connection.To, connection.Method));
-        Assert.Empty(scene.Editables);
+        TscnParseException error = Assert.Throws<TscnParseException>(() => TscnReader.Read(text));
+        Assert.Equal((reason, line, 1), (error.Reason, error.Line, error.Column));
     }
 
     private static TscnDocument Fixture(string file) => TscnReader.Read(File.ReadAllText(RepoFiles.PathOf("tests", "fixtures", "scenes", file)));
-
-    private static TscnDocument Fixture48(string file) => TscnReader.Read(File.ReadAllText(RepoFiles.PathOf("tests", "fixtures", "tscn48", file)));
 }

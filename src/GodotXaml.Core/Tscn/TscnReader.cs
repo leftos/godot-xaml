@@ -85,9 +85,15 @@ public static partial class TscnReader
         return (kind, header with { Extra = fields.Rest() });
     }
 
-    // resource_format_text.cpp:1152-1157.
+    // 4.8 stable resource_format_text.cpp:1121-1127 refuses any format above 4. Only the 4.8 betas wrote 5, so that one is
+    // named, with its fix.
     private static int? CheckFormat(int? format, TscnTag tag) =>
-        format > 4 ? throw TscnScanner.Error("Saved with newer format version", tag.Line, tag.Column) : format;
+        format switch
+        {
+            5 => throw TscnScanner.Error(BetaFormatNumber, tag.Line, tag.Column),
+            > 5 => throw TscnScanner.Error("Saved with newer format version", tag.Line, tag.Column),
+            _ => format,
+        };
 
     private static ImmutableArray<string> Strings(TscnTagFields fields, string name) =>
         fields.Value(name) switch

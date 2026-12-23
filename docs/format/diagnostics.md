@@ -114,9 +114,7 @@ Error. An element sits where the format does not allow it. The cases:
 - an element inside `x:Uid`, `x:Prop` or `x:Connect`;
 - something other than `x:Uid` in `x:Uids`;
 - something other than a resource in `x:Resources`;
-- a format element other than `x:Instance` as the root;
-- `x:Scene` anywhere but a scene's root node;
-- a second scene root inside a `PackedScene`.
+- a format element other than `x:Instance` as the root.
 
 The message names the case.
 
@@ -162,13 +160,24 @@ Error. `Elements are nested deeper than 512; the reader stops here.` A deeper fi
 
 Error. `x:Godot is "4"; it names the Godot version as <major>.<minor>, such as 4.7.` The root's `x:Godot` names the Godot version whose metadata wrote the file, as its major and minor numbers joined by a dot. The marker is not kept. Correct it, such as `x:Godot="4.7"`, or remove it: a file without one reads as before, and the next save writes it.
 
-### GX0122 Needs a newer Godot
+### GX0122 4.8 beta scene format
 
-Error. `x:Scene needs Godot 4.8 or later; this file is read with Godot 4.7's metadata`, or `a scene inside PackedScene needs Godot 4.8 or later; this file is read with Godot 4.7's metadata`. The file uses a construct that needs 4.8 metadata: an `x:Scene` element, or a scene root inside a `PackedScene` resource. Only the Godot 4.8 betas load either; 4.8 stable refuses them. The file is read with an older Godot version's metadata, from its `x:Godot` marker or, unmarked, from the Godot that loads it. Remove the construct, or move the project to Godot 4.8 with `godot-xaml upgrade`.
+Error. The file holds the scene format that only the Godot 4.8 betas read. Godot 4.8 stable reverted it, so no released Godot loads such a scene, whatever version the file's `x:Godot` names. It is reported once per file, at the first place, and what stands there is not read. The format has two forms:
+
+- `x:Scene is the 4.8 betas' scene format, which Godot 4.8 stable cannot load. Delete the element.` An `x:Scene` element held the scene's own properties. Delete it. Its `ResourceName` and metadata are lost; Godot 4.8 saves none for a scene.
+- `Nodes inside a PackedScene are the 4.8 betas' scene format, which Godot 4.8 stable cannot load. Move them into their own .xscn file and refer to it with Resource("res://...").` A `PackedScene` element held a scene's node tree.
+
+To move the nodes out of a `PackedScene`:
+
+1. Cut the node tree into a new `.xscn` file. Its root node becomes the document's root, with `xmlns:x` and `x:Godot` on it, and any scene namespace the tree uses.
+2. Set the property that held the scene to `Resource("res://that.xscn")`.
+3. Remove the `PackedScene` element, or its `x:Resources` entry.
+
+A `PackedScene` with only properties, such as `_bundled`, is not this format and stays valid.
 
 ### GX0123 Second x:Scene
 
-Error. `a second x:Scene; a scene has one` A scene's root node holds at most one `x:Scene` element. Merge the two into one.
+No longer raised: an `x:Scene` element is reported as [GX0122](#gx0122-48-beta-scene-format).
 
 ### GX0124 Unknown property
 
@@ -258,8 +267,6 @@ Error. `No x:Resources entry has the key 'Key'.` A `{Key}` or `SubResource("Key"
 
 Error. A value the parser could not read, already reported as a `GX` code; the property is dropped.
 
-Warning. A `PackedScene` holds both an embedded scene and `_bundled`: `_bundled is dropped: this PackedScene holds an embedded scene, which replaces it`.
-
 ### GXC0104 ExtResource in value text
 
 Error. An `ExtResource(…)` inside value text names no section in an `.xscn`. Write `Resource("res://…")` instead.
@@ -274,7 +281,7 @@ Warning. A resource with a script whose global class name the host could not giv
 
 ### GXC0107 Not a resource
 
-Error. A resource whose tag names a scene, or a resource document whose root is a node; it is written as `Resource`. An `.xres` whose root `PackedScene` holds a scene is refused too, under any Godot version, since Godot saves a scene only as a `.tscn`: the root's own properties are written and its nodes are not, so convert the file as an `.xscn`.
+Error. A resource whose tag names a scene, or a resource document whose root is a node; it is written as `Resource`.
 
 ### GXC0108 Resource cycle
 
@@ -316,8 +323,6 @@ Warning. A placeholder (`x:InstancePlaceholder`) whose tag names a class other t
 
 Warning. A save could not carry a comment of the file it replaced, because what the comment preceded is gone. The message names it. A node renamed in a file with no `x:UniqueId` is matched by path only, so its comments are dropped.
 
-A comment inside an embedded scene names the node and its owner (`node <path> in the scene of <owner>`); one on the scene's own properties is `the x:Scene element`.
-
 ### GXC0118 Instanced class unreadable
 
 Warning. The class of an instanced scene could not be read: the file is missing, unparsable, a cycle, missing the node path, or referred to by `uid://` only. The section keeps its written property order rather than Godot's.
@@ -336,7 +341,7 @@ Error. `res://ui/legacy.scn: a binary scene cannot be previewed with scripts off
 
 With scripts off, the preview strips every scene and text resource the text references (an instance, an inherited root, or a scene in a property or metadata value), at any depth, before loading it, and this one could not be stripped: it is a binary scene (a `.scn`, or a `.res` holding a scene or whose class cannot be read), it is a binary resource, it holds a scene but is not a `.tscn` or `.xscn` (`<path> is not a text scene`), or it cannot be read, does not parse or does not convert.
 
-With scripts off the preview also strips each embedded scene a document holds, at any depth, and the scene's own properties. It refuses what it cannot strip, naming the location: `<location> instances an embedded scene directly (instance=SubResource), which the preview cannot strip`, `<location> instances a scene given inline (instance=<kind>), which the preview cannot strip` and `<location> holds _bundled in the scene's own properties, which the preview cannot strip`.
+With scripts off the preview also refuses an `instance=` value it cannot strip, naming the location: `<location> instances an embedded scene directly (instance=SubResource), which the preview cannot strip` and `<location> instances a scene given inline (instance=<kind>), which the preview cannot strip`.
 
 A built-in scene names an instance placeholder's scene inside its `_bundled` value, which the preview cannot strip.
 
@@ -370,13 +375,7 @@ Warning. `The file "res://s.gdshader" could not be read (not found), so this sec
 
 ### GXC0123 Needs a newer Godot
 
-Error. `this file holds a Godot 4.8 scene [resource] section or embedded scene, which Godot 4.7 cannot load`
-
-A `.tscn` or `.tres` saved by a Godot 4.8 beta, or an `.xscn` or `.xres` holding an `x:Scene` element or an embedded scene, holds a scene's own properties (a `[resource]` section before the first node, or `x:Scene`) or a PackedScene with nodes of its own. The conversion targets an older Godot, whose loader reads neither; 4.8 stable reads neither too.
-
-The file is not converted, either way, so nothing in it is dropped; converting an `.xscn` back says `this file holds a Godot 4.8 x:Scene element or embedded scene, which Godot 4.7 cannot load`. Convert it for a Godot 4.8 beta, or save the scene again in the older Godot.
-
-The addon refuses by the running Godot, not by the file's `x:Godot` marker: loading or previewing an `.xscn` or `.xres` holding `x:Scene` or an embedded scene in a Godot older than 4.8 says `this file holds a Godot 4.8 x:Scene element or embedded scene, which the running Godot 4.7.2 cannot load`. A file marked 4.8 that holds neither (an empty PackedScene included) loads, and a rename still rewrites one that does. A back conversion's location is `x:Scene` or `PackedScene`.
+No longer raised: the scene format only the 4.8 betas read is refused when the file is read ([GX0122](#gx0122-48-beta-scene-format) for an `.xscn` or `.xres`).
 
 ## Project conversion: `GXP`
 
@@ -446,7 +445,7 @@ Error. `no x:Godot marker; pass --from with the version it was written with` An 
 
 ### GXT0008 Property removed
 
-Warning. `Label.legacy_text is not in Godot 4.7's metadata; kept as a script property with its value text` The version an `upgrade` writes with no longer has a property the file sets, so the property is written as a script property: an attribute under its Godot name holding its Godot value text (`legacy_text='"old"'`). One line per class and property in a file, a property set inside an embedded scene included.
+Warning. `Label.legacy_text is not in Godot 4.7's metadata; kept as a script property with its value text` The version an `upgrade` writes with no longer has a property the file sets, so the property is written as a script property: an attribute under its Godot name holding its Godot value text (`legacy_text='"old"'`). One line per class and property in a file.
 
 A property the `--to` version's class, or an ancestor, lists dynamically instead of in its metadata (`AnimationNodeBlendSpace2D.triangles` under 4.8) is written the same way without the warning, since that Godot still sets and saves it.
 

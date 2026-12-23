@@ -62,8 +62,6 @@ public sealed class PreviousIdStateTests
 
     private static readonly GodotMetadata Metadata = GodotMetadata.Load(RepoFiles.PathOf("metadata", "godot-4.7.json"));
 
-    private static readonly GodotMetadata Metadata48 = GodotMetadata.Load(RepoFiles.PathOf("metadata", "godot-4.8.json"));
-
     [Fact]
     public void WritesNoTableAndNoIdsOverAFileWithNeither()
     {
@@ -294,45 +292,6 @@ public sealed class PreviousIdStateTests
         Assert.Contains("x:UniqueId=\"11\"", text, StringComparison.Ordinal);
         Assert.Contains("x:UniqueId=\"12\"", text, StringComparison.Ordinal);
         Assert.Contains("x:UniqueId=\"13\"", text, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void CountsAnIdInANestedSceneRootAsIds()
-    {
-        string previous = $$"""
-            <Node3D {{X}} x:Godot="4.8" Name="Root">
-              <x:Resources>
-                <PackedScene x:Key="Inner">
-                  <Node2D Name="InnerRoot">
-                    <Node Name="Deep" x:UniqueId="5" />
-                  </Node2D>
-                </PackedScene>
-              </x:Resources>
-            </Node3D>
-            """;
-
-        Assert.True(XscnIdState.HasNodeIds(Parsed(previous, XscnDocumentKind.Scene, Metadata48)));
-        Assert.False(
-            XscnIdState.HasNodeIds(Parsed(previous.Replace(" x:UniqueId=\"5\"", "", StringComparison.Ordinal), XscnDocumentKind.Scene, Metadata48))
-        );
-    }
-
-    [Fact]
-    public void CountsAnIdInASceneInsideXSceneAsIds()
-    {
-        string previous = $$"""
-            <Node3D {{X}} x:Godot="4.8" Name="Root">
-              <x:Scene>
-                <x:Scene.Metadata.inner>
-                  <PackedScene>
-                    <Node Name="R" x:UniqueId="5" />
-                  </PackedScene>
-                </x:Scene.Metadata.inner>
-              </x:Scene>
-            </Node3D>
-            """;
-
-        Assert.True(XscnIdState.HasNodeIds(Parsed(previous, XscnDocumentKind.Scene, Metadata48)));
     }
 
     [Fact]

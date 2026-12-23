@@ -79,8 +79,6 @@ To use the 4.8 engine on this PC instead, set `GODOT_PATH` to its console binary
 
 `compare.ps1` and `checks.ps1` read the engine's `--version`: under 4.8 or newer the compare prints `COMPARE set 4.7+4.8` and also runs the `tests/fixtures/converted48/` goldens against their `tests/fixtures/tscn48/` sources, otherwise `COMPARE set 4.7`; a version that does not parse stops it.
 
-Two headless checks (a save of a scene with its own properties and an embedded scene loads back the same; a scripts-off preview of an embedded scene with a probe script runs no project code) pass without asserting under 4.7.2 and run under 4.8.
-
 ### Headless addon checks
 
 `godot/checks.ps1` runs `res://checks/Checks.tscn` headless (`godot/checks/Checks.cs`), which prints `CHECK <id> PASS` or `CHECK <id> FAIL <detail>` per check and `DONE <passed>/<total>`. The scene runs without a `--quit-after` frame budget, as does `compare.ps1`'s: the scene's own `GetTree().Quit(...)` after `DONE` ends it, so a hung frame check fails through its hang guard and is named, and a hang with no guard runs to the gate's timeout.
