@@ -5,16 +5,14 @@
 ## Do first
 
 - [ ] GXAML-307 Preview: keep a scripts-off document out of the editor around it · release vNext — High · Godot addon
-- [ ] GXAML-306 Preview: refuse editor-only and extension classes with scripts off · release vNext — High · Godot addon
 
 ## Core format
 
 - [ ] GXAML-271 Map the conversion tests and shared test helpers in the Task Index
 - [/] GXAML-290 Support Godot 4.8 fully · release vNext
-  - [ ] GXAML-294 Remove the 4.8 betas' scene format, with one clear error for files that hold it · release vNext
   - [ ] GXAML-296 Prove conversions on fixtures saved by Godot 4.8 stable · release vNext
-  - [ ] GXAML-298 Prove a 4.7 project moved to Godot 4.8 with godot-xaml installed · release vNext
   - [ ] GXAML-299 Say Godot 4.8 everywhere a user reads · release vNext
+- [ ] GXAML-312 Fold TscnScene into TscnDocument · release vNext
 
 ## Godot addon
 
@@ -33,6 +31,8 @@
 - [ ] GXAML-301 Preview: a shader #include can load a project script with scripts off · release vNext
 - [ ] GXAML-302 Preview: RichTextLabel BBCode can load a scripted resource with scripts off · release vNext
 - [ ] GXAML-310 export.ps1: fail an export or probe run whose Godot crashed after its lines
+- [ ] GXAML-314 Preview: refuse a built-in scene whose indexes run past its lists · release vNext
+- [ ] GXAML-315 Preview: a translated text can run a project script with scripts off · release vNext
 
 ## Agent tooling
 
@@ -52,6 +52,7 @@
   - [ ] GXAML-233 Visual Studio extension: publish to the Marketplace from the release, and the docs
 - [ ] GXAML-17 Visual Studio preview pane with click-to-select
 - [ ] GXAML-276 Make the language server's design doc a durable subsystem doc
+- [ ] GXAML-311 Completion offers node classes inside a scene tag's property element
 
 ## Later
 
@@ -67,7 +68,6 @@
 
 - [editor-extensions.md](editor-extensions.md) — GXAML-15, GXAML-16, GXAML-225, GXAML-226, GXAML-227, GXAML-230, GXAML-231, Editor support
 - [godot-4.8-stable/repo.md](godot-4.8-stable/repo.md) — GXAML-299
-- [godot-4.8-stable/source.md](godot-4.8-stable/source.md) — GXAML-294
 - [language-server.md](language-server.md) — GXAML-276
-- [preview-scripts-off-guard.md](preview-scripts-off-guard.md) — GXAML-301, GXAML-302, GXAML-306, GXAML-307
+- [preview-scripts-off-guard.md](preview-scripts-off-guard.md) — GXAML-301, GXAML-302, GXAML-307, GXAML-315
 - [v1-design.md](v1-design.md) — GXAML-18, GXAML-19, Agent tooling, Core format, Editor support, Godot addon
