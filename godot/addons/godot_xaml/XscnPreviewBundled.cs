@@ -9,12 +9,12 @@ using ObjectValue = GodotXaml.Core.Values.GodotObject;
 namespace GodotXaml.Addon;
 
 /// <summary>
-/// Judges and strips every <c>_bundled</c> value a preview's document holds outside the scene's own properties. A
-/// PackedScene saved inside another file keeps its nodes there as ints, and a node flagged as an instance placeholder names its scene by a
-/// plain String among the <c>variants</c>, which the editor's instantiation loads as written, scripts included: the strip
-/// redirects references, and that String is not one. So a value that names a placeholder is refused, and so is one that is
-/// not in the saver's shape, since what it loads is then not known; any other built-in scene previews, with no connection
-/// and no animation that plays, as the strip leaves the document's own scenes.
+/// Judges and strips every <c>_bundled</c> value a preview's document holds. A PackedScene saved inside another file
+/// keeps its nodes there as ints, and a node flagged as an instance placeholder names its scene by a plain String among
+/// the <c>variants</c>, which the editor's instantiation loads as written, scripts included: the strip redirects
+/// references, and that String is not one. So a value that names a placeholder is refused, and so is one that is not in
+/// the saver's shape, since what it loads is then not known; any other built-in scene previews, with no connection and no
+/// animation that plays, as the strip leaves the document's own nodes.
 /// </summary>
 /// <remarks>
 /// The node layout is SceneState::set_bundled_scene's (scene/resources/packed_scene.cpp, 4.7.2 :1656-1790, 4.8 :1734), the
@@ -62,8 +62,9 @@ internal static class XscnPreviewBundled
                     : $"{location} holds a PackedScene whose _bundled cannot be read, so the preview cannot tell what it loads"
             );
 
-    // The scene's own _bundled is not among them, nor is a node's instance= value: any there is refused whatever it holds
-    // (XscnPreviewInstances).
+    // A node's instance= value is not among them: any there but an ext_resource is refused whatever it holds
+    // (XscnPreviewInstances). A scene has no _bundled of its own: TscnReader refuses its [resource] section, and this
+    // judging relies on that.
     private static IEnumerable<GodotValue> BundledValues(TscnDocument document)
     {
         IEnumerable<GodotValue> ofResource = IsPackedScene(document.Header.Type) ? Bundled(document.ResourceProperties) : [];

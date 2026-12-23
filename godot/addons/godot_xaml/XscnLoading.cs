@@ -205,7 +205,7 @@ internal static class XscnLoading
     /// <param name="document">The parsed <c>.xscn</c> or <c>.xres</c>.</param>
     /// <returns>The converted document and the conversion's issues.</returns>
     internal static ConversionResult<TscnDocument> ToTscn(XscnDocument document) =>
-        NeedsNewerGodot(document) ?? ForRunningGodot(XscnToTscn.Convert(document, XscnMetadata.For(document.Godot), Options));
+        XscnToTscn.Convert(document, XscnMetadata.For(document.Godot), Options);
 
     /// <summary>
     /// Converts a parsed document as <see cref="ToTscn(XscnDocument)"/> does, reading the scenes it instances so their
@@ -215,58 +215,15 @@ internal static class XscnLoading
     /// <param name="path">The file's <c>res://</c> path, which its relative references are resolved against.</param>
     /// <returns>The converted document and the conversion's issues.</returns>
     internal static ConversionResult<TscnDocument> ToTscn(XscnDocument document, string path) =>
-        NeedsNewerGodot(document)
-        ?? ForRunningGodot(
-            XscnToTscn.Convert(
-                document,
-                XscnMetadata.For(document.Godot, path),
-                Options with
-                {
-                    SceneFiles = GodotSceneFiles.Instance,
-                    SourceKey = path,
-                }
-            )
-        );
-
-    // A Godot older than 4.8 refuses a [resource] section in a scene file (resource_format_text.cpp, the "Unexpected
-    // 'resource' tag" error), which a 4.8-marked scene whose only PackedScene is empty still converts with; the scene's
-    // own properties are empty there, since x:Scene is refused before the conversion.
-    private static ConversionResult<TscnDocument> ForRunningGodot(ConversionResult<TscnDocument> result) =>
-        RunningOlderThanScenes(out _) && result.Document.HasSceneResourceSection
-            ? result with
+        XscnToTscn.Convert(
+            document,
+            XscnMetadata.For(document.Godot, path),
+            Options with
             {
-                Document = result.Document with { HasSceneResourceSection = false },
+                SceneFiles = GodotSceneFiles.Instance,
+                SourceKey = path,
             }
-            : result;
-
-    // Whether the running Godot is older than the first that loads x:Scene and embedded scenes; a running version that
-    // does not parse is taken as new.
-    private static bool RunningOlderThanScenes(out string running)
-    {
-        running = XscnMetadata.RunningVersion();
-        return Version.TryParse(running, out Version? version) && version < XscnFormatVocabulary.ScenesSince;
-    }
-
-    // A Godot older than 4.8 reads an embedded scene's nodes as the main scene's until its load fails, so a file holding
-    // x:Scene or an embedded scene is refused before it converts, whatever its marker says. The stand-in is the one the
-    // back conversion's own refusal gives.
-    private static ConversionResult<TscnDocument>? NeedsNewerGodot(XscnDocument document)
-    {
-        if (!RunningOlderThanScenes(out string running) || !XscnFormatVocabulary.HoldsSceneRoot(document))
-        {
-            return null;
-        }
-
-        string message = $"this file holds a Godot 4.8 x:Scene element or embedded scene, which the running Godot {running} cannot load";
-        string location = document.Scene is not null ? "x:Scene" : "PackedScene";
-        var issue = new ConversionIssue(ConversionCodes.NeedsNewerGodot, ConversionSeverity.Error, message, location);
-        var standIn = new TscnDocument
-        {
-            Kind = document.Kind == XscnDocumentKind.Scene ? TscnKind.Scene : TscnKind.Resource,
-            Header = new TscnHeader { Uid = Options.Uid },
-        };
-        return new ConversionResult<TscnDocument>(standIn, [issue]);
-    }
+        );
 
     private static Variant LoadConverted(string path, string originalPath, int cacheMode)
     {
@@ -432,30 +389,16 @@ internal static class XscnLoading
     }
 
     /// <summary>
-    /// Passes the scene path of each instance and inherited root the document holds to a function: the main scene's and
-    /// those of every scene a <c>PackedScene</c> holds, in the table, in <c>x:Scene</c> or inline, at any depth.
+    /// Passes the scene path of each instance and inherited root the document holds to a function; only a node names a
+    /// scene, so a resource file has none.
     /// </summary>
     /// <param name="document">The document.</param>
     /// <param name="add">Called with each scene's path.</param>
     internal static void AddScenePaths(XscnDocument document, Action<string?> add)
     {
-        foreach (XscnResource entry in document.Resources)
-        {
-            AddScenePaths(entry, add);
-        }
-
-        if (document.Scene is { } scene)
-        {
-            AddScenePaths(scene, add);
-        }
-
         if (document.Root is XscnNodeElement root)
         {
             AddScenePaths(root, add);
-        }
-        else if (document.Root is XscnResource resource)
-        {
-            AddScenePaths(resource, add);
         }
     }
 
@@ -467,28 +410,9 @@ internal static class XscnLoading
             add(scene.Path);
         }
 
-        AddInlineScenePaths(element.Properties, add);
         foreach (XscnNodeElement child in element.Children)
         {
             AddScenePaths(child, add);
-        }
-    }
-
-    private static void AddScenePaths(XscnResource resource, Action<string?> add)
-    {
-        if (resource.SceneRoot is { } sceneRoot)
-        {
-            AddScenePaths(sceneRoot, add);
-        }
-
-        AddInlineScenePaths(resource.Properties, add);
-    }
-
-    private static void AddInlineScenePaths(ImmutableArray<XscnProperty> properties, Action<string?> add)
-    {
-        foreach (XscnInline inline in properties.Select(property => property.Value).OfType<XscnInline>())
-        {
-            AddScenePaths(inline.Resource, add);
         }
     }
 

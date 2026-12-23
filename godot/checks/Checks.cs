@@ -8246,7 +8246,7 @@ public partial class Checks : Node
             "[gd_scene format=3]\n\n[sub_resource type=\"PackedScene\" id=\"PackedScene_e\"]\n_bundled = "
             + PlainBundledValue
             + "\n\n[node name=\"Root\" type=\"Control\"]\n\n[node name=\"Held\" parent=\".\" instance=SubResource(\"PackedScene_e\")]\n";
-        string message = $"{path} instances an embedded scene directly (instance=SubResource), which the preview cannot strip";
+        string message = $"{path} instances a built-in scene directly (instance=SubResource), which the preview cannot strip";
         return WithOutFile(
             path,
             text,
@@ -8321,7 +8321,7 @@ public partial class Checks : Node
             OneInstanceFailure(
                 "two SubResource instances",
                 twoSubResources,
-                $"{BuiltPreviewPath} instances an embedded scene directly (instance=SubResource), {tail}"
+                $"{BuiltPreviewPath} instances a built-in scene directly (instance=SubResource), {tail}"
             ),
             OneInstanceFailure("two int instances", twoInts, $"{BuiltPreviewPath} instances a scene given inline (instance=an int), {tail}"),
             OneInstanceFailure("an array instance", array, $"{BuiltPreviewPath} instances a scene given inline (instance=an array), {tail}")

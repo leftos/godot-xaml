@@ -341,7 +341,7 @@ Error. `res://ui/legacy.scn: a binary scene cannot be previewed with scripts off
 
 With scripts off, the preview strips every scene and text resource the text references (an instance, an inherited root, or a scene in a property or metadata value), at any depth, before loading it, and this one could not be stripped: it is a binary scene (a `.scn`, or a `.res` holding a scene or whose class cannot be read), it is a binary resource, it holds a scene but is not a `.tscn` or `.xscn` (`<path> is not a text scene`), or it cannot be read, does not parse or does not convert.
 
-With scripts off the preview also refuses an `instance=` value it cannot strip, naming the location: `<location> instances an embedded scene directly (instance=SubResource), which the preview cannot strip` and `<location> instances a scene given inline (instance=<kind>), which the preview cannot strip`.
+With scripts off the preview also refuses an `instance=` value it cannot strip, naming the location: `<location> instances a built-in scene directly (instance=SubResource), which the preview cannot strip` and `<location> instances a scene given inline (instance=<kind>), which the preview cannot strip`.
 
 A built-in scene names an instance placeholder's scene inside its `_bundled` value, which the preview cannot strip.
 

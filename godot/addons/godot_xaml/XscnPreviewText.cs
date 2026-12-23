@@ -46,32 +46,28 @@ internal static class XscnPreviewText
     internal static bool ReadsDifferently(TscnDocument document) =>
         RawFields(document)
             .Concat(EscapedFields(document))
-            .Concat(document.Scenes.SelectMany(scene => scene.Nodes).SelectMany(node => Written(Form.Multiline, node.InstancePlaceholder)))
+            .Concat(document.Nodes.SelectMany(node => Written(Form.Multiline, node.InstancePlaceholder)))
             .Concat(Properties(document).SelectMany(property => Written(Form.Multiline, property.Name)))
             .Concat(Values(document).SelectMany(Strings))
             .Any(Changes);
 
-    /// <summary>Every property line of the document: its nodes', its sub-resources', its resource's and its scene's own.</summary>
+    /// <summary>Every property line of the document: its nodes', its sub-resources' and its resource's.</summary>
     /// <param name="document">The document.</param>
     /// <returns>The properties.</returns>
     internal static IEnumerable<TscnProperty> Properties(TscnDocument document) =>
         document
-            .Scenes.SelectMany(scene => scene.Nodes)
-            .SelectMany(node => node.Properties)
+            .Nodes.SelectMany(node => node.Properties)
             .Concat(document.SubResources.SelectMany(sub => sub.Properties))
-            .Concat(document.ResourceProperties)
-            .Concat(document.SceneProperties);
+            .Concat(document.ResourceProperties);
 
     /// <summary>Every value the text loader builds from the document but a node's <c>instance=</c>.</summary>
     /// <param name="document">The document.</param>
     /// <returns>Each property's value and each connection's bound arguments.</returns>
     internal static IEnumerable<GodotValue> PropertyAndBindValues(TscnDocument document) =>
-        Properties(document)
-            .Select(property => property.Value)
-            .Concat(document.Scenes.SelectMany(scene => scene.Connections).SelectMany(connection => connection.Binds));
+        Properties(document).Select(property => property.Value).Concat(document.Connections.SelectMany(connection => connection.Binds));
 
     private static IEnumerable<GodotValue> Values(TscnDocument document) =>
-        PropertyAndBindValues(document).Concat(document.Scenes.SelectMany(scene => scene.Nodes).Select(node => node.Instance).OfType<GodotValue>());
+        PropertyAndBindValues(document).Concat(document.Nodes.Select(node => node.Instance).OfType<GodotValue>());
 
     // The fields TscnWriter.Quoted writes: the header's type, script_class and uid, an ext_resource's type, uid, path and
     // id, a sub_resource's type and id, and a node's type.
@@ -79,19 +75,17 @@ internal static class XscnPreviewText
         Written(Form.Raw, document.Header.Type, document.Header.ScriptClass, document.Header.Uid)
             .Concat(document.ExtResources.SelectMany(ext => Written(Form.Raw, ext.Type, ext.Uid, ext.Path, ext.Id)))
             .Concat(document.SubResources.SelectMany(sub => Written(Form.Raw, sub.Type, sub.Id)))
-            .Concat(document.Scenes.SelectMany(scene => scene.Nodes).SelectMany(node => Written(Form.Raw, node.Type)));
+            .Concat(document.Nodes.SelectMany(node => Written(Form.Raw, node.Type)));
 
     private static IEnumerable<(Form Form, string Text)> EscapedFields(TscnDocument document) =>
-        document.Scenes.SelectMany(scene =>
-            scene
-                .Nodes.SelectMany(node => Written(Form.CEscaped, [node.Name, node.Parent, node.Owner, .. node.Groups, .. node.NodePaths]))
-                .Concat(
-                    scene.Connections.SelectMany(connection =>
-                        Written(Form.CEscaped, connection.Signal, connection.From, connection.To, connection.Method)
-                    )
+        document
+            .Nodes.SelectMany(node => Written(Form.CEscaped, [node.Name, node.Parent, node.Owner, .. node.Groups, .. node.NodePaths]))
+            .Concat(
+                document.Connections.SelectMany(connection =>
+                    Written(Form.CEscaped, connection.Signal, connection.From, connection.To, connection.Method)
                 )
-                .Concat(scene.Editables.SelectMany(editable => Written(Form.CEscaped, editable.Path)))
-        );
+            )
+            .Concat(document.Editables.SelectMany(editable => Written(Form.CEscaped, editable.Path)));
 
     // Every string in the value, at any depth, each in the form GodotValueWriter writes it in. A class name is an
     // identifier in both readers.

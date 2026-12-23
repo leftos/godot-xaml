@@ -101,38 +101,33 @@ internal sealed class XscnPreviewInstances : IDisposable
         }
 
         RefuseInlineInstances(document, location);
-        RefuseBundledSceneProperties(document, location);
         RefuseBundledPlaceholders(document, location);
 
         // The editor stops Godot making placeholder nodes (editor_node.cpp) and loads each placeholder's scene as a real
-        // instance, so a placeholder is pointed at that scene's stripped copy too (packed_scene.cpp), in every scene the
-        // document holds. The ext_resources are redirected first, so a copy is written before a placeholder that names it
-        // can reach it.
-        TscnDocument redirected = XscnPreviewScene.WithEveryScene(
-            document with
-            {
-                ExtResources = [.. document.ExtResources.Select(Redirected)],
-            },
-            scene => scene with { Nodes = [.. scene.Nodes.Select(RedirectedPlaceholder)] }
-        );
+        // instance, so a placeholder is pointed at that scene's stripped copy too (packed_scene.cpp). The ext_resources are
+        // redirected first, so a copy is written before a placeholder that names it can reach it.
+        TscnDocument redirected = document with
+        {
+            ExtResources = [.. document.ExtResources.Select(Redirected)],
+            MainScene = document.MainScene with { Nodes = [.. document.Nodes.Select(RedirectedPlaceholder)] },
+        };
         return XscnPreviewScene.WithoutScripts(redirected, KindOf, RefusePathValue);
     }
 
     // A node whose instance= is anything but an ExtResource instances what the value builds as written (packed_scene.cpp,
-    // SceneState instantiate): a SubResource's embedded scene, or an Object(PackedScene, ...) whose _bundled the text loader
+    // SceneState instantiate): a SubResource's built-in scene, or an Object(PackedScene, ...) whose _bundled the text loader
     // sets as it parses the value (variant_parser.cpp), which no copy can stand in for, so the document is refused. Only a
     // hand-written .tscn holds one: the saver writes every instance as an ext_resource. Nodes refused for the same reason
     // give one issue between them.
     private void RefuseInlineInstances(TscnDocument document, string location)
     {
         IEnumerable<string> messages = document
-            .Scenes.SelectMany(scene => scene.Nodes)
-            .Select(node => node.Instance)
+            .Nodes.Select(node => node.Instance)
             .OfType<GodotValue>()
             .Where(instance => instance is not GodotResourceRef { Kind: GodotRefKind.External })
             .Select(instance =>
                 instance is GodotResourceRef
-                    ? $"{location} instances an embedded scene directly (instance=SubResource), which the preview cannot strip"
+                    ? $"{location} instances a built-in scene directly (instance=SubResource), which the preview cannot strip"
                     : $"{location} instances a scene given inline (instance={ValueKind(instance)}), which the preview cannot strip"
             )
             .Distinct(StringComparer.Ordinal);
@@ -171,17 +166,6 @@ internal sealed class XscnPreviewInstances : IDisposable
         value
             is GodotReal { Kind: GodotRealKind.Vector2 or GodotRealKind.Vector3 or GodotRealKind.Vector4 }
                 or GodotInts { Kind: GodotIntKind.Vector2I or GodotIntKind.Vector3I or GodotIntKind.Vector4I };
-
-    // A _bundled value in the scene's own properties is set on the PackedScene before its [node] sections are read
-    // (resource_format_text.cpp, the [resource] tag; packed_scene.cpp, _set_bundled_scene), and instancing it loads its
-    // instances and placeholders as written, which the strip never opens. The saver never writes it there.
-    private void RefuseBundledSceneProperties(TscnDocument document, string location)
-    {
-        if (document.SceneProperties.Any(property => string.Equals(property.Name, "_bundled", StringComparison.Ordinal)))
-        {
-            Failed(location, $"{location} holds _bundled in the scene's own properties, which the preview cannot strip");
-        }
-    }
 
     // A built-in scene's placeholder names its scene by a String no copy can stand in for (XscnPreviewBundled).
     private void RefuseBundledPlaceholders(TscnDocument document, string location)

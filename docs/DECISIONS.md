@@ -532,7 +532,7 @@ A built-in scene keeps its nodes in its `_bundled` value, and a node flagged the
 
 The owner's ruling: with scripts off, a file is refused with GXC0121 when a `_bundled` of a PackedScene in it names an instance placeholder or cannot be read with certainty; other built-in scenes, such as one a TileSet's scenes collection holds, keep previewing (`XscnPreviewBundled`).
 
-Every home is judged: a sub-resource, a resource file's root, an inline `Object(...)` value at any depth and a connection's bound argument. Only the types Godot's saver writes are read, since Godot converts others by rules that could hide a placeholder. The scene's own `_bundled` is refused whatever it holds.
+Every home is judged: a sub-resource, a resource file's root, an inline `Object(...)` value at any depth and a connection's bound argument. Only the types Godot's saver writes are read, since Godot converts others by rules that could hide a placeholder. A scene's own `_bundled` would sit in its `[resource]` section, which the reader refuses before the preview sees it.
 
 **Text Godot reads differently.** The preview judges names, types and paths from the parsed document, asks Godot's C# API about them and has Godot load what `TscnWriter` writes, so text that changes between these would pass unjudged. A file holding such text is refused with GXC0121 before anything of it is judged (`XscnPreviewText`):
 

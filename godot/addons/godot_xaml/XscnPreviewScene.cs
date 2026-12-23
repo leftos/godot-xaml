@@ -129,9 +129,9 @@ internal static class XscnPreviewScene
     /// (<see cref="XscnPreviewReferences.Classify(TscnExtResource, Func{string, PreviewReferenceKind})"/>) or whose type is a
     /// Script class, no tag field the model does not hold, no connection, and no animation that plays
     /// (<see cref="Playback"/>): either would call a method or write a property of the preview's nodes, which can load a
-    /// script. Every scene it holds is stripped so, the main scene, each embedded scene and each <c>_bundled</c> value
-    /// (<see cref="XscnPreviewBundled"/>), and the <c>[resource]</c> section's properties as a sub-resource's are, in a scene
-    /// as in a resource. Every other property stays: Godot sets each stored node property with <c>node->set</c> and is silent on one the class lacks
+    /// script. Each <c>_bundled</c> value is stripped so too (<see cref="XscnPreviewBundled"/>), and a resource file's
+    /// <c>[resource]</c> properties as a sub-resource's are. Every other property stays: Godot sets each stored node
+    /// property with <c>node->set</c> and is silent on one the class lacks
     /// (packed_scene.cpp:372-383), so a script's exported values stay where the class has them. The scenes the document
     /// instances are stripped apart (<see cref="XscnPreviewInstances"/>).
     /// </summary>
@@ -175,9 +175,9 @@ internal static class XscnPreviewScene
             document.SubResources.Where(sub => IsScriptClass(sub.Type)).Select(sub => sub.Id),
             StringComparer.Ordinal
         );
-        // Every scene's nodes, every sub_resource and both [resource] forms name the resources to remove before any is
-        // filtered, so a reference from one scene to a script another names is nulled too.
-        foreach (TscnNode node in document.Scenes.SelectMany(scene => scene.Nodes))
+        // The nodes, every sub_resource and the [resource] section name the resources to remove before any is filtered,
+        // so a reference to a script another names is nulled too.
+        foreach (TscnNode node in document.Nodes)
         {
             AddScriptReferences(node.Properties, removedExts, removedSubs);
         }
@@ -188,7 +188,6 @@ internal static class XscnPreviewScene
         }
 
         AddScriptReferences(document.ResourceProperties, removedExts, removedSubs);
-        AddScriptReferences(document.SceneProperties, removedExts, removedSubs);
         var removed = new RemovedResources(removedExts, removedSubs, kindOf, pathValue);
         return WithoutUnknownFields(
             document with
@@ -198,22 +197,15 @@ internal static class XscnPreviewScene
                 [
                     .. document
                         .SubResources.Where(sub => !removedSubs.Contains(sub.Id))
-                        .Select(sub =>
-                            sub with
-                            {
-                                Properties = XscnPreviewBundled.Stilled(sub.Type, Stripped(sub.Properties, removed)),
-                                Scene = sub.Scene is { } scene ? StrippedScene(scene, removed) : null,
-                            }
-                        ),
+                        .Select(sub => sub with { Properties = XscnPreviewBundled.Stilled(sub.Type, Stripped(sub.Properties, removed)) }),
                 ],
                 ResourceProperties = XscnPreviewBundled.Stilled(document.Header.Type, Stripped(document.ResourceProperties, removed)),
-                SceneProperties = Stripped(document.SceneProperties, removed),
                 MainScene = StrippedScene(document.MainScene, removed),
             }
         );
     }
 
-    // One scene with no script: each node's script removed, its values and instance nulled where they name a removed
+    // The scene with no script: each node's script removed, its values and instance nulled where they name a removed
     // resource and its animation stopped, no connection, and no tag field the model does not hold.
     private static TscnScene StrippedScene(TscnScene scene, RemovedResources removed) =>
         scene with
@@ -303,8 +295,8 @@ internal static class XscnPreviewScene
         };
     }
 
-    // The document with no tag field the model does not hold in its header, ext_resources and sub_resources; each scene's
-    // sections lose theirs as the scene is stripped. The text loader parses every tag field as a value, a Resource() path
+    // The document with no tag field the model does not hold in its header, ext_resources and sub_resources; the scene's
+    // sections lose theirs as it is stripped. The text loader parses every tag field as a value, a Resource() path
     // loading as it is parsed (variant_parser.cpp, _parse_tag, with no Resource( hook set by resource_format_text.cpp), and
     // the model holds every field Godot reads.
     private static TscnDocument WithoutUnknownFields(TscnDocument document) =>
@@ -313,17 +305,6 @@ internal static class XscnPreviewScene
             Header = document.Header with { Extra = [] },
             ExtResources = [.. document.ExtResources.Select(ext => ext with { Extra = [] })],
             SubResources = [.. document.SubResources.Select(sub => sub with { Extra = [] })],
-        };
-
-    /// <summary>The document with the map applied to every scene it holds: the main scene and each embedded scene.</summary>
-    /// <param name="document">The document.</param>
-    /// <param name="map">What each scene becomes.</param>
-    /// <returns>The mapped document.</returns>
-    internal static TscnDocument WithEveryScene(TscnDocument document, Func<TscnScene, TscnScene> map) =>
-        document with
-        {
-            MainScene = map(document.MainScene),
-            SubResources = [.. document.SubResources.Select(sub => sub.Scene is { } scene ? sub with { Scene = map(scene) } : sub)],
         };
 
     /// <summary>
