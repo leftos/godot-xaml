@@ -1,0 +1,29 @@
+[gd_scene format=3]
+
+[node name="Root" type="Node2D"]
+
+[node name="N1" type="Node" parent="."]
+
+[node name="N2" type="Node" parent="N1"]
+
+[node name="N3" type="Node" parent="N1/N2"]
+
+[node name="P" type="PopupMenu" parent="N1/N2/N3"]
+
+[node name="S" type="PopupMenu" parent="N1/N2/N3/P"]
+unique_name_in_owner = true
+
+[node name="C" type="RemoteTransform2D" parent="N1/N2/N3/P/S"]
+position = Vector2(50, 50)
+remote_path = NodePath("../../../../../../PreviewVictim")
+
+[node name="Q" type="PopupMenu" parent="."]
+
+[node name="P" parent="N1/N2/N3"]
+items = ["t", null, false, false, false, 0, 0, null, "S", false]
+
+[node name="P" parent="N1/N2/N3"]
+items = []
+
+[node name="Q" parent="."]
+items = ["t", null, false, false, false, 0, 0, null, "%S", false]

@@ -46,7 +46,11 @@ What godot-xaml does not do, or does differently from a `.tscn`.
 - **With scripts off the live preview refuses some scenes that run in the game.** A `[Tool]` scene of yours that holds an editor-API node, a scene or resource that uses a native extension's class, one with a `CameraTexture`, and one with an `Object(...)` value (Godot saves one for metadata holding a plain object) are refused with [`GXC0121`](../format/diagnostics.md#gxc0121-instance-not-stripped), as is a scene with a built-in scene nested in another as a sub-resource, or one saved while a file its built-in scene instances was missing.
 
   Allowing scripts previews them ([Live preview server](editor.md#live-preview-server)).
-- **With scripts off the live preview can leave out an override inside a built-in scene.** An override whose target was renamed in its own scene is missing from the preview, though Godot itself can find it by its node id.
+- **With scripts off the live preview can leave out an override.** An override whose target was renamed or moved in its own scene is missing from the preview, in a built-in scene too, though Godot itself can find it by its node id.
+- **With scripts off some links between nodes do not work in the live preview.** A link (a `NodePath`) that climbs two or more levels, out of an instanced scene, or up from an inline resource or an animation track does not work in the picture, and nor does an absolute one.
+
+  A mesh whose skeleton is two levels up is drawn unposed. A position that such a link had already set is saved in the file, so it shows.
+- **With scripts off an old Godot 3 menu shows no items in the live preview.** A `PopupMenu` whose items are still saved in Godot 3's `items` property is drawn without them.
 - **With scripts off the live preview is silent, with no tray icon or native dialogs.** Audio and video players do not start, a StatusIndicator puts no icon in the tray, and file dialogs and menus are never the system's native or global ones.
 
   The exception is a scene tile that shows an instanced StatusIndicator by overriding it, which can still put its icon in the tray. In a sandboxed editor (Flatpak, the macOS sandbox), a scene that shows an instanced FileDialog by overriding it can still open the system's dialog, and other file dialogs are left out of the picture.

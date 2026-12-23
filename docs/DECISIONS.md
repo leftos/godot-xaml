@@ -481,7 +481,7 @@ Godot simulates a `GPUParticles3D` only once something has asked for it, before 
 
 **Scripts.** Scripts are stripped from the previewed scene, with the exported property values kept where the node class has them, unless the request asks for scripts and the project setting allows it; the default is off.
 
-Stripping (`XscnPreviewScene.WithoutScripts`, on the converted text before the load) removes every `script` property that names a script (an explicit `Script="{x:Null}"` stays), every Script-class sub_resource and ext_resource (built-in scripts included) and anything a removed `script` pointed to, and sets every reference to a removed resource to null; apart from the playback, translation and editor reach below, every other property stays, which is how the exported values survive.
+Stripping (`XscnPreviewScene.WithoutScripts`, on the converted text before the load) removes every `script` property that names a script (an explicit `Script="{x:Null}"` stays), every Script-class sub_resource and ext_resource (built-in scripts included) and anything a removed `script` pointed to, and sets every reference to a removed resource to null; apart from the playback, translation, editor reach and NodePaths below, every other property stays, which is how the exported values survive.
 
 The owner's rulings: with scripts off every connection is dropped, and playback is stopped rather than the scene refused. Either would call a method or write a property of the preview's nodes, which can load a script (`Node::_duplicate`, `scene/main/node.cpp`). This covers the main scene, instances and each built-in scene's `_bundled`.
 
@@ -523,7 +523,35 @@ A disabled viewport takes two things from the picture, which the preview gives b
 
 Measured in the editor on 4.7.2 and 4.8.0 with the viewport Disabled: scene tiles, BBCode text, containers, windows, buttons and AnimatedSprite2D draw the same bytes, 2D and CPU particles can be drawn about one step earlier, and the BBCode wave, rainbow and shake effects are drawn at time 0.
 
-The allowing setting is `godot_xaml/preview_server/allow_scripts`. With scripts off, the strip covers the text's own scripts, every scene and text resource file the text or its files reference at any depth, and the script types of typed containers, and leaves no connection, no animation that plays and no translating RichTextLabel. A file path inside a plain string is not judged yet (GXAML-301).
+**NodePaths.** With scripts off, a NodePath that is absolute, or that climbs too far, is emptied and the preview still draws (`XscnPreviewPaths`, over the core's `GodotNodePathScope` and `GodotNodePathNames`). Otherwise a RemoteTransform2D or a bone attachment can move nodes of the scene the user has open, and a ViewportTexture can show the editor. With scripts allowed nothing changes.
+
+Orchestrator decisions, open to the owner:
+
+- A scene file's root may not climb at all, and every other node may climb one level, in text and in a `_bundled` alike: a node that is not its file's root is at least one level below the preview's root, wherever it ends up.
+- Where the text does not give the starting node (a sub-resource, a `[resource]`, an animation track, Polygon2D's `bones`, `root_motion_track`), the path is judged as the root's own.
+- The walk takes the path's names as written, since Godot visits `A` in `A/..` (`Node::get_node_or_null`, `scene/main/node.cpp`).
+- A NodePath counts on any property. A String counts on a property Godot reads as a path, and a StringName only in GraphEdit's `connections`. A dictionary entry whose key holds such a path is dropped.
+- A property that `node_paths` names, or that a `_bundled` flags as a node's path, stays: Godot looks its node up while the built root has no parent.
+- A `_bundled` variant is shared between nodes, so an emptied value is a new variant, judged once for the root and once for the other nodes.
+
+Rejected: judging each path from the exact depth the text gives its node. A hostile file can rename or move a node after that depth is judged, and the path then climbs higher than it was judged to:
+
+- An override whose parent has vanished is put under the root as `{old parent}#{name}`, and it renames the root's child of its name (`SceneState::instantiate`, `scene/resources/packed_scene.cpp`).
+- The `name` property renames a node a later parent path leads through.
+- TileMap's `layer_{n}/name` renames its internal child (`TileMap::set_layer_name`, `modules/tilemap/tile_map.cpp`).
+- PopupMenu's Godot 3 property `items` moves submenus up the tree (`PopupMenu::_set`, `scene/gui/popup_menu.cpp`).
+
+The cost: an honest path that climbs two or more levels is emptied in the picture. A RemoteTransform's or a bone attachment's effect usually shows all the same, since the editor saved the transform it set; a mesh whose skeleton is two levels up is drawn unposed.
+
+What the rule needs beside it:
+
+- `items` is dropped from a node that may be a PopupMenu, one that names no class included, and from a node that has an instance, whose class Godot takes over the one named. A path Godot made before the move would climb too far afterwards. The cost: a Godot 3 menu shows no items.
+- `anim_player` is dropped from every node, and only AnimationTree has it: a tree with one sets its `root_node` to a path made with unique names (`AnimationTree::_setup_animation_player`, `scene/animation/animation_tree.cpp`), which a document can lead above the preview. A preview's animation is inactive, so no picture changes.
+- An override loses `unique_id`: Godot looks a node it does not find by name up by that id, from the nearest instance or the root (`_find_node_by_id`, `packed_scene.cpp`), so it can land on the file's root. The cost: an override whose target was renamed or moved in its own scene is missing from the preview.
+- A node name that a path reads as something else (empty, `.`, `..`, a leading `%`, or holding `/` or `:`) is refused with GXC0121, in text and in a `_bundled`: Godot puts names unchecked into paths it makes itself (`BoneAttachment3D::_update_external_skeleton_cache`, `scene/3d/bone_attachment_3d.cpp`). The editor saves no such name.
+- A file root's empty name is allowed, since `PackedScene.pack` with `ResourceSaver.save` writes one for a root that was never named, and nothing makes a path through it.
+
+The allowing setting is `godot_xaml/preview_server/allow_scripts`. With scripts off, the strip covers the text's own scripts, every scene and text resource file the text or its files reference at any depth, and the script types of typed containers, and leaves no connection, no animation that plays, no translating RichTextLabel and no NodePath that leaves its scene. A file path inside a plain string is not judged yet (GXAML-301).
 
 A socket that hands text to an in-editor instantiate would otherwise run any `[Tool]` script class of the project, with the text choosing which and with which properties (a C# class without `[Tool]` is a placeholder in the editor; `modules/mono/csharp_script.h`, `is_tool`).
 
@@ -606,7 +634,7 @@ Godot answers some of these with an error and no scene (a property name or value
 
 A `_bundled` is stripped before the strip nulls references to removed scripts, and the stripped document is judged once more, so one whose `instance` or `base_scene` named a removed script is refused, not loaded with its connections.
 
-The stripped `_bundled` carries an empty `node_ids`, so Godot's recovery of a node whose parent vanished cannot reach a null parent. The cost: an override whose target was renamed in its own scene is missing from the preview.
+The stripped `_bundled` carries an empty `node_ids`, so Godot's recovery of a node whose parent vanished cannot reach a null parent. The cost: an override whose target was renamed or moved in its own scene is missing from the preview.
 
 **Text Godot reads differently.** The preview judges names, types and paths from the parsed document, asks Godot's C# API about them and has Godot load what `TscnWriter` writes, so text that changes between these would pass unjudged. A file holding such text is refused with GXC0121 before anything of it is judged (`XscnPreviewText`):
 

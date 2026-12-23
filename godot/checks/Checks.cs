@@ -416,6 +416,11 @@ public partial class Checks : Node
             ("C258", ABuiltPreviewShowsNoStatusIndicator),
             ("C259", AStripKeepsWhatOnlySharesAName),
             ("C260", AnAllowedPreviewKeepsThem),
+            // With scripts off, a NodePath that leads out of its own scene is emptied.
+            ("C267", AStripEmptiesANodesPathThatLeaves),
+            ("C268", AStripJudgesAPathOfUnknownBaseFromTheRoot),
+            ("C269", ABundledStripEmptiesAPathForItsNodeAlone),
+            ("C270", AnAllowedPreviewKeepsAPathThatLeaves),
             ("C28", ExtensionsSplitByType),
             ("C29", ReportsDependencies),
             ("C30", RenamesDependencies),
@@ -590,6 +595,7 @@ public partial class Checks : Node
             ("C253", AnAddedSunAndSkyHoldTheEditorsDefaults),
             ("C265", APreviewWithScriptsOffPausesEveryNode),
             ("C266", AScriptsOffPreviewPosesASkeleton),
+            ("C271", AScriptsOffPreviewMovesNoNodeAroundIt),
         ];
         DeleteFolder(SavesFolder);
         int total = checks.Length + frameChecks.Length + 2;

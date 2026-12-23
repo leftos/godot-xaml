@@ -13,7 +13,9 @@ namespace GodotXaml.Addon;
 /// code or keep processing, which the strip drops or overrides: a resource registered under a project path, which the
 /// editor's next scene save writes over the project's file; a native popup, dialog or menu; a window that blocks its
 /// parent's input; a tray icon; the XR server's scale; a camera; the shader globals; a VisualShader's preview values; sound;
-/// and a node's own process mode, an XRCamera3D's Always mode overridden to Inherit.
+/// a node's own process mode, an XRCamera3D's Always mode overridden to Inherit; an AnimationTree's anim_player, from which
+/// Godot sets its root_node to a path made with unique names; and a PopupMenu's old items, which would move a built node
+/// (<see cref="XscnPreviewPaths"/>).
 /// </summary>
 /// <remarks>
 /// The engine's side, 4.7.2 and 4.8:
@@ -40,6 +42,14 @@ namespace GodotXaml.Addon;
 /// <item>XRCamera3D sets its own process mode to Always in 4.8 (scene/3d/xr/xr_nodes.cpp:338), so a child whose mode is
 /// Inherit takes the camera as its process owner instead of the disabled viewport; writing process_mode Inherit lets the
 /// viewport's disabled mode reach both.</item>
+/// <item>An AnimationTree with an anim_player sets its own root_node to a path made with unique names as it enters the tree
+/// (scene/animation/animation_tree.cpp:1017-1019, 4.8 :1012-1022). A document can choose a unique node's owner so that
+/// this path leads above the preview. A preview's animation is inactive, so no picture changes.</item>
+/// <item>PopupMenu's items, its property of Godot 3, sets each item's submenu by a path and takes the submenus it had out of
+/// the menu (scene/gui/popup_menu.cpp:3356-3392, 3163-3176, 4.8 :3472-3509, 3279-3292); a submenu with no parent becomes a
+/// child of the menu that names it (:2400-2403, 4.8 :2511-2514), so a node and all below it can move up the tree. A path
+/// Godot made itself before the move, as BoneAttachment3D::_update_external_skeleton_cache does
+/// (scene/3d/bone_attachment_3d.cpp), would then climb too far.</item>
 /// </list>
 /// </remarks>
 internal static class XscnPreviewReach
@@ -48,6 +58,8 @@ internal static class XscnPreviewReach
     private const string VisibleProperty = "visible";
     private const string StatusIndicatorClass = "StatusIndicator";
     private const string FileDialogClass = "FileDialog";
+    private const string ItemsProperty = "items";
+    private const string PopupMenuClass = "PopupMenu";
 
     // ShaderGlobalsOverride's properties, one per shader global.
     private const string ShaderGlobalPrefix = "params/";
@@ -61,8 +73,8 @@ internal static class XscnPreviewReach
         "camera_is_active"
     );
 
-    // No core class but the one meant has a property of these names, apart from process_mode, which every node has, so they
-    // go from a node of any class.
+    // No core class but the one meant has a property of these names, apart from process_mode, which every node has,
+    // so they go from a node of any class.
     private static readonly ImmutableHashSet<string> NodeNames = ImmutableHashSet.Create(
         StringComparer.Ordinal,
         "force_native",
@@ -74,7 +86,8 @@ internal static class XscnPreviewReach
         "world_scale",
         "camera_is_active",
         "playing",
-        "process_mode"
+        "process_mode",
+        "anim_player"
     );
 
     // The classes whose autoplay starts a stream. An AnimatedSprite2D or AnimatedSprite3D has an autoplay too, and keeps it.
@@ -109,16 +122,25 @@ internal static class XscnPreviewReach
 
     /// <summary>Whether a node's property of the name stays, or its name in the node's node_paths.</summary>
     /// <param name="type">The class the node names, or null when it names none.</param>
+    /// <param name="instanced">Whether the node has an instance, a placeholder or a base scene, which says its class.</param>
     /// <param name="name">The property's name.</param>
     /// <returns>False for a property to drop.</returns>
-    internal static bool KeepsOnNode(string? type, string? name) =>
+    internal static bool KeepsOnNode(string? type, bool instanced, string? name) =>
         name switch
         {
             null => true,
             AutoplayProperty => !StreamPlayerClasses.Any(player => MayBe(type, player)),
-            VisibleProperty => !MayBe(type, StatusIndicatorClass) && !(MayBe(type, FileDialogClass) && Sandboxed()),
+            VisibleProperty => KeepsVisible(type),
+            ItemsProperty => KeepsItems(type, instanced),
             _ => !NodeNames.Contains(name) && !name.StartsWith(ShaderGlobalPrefix, StringComparison.Ordinal),
         };
+
+    private static bool KeepsVisible(string? type) => !MayBe(type, StatusIndicatorClass) && !(MayBe(type, FileDialogClass) && Sandboxed());
+
+    // An ItemList has an items property of its own (scene/gui/item_list.cpp:2286, 4.8 :2352). A node whose class
+    // another scene says may be a PopupMenu whatever class it names, and no value the strip writes later would put a moved
+    // node back.
+    private static bool KeepsItems(string? type, bool instanced) => type is not null && !instanced && !MayBe(type, PopupMenuClass);
 
     /// <summary>
     /// The values the strip writes after the node's own. A node that names no class has none: the scene that says its class

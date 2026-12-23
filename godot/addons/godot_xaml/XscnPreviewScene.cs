@@ -182,7 +182,10 @@ internal static class XscnPreviewScene
     /// property of the preview's nodes, and a translated message's [img] path loads a file. Each <c>_bundled</c> value is
     /// stripped so too (<see cref="XscnPreviewBundled"/>), and a resource file's
     /// <c>[resource]</c> properties as a sub-resource's are. A property that would act on the editor around the preview or
-    /// keep a node processing is dropped or overridden (<see cref="XscnPreviewReach"/>). Every other property stays: Godot sets each stored node
+    /// keep a node processing, or move a built node, is dropped or overridden (<see cref="XscnPreviewReach"/>). A
+    /// NodePath that leaves its own scene, or a String or StringName Godot turns into one, is emptied
+    /// (<see cref="XscnPreviewPaths"/>), and an override loses its <c>unique_id</c>, by which Godot could find the file's root
+    /// for it (<see cref="WithoutRecovery"/>). Every other property stays: Godot sets each stored node
     /// property with <c>node->set</c> and is silent on one the class lacks
     /// (packed_scene.cpp:372-383), so a script's exported values stay where the class has them. The scenes the document
     /// instances are stripped apart (<see cref="XscnPreviewInstances"/>).
@@ -250,38 +253,58 @@ internal static class XscnPreviewScene
                 [
                     .. document
                         .SubResources.Where(sub => !removedSubs.Contains(sub.Id))
-                        .Select(sub => sub with { Properties = Stripped(XscnPreviewBundled.Stilled(sub.Type, sub.Properties), removed) }),
+                        .Select(sub => sub with { Properties = StrippedResource(sub.Type, sub.Properties, removed) }),
                 ],
-                ResourceProperties = Stripped(XscnPreviewBundled.Stilled(document.Header.Type, document.ResourceProperties), removed),
+                ResourceProperties = StrippedResource(document.Header.Type, document.ResourceProperties, removed),
                 MainScene = StrippedScene(document.MainScene, removed),
             }
         );
     }
 
+    // A resource's properties with no script, nothing in a _bundled that runs, and no path that leaves the file's scene.
+    private static ImmutableArray<TscnProperty> StrippedResource(string? type, ImmutableArray<TscnProperty> properties, RemovedResources removed) =>
+        Stripped(XscnPreviewPaths.OfResource(type, XscnPreviewBundled.Stilled(type, properties)), removed);
+
+    // Whether Godot makes the node from this text: it has a class, or an instance the strip left.
+    private static bool Creates(TscnNode node) => node.Type is not null || node.Instance is not (null or GodotNull);
+
+    // An override without its unique id. Godot looks one it does not find by name up by that id, from the nearest instance
+    // above it or the root, that node included (scene/resources/packed_scene.cpp, _find_node_by_id), so its properties could
+    // land on the file's root, where a path that climbs once leaves the scene. By name Godot looks below the parent alone.
+    private static TscnNode WithoutRecovery(TscnNode node) =>
+        Creates(node) || node.InstancePlaceholder is not null ? node : node with { UniqueId = null };
+
     // The scene with no script: each node's script removed, its values and instance nulled where they name a removed
-    // resource and its animation stopped, no connection, and no tag field the model does not hold.
-    private static TscnScene StrippedScene(TscnScene scene, RemovedResources removed) =>
-        scene with
+    // resource, its paths that leave the scene emptied and its animation stopped, no connection, and no tag field the model
+    // does not hold.
+    private static TscnScene StrippedScene(TscnScene scene, RemovedResources removed)
+    {
+        // The text loader parses a node's instance= as a value too, a Resource() path loading as it is parsed.
+        ImmutableArray<TscnNode> nodes =
+        [
+            .. scene
+                .Nodes.Select(Stilled)
+                .Select(node => node with { Instance = node.Instance is { } instance ? Nulled(instance, removed) : null, Extra = [] })
+                .Select(WithoutRecovery),
+        ];
+        return scene with
         {
-            // The text loader parses a node's instance= as a value too, a Resource() path loading as it is parsed.
+            // The root is the node with no parent.
             Nodes =
             [
-                .. scene
-                    .Nodes.Select(Stilled)
-                    .Select(node =>
-                        node with
-                        {
-                            Properties = Stripped(node.Properties, removed),
-                            Instance = node.Instance is { } instance ? Nulled(instance, removed) : null,
-                            Extra = [],
-                        }
-                    ),
+                .. nodes.Select(node =>
+                    node with
+                    {
+                        Properties = Stripped(XscnPreviewPaths.OfNode(node, XscnPreviewPaths.DepthOf(isRoot: node.Parent is null)), removed),
+                    }
+                ),
             ],
             // A connection calls any method of a node, and some built-in ones load a file, scripts included
             // (Node::_duplicate, scene/main/node.cpp), so which nodes lost a script does not say which are safe.
             Connections = [],
             Editables = [.. scene.Editables.Select(editable => editable with { Extra = [] })],
         };
+    }
 
     /// <summary>What the strip does to the properties that make a node play an animation.</summary>
     internal enum Playback
@@ -398,7 +421,9 @@ internal static class XscnPreviewScene
         };
 
         bool Stays(string name, GodotValue? value) =>
-            Keeps(playback, name, value) && KeepsTranslation(node.Type, instanced, name, value) && XscnPreviewReach.KeepsOnNode(node.Type, name);
+            Keeps(playback, name, value)
+            && KeepsTranslation(node.Type, instanced, name, value)
+            && XscnPreviewReach.KeepsOnNode(node.Type, instanced, name);
     }
 
     // The document with no tag field the model does not hold in its header, ext_resources and sub_resources; the scene's

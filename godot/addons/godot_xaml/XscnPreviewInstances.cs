@@ -21,7 +21,8 @@ namespace GodotXaml.Addon;
 /// instance, is pointed at that scene's stripped copy too, and a placeholder whose scene cannot be stripped is refused, as is a
 /// built-in scene whose <c>_bundled</c> names a placeholder or cannot be read (<see cref="XscnPreviewBundled"/>), a
 /// document that would make a class Godot's own runtime does not define for its place or holds an <c>Object()</c> value
-/// (<see cref="XscnPreviewClasses"/>), and a document with text Godot would read back as other text (<see cref="XscnPreviewText"/>). A
+/// (<see cref="XscnPreviewClasses"/>), one with a node name that a path reads as something else
+/// (<see cref="XscnPreviewPaths.NameRefusals"/>), and a document with text Godot would read back as other text (<see cref="XscnPreviewText"/>). A
 /// <c>Resource()</c> value is loaded by its path, never a copy: one that names a script
 /// is made null, and one that names a file the preview would copy or refuse is refused. A referenced resource whose header
 /// type is a Script class is a script, never copied, and a script ext_resource is never copied. Disposing deletes the copies. Main
@@ -103,10 +104,10 @@ internal sealed class XscnPreviewInstances : IDisposable
         }
 
         // Before anything reads further, so no Object() value but a node's instance= is left to judge or strip.
-        string[] classRefusals = [.. XscnPreviewClasses.Refusals(document, location)];
-        if (classRefusals.Length > 0)
+        string[] refusals = [.. XscnPreviewClasses.Refusals(document, location), .. XscnPreviewPaths.NameRefusals(document, location)];
+        if (refusals.Length > 0)
         {
-            foreach (string message in classRefusals)
+            foreach (string message in refusals)
             {
                 Failed(location, message);
             }

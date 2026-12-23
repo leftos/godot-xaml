@@ -351,7 +351,11 @@ A `CameraTexture` is refused as well, `<location> holds a resource of class Came
 
 Every `Object(...)` value is refused too, since reading it makes an object: `<location> sets <property> to an Object(<class>) value, which makes an object as the text is read; …`, and in a connection's bound argument `<location> binds an Object(<class>) value to a connection, which makes an object as the text is read; …`. Godot saves one for metadata that holds a plain object. Remove the value or make it a resource, or allow scripts for the preview.
 
-A document refused for a class or an `Object(...)` value shows only those messages until they are fixed.
+With scripts off the preview also refuses a node name that a path reads as something else (empty, `.`, `..`, a leading `%`, or holding `/` or `:`), in the text and in every scene and text resource it references, a built-in scene's nodes included. The root of a scene may have an empty name.
+
+The message is `<location> holds a node named "<name>", which Godot reads as a path and not as a name, so the preview cannot tell where its paths lead; turn on godot_xaml/preview_server/allow_scripts to preview it`. The editor saves no such name, so rename the node, or allow scripts for the preview.
+
+A document refused for a class, an `Object(...)` value or a node name shows only those messages until they are fixed.
 
 A file holding text Godot reads differently from this tool gives `<location> holds text Godot reads differently from this tool, which the preview cannot check`: a string starting with U+FEFF or U+FFFE, a quote, backslash or line break in a header field such as a `type` or an `id`, or U+0007 or U+000B in a name, a path, a `StringName` or a `NodePath`.
 

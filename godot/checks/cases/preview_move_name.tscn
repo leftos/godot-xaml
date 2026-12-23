@@ -1,0 +1,16 @@
+[gd_scene format=3]
+
+[node name="Root" type="Node2D"]
+
+[node name="A" type="Node2D" parent="."]
+
+[node name="B" type="Node2D" parent="A"]
+
+[node name="D" type="Node2D" parent="A/B"]
+
+[node name="A" parent="."]
+name = &"Q"
+
+[node name="C" type="RemoteTransform2D" parent="A/B/D"]
+position = Vector2(50, 50)
+remote_path = NodePath("../../../../PreviewVictim")
