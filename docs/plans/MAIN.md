@@ -4,19 +4,18 @@
 
 ## Do first
 
-- [!] GXAML-304 Attach the language server zips to 0.6.1: Apple refuses the notarisation key · release vNext — Urgent · Agent tooling
+- [ ] GXAML-309 Find why Godot died at start with 0xC06D007F in a checks run · release vNext — Urgent · Godot addon
 
 ## Core format
 
 - [ ] GXAML-271 Map the conversion tests and shared test helpers in the Task Index
-- [ ] GXAML-290 Support Godot 4.8 fully · release vNext
+- [/] GXAML-290 Support Godot 4.8 fully · release vNext
   - [ ] GXAML-294 Remove the 4.8 betas' scene format, with one clear error for files that hold it · release vNext
-  - [ ] GXAML-295 Order the property families Godot 4.8 added on the way back to .tscn · release vNext
   - [ ] GXAML-296 Prove conversions on fixtures saved by Godot 4.8 stable · release vNext
   - [ ] GXAML-297 Build and check the addon on Godot 4.8 stable in every harness · release vNext
   - [ ] GXAML-298 Prove a 4.7 project moved to Godot 4.8 with godot-xaml installed · release vNext
   - [ ] GXAML-299 Say Godot 4.8 everywhere a user reads · release vNext
-  - [ ] GXAML-300 Preview: list 4.8's .stex as an image it can load · release vNext
+  - [ ] GXAML-308 Order an AnimationTree's node parameters on the way back to .tscn · release vNext
 
 ## Godot addon
 
@@ -36,17 +35,15 @@
 - [ ] GXAML-284 Split XscnSaveRoute.Save under the complexity limit
 - [ ] GXAML-301 Preview: a shader #include can load a project script with scripts off · release vNext
 - [ ] GXAML-302 Preview: RichTextLabel BBCode can load a scripted resource with scripts off · release vNext
-- [ ] GXAML-303 Preview: a kept signal connection can load a scripted scene with scripts off · release vNext
+- [ ] GXAML-307 Preview: keep a scripts-off document out of the editor around it · release vNext
+- [ ] GXAML-306 Preview: refuse editor-only and extension classes with scripts off · release vNext
 
 ## Agent tooling
 
-- [ ] GXAML-263 CLI: resolve input paths against the working-directory seam, not the process directory · release vNext
-- [ ] GXAML-281 CLI convert: SeedKeyOf takes the planned project root · release vNext
 - [ ] GXAML-291 CLI: StartupFiles reads project.godot past multi-line strings
 
 ## Editor support
 
-- [ ] GXAML-185 Language server: theme-override values and hover, and zero-valued flags members · release vNext
 - [ ] GXAML-183 Language server: completions of res:// paths, scene-instance tags and x:Connect values · release vNext
 - [ ] GXAML-15 VS Code extension over the language server
   - [ ] GXAML-225 VS Code extension: the language client launches the server
@@ -59,8 +56,6 @@
   - [ ] GXAML-232 Visual Studio extension: one VSIX with the win-x64 and win-arm64 servers embedded
   - [ ] GXAML-233 Visual Studio extension: publish to the Marketplace from the release, and the docs
 - [ ] GXAML-17 Visual Studio preview pane with click-to-select
-- [ ] GXAML-234 Language server: tag auto-close, matching-tag highlight and folding · release vNext
-- [ ] GXAML-245 Language server: completion offers x:Godot on a root element · release vNext
 - [ ] GXAML-276 Make the language server's design doc a durable subsystem doc
 
 ## Later
