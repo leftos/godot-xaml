@@ -1,6 +1,5 @@
 <Node
     xmlns:x="https://github.com/leftos/godot-xaml/format/1"
-    xmlns:cases="res://cases/"
     x:Godot="4.8"
     Name="Root"
     x:UniqueId="900974965">

@@ -76,7 +76,7 @@ A few integer properties carry an enum-style hint with no C# enum behind it, amo
 
 `String` and `StringName` values are the text itself. XML's own escapes apply ([below](#xml-quoting-and-escaping)); there are no others.
 
-A character XML 1.0 cannot hold, such as a NUL or a lone surrogate, cannot sit in an attribute. A string holding one is written with [`x:Prop`](README.md#xprop), as Godot value text with a `\uXXXX` escape.
+A character XML 1.0 cannot hold, such as a NUL, cannot sit in an attribute. A string or a file's path holding one is written with [`x:Prop`](README.md#xprop), as Godot value text with a `\uXXXX` escape. A lone surrogate has no escape, so the write fails.
 
 ## Godot value text
 

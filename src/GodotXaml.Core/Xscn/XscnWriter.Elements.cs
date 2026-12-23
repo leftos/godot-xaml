@@ -27,6 +27,9 @@ public static partial class XscnWriter
         // Each scene namespace's prefix as written: its own, or a free one when it is the format's.
         private readonly FrozenDictionary<string, string> prefixes = WrittenPrefixes(document.Namespaces);
 
+        // The scene namespace prefixes the tags written use, as written; the root declares only these.
+        private readonly HashSet<string> usedPrefixes = new(StringComparer.Ordinal);
+
         /// <summary>The root's leading comments, then the root.</summary>
         public IEnumerable<XmlItem> DocumentItems()
         {
@@ -107,13 +110,8 @@ public static partial class XscnWriter
             reserved.UnionWith(properties.Select(p => p.Attribute?.Name).OfType<string>());
             (List<XmlAttr> signals, List<XscnConnection> connects) = SplitConnections(element, cls, reserved);
             bool childrenInContainer = cls is not null && metadata.Inherits(cls, "Container");
-            List<XmlAttr> attributes =
-            [
-                .. RootAttributes(isRoot),
-                .. head,
-                .. OrderedAttributes(properties, signals),
-                .. FormatAttributes(element, tag),
-            ];
+            // The content comes first so the root's declarations know every tag written beneath it, its tables and embedded
+            // scenes included.
             List<XmlItem> content =
             [
                 .. RootTables(isRoot),
@@ -121,6 +119,13 @@ public static partial class XscnWriter
                 .. connects.SelectMany(c => (IEnumerable<XmlItem>)[.. Comments(c.LeadingComments), ConnectTag(cls, c)]),
                 .. element.Children.SelectMany(c => (IEnumerable<XmlItem>)[.. Comments(c.LeadingComments), NodeTag(c, false, childrenInContainer)]),
                 .. Comments(element.TrailingComments),
+            ];
+            List<XmlAttr> attributes =
+            [
+                .. RootAttributes(isRoot),
+                .. head,
+                .. OrderedAttributes(properties, signals),
+                .. FormatAttributes(element, tag),
             ];
             return new XmlTag(tag, attributes, content);
         }
@@ -134,7 +139,7 @@ public static partial class XscnWriter
                 new PropertyOwner(tag, ClassOf(resource.Type), ResourceReserved, false, false, false)
             );
             List<XmlAttr> key = resource.Key is { } value ? [new XmlAttr(FormatPrefix + ":Key", value)] : [];
-            List<XmlAttr> attributes = [.. RootAttributes(isRoot), .. key, .. OrderedAttributes(properties, [])];
+            // As for a node, the content is built first so the root declares only the namespaces its scene root uses.
             List<XmlItem> content =
             [
                 .. RootTables(isRoot),
@@ -142,6 +147,7 @@ public static partial class XscnWriter
                 .. SceneRootItems(resource),
                 .. Comments(resource.TrailingComments),
             ];
+            List<XmlAttr> attributes = [.. RootAttributes(isRoot), .. key, .. OrderedAttributes(properties, [])];
             return new XmlTag(tag, attributes, content);
         }
 
@@ -192,7 +198,14 @@ public static partial class XscnWriter
             int dot = file.LastIndexOf('.');
             string local = dot > 0 ? file[..dot] : file;
             XscnNamespace? scope = document.Namespaces.FirstOrDefault(n => n.Folder == folder);
-            return scope is not null && IsTagName(local) && RecoveredPath(folder + local) == path ? prefixes[scope.Prefix] + ":" + local : null;
+            if (scope is null || !IsTagName(local) || RecoveredPath(folder + local) != path)
+            {
+                return null;
+            }
+
+            string prefix = prefixes[scope.Prefix];
+            usedPrefixes.Add(prefix);
+            return prefix + ":" + local;
         }
 
         // A tag's local name is an XML name without a '.', which would make it a property element.
@@ -202,15 +215,17 @@ public static partial class XscnWriter
         // The path the reader gives a scene tag: the first uid path with the tag's stem and an extension, else .xscn.
         private string RecoveredPath(string stem) => uidPaths.FirstOrDefault(p => XscnTreeReader.IsStemOf(stem, p)) ?? stem + ".xscn";
 
-        // The root's own attributes, before the node's or the resource's: xmlns:x, the scene namespaces, then x:Godot with
-        // the version of the metadata this writes with (not the document's marker). The marker is a file-level attribute,
-        // so it sits with the namespace declarations rather than with the x: attributes after the properties.
+        // The root's own attributes, before the node's or the resource's: xmlns:x, the scene namespaces a tag uses, then
+        // x:Godot with the version of the metadata this writes with (not the document's marker). The marker is a file-level
+        // attribute, so it sits with the namespace declarations rather than with the x: attributes after the properties.
         private IEnumerable<XmlAttr> RootAttributes(bool isRoot) =>
             isRoot
                 ?
                 [
                     new XmlAttr("xmlns:" + FormatPrefix, XscnParser.FormatNamespace),
-                    .. document.Namespaces.Select(n => new XmlAttr("xmlns:" + prefixes[n.Prefix], n.Folder)),
+                    .. document
+                        .Namespaces.Where(n => usedPrefixes.Contains(prefixes[n.Prefix]))
+                        .Select(n => new XmlAttr("xmlns:" + prefixes[n.Prefix], n.Folder)),
                     new XmlAttr(FormatPrefix + ":" + XscnFormatVocabulary.Godot, metadata.Version),
                 ]
                 : [];

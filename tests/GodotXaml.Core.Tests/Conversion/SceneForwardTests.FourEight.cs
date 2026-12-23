@@ -384,7 +384,29 @@ public sealed partial class SceneForwardTests
         Assert.Empty(result.Issues);
         Assert.Equal(XscnDocumentKind.Resource, result.Document.Kind);
         Assert.Equal([("lib", "res://lib/")], result.Document.Namespaces.Select(ns => (ns.Prefix, ns.Folder)));
-        Assert.Contains("<lib:part Name=\"Part\"", XscnWriter.Write(result.Document, Metadata48), StringComparison.Ordinal);
+        string written = XscnWriter.Write(result.Document, Metadata48);
+        Assert.Contains("xmlns:lib=\"res://lib/\"", written, StringComparison.Ordinal);
+        Assert.Contains("<lib:part Name=\"Part\"", written, StringComparison.Ordinal);
+    }
+
+    // A root PackedScene .xres holds its own scene root, so the resource root declares the namespace of the instance its
+    // scene root names with no embedded scene between them.
+    [Fact]
+    public void ARootPackedScenesInstanceGetsItsFoldersNamespace()
+    {
+        string text = $$"""
+            <PackedScene
+                xmlns:x="{{XscnParser.FormatNamespace}}"
+                xmlns:lib="res://lib/"
+                x:Godot="4.8">
+              <lib:part Name="Part" />
+            </PackedScene>
+
+            """;
+        XscnParseResult parsed = XscnParser.Parse(text, XscnDocumentKind.Resource, Metadata48);
+
+        Assert.Empty(parsed.Diagnostics);
+        Assert.Equal(text, XscnWriter.Write(parsed.Document, Metadata48));
     }
 
     // Two folders with one last segment: the main tree's takes the plain prefix although the embedded scene's node comes

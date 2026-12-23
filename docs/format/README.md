@@ -235,7 +235,7 @@ A scene's or resource's own uid is not in the file. It lives in the `.uid` sidec
 
 An instance of another scene is an element too, written in one of two forms.
 
-**A scene namespace** maps a folder to a prefix on the root. A scene in that folder is then a tag whose local name is the file's base name:
+**A scene namespace** maps a folder to a prefix on the root. A scene in that folder is then a tag whose local name is the file's base name. The writer declares only the namespaces a written tag uses, so a declaration no tag uses, one written by hand included, is dropped on the next save:
 
 ```xml xscn canonical
 <Control
@@ -418,7 +418,7 @@ Unprefixed attributes the format reserves:
 - a slash-named key that is not an XML name (`metadata/odd key`);
 - a script property whose name matches an engine property's C# name on the class;
 - a value whose compact text would not read back as itself;
-- a string holding a character XML 1.0 cannot hold, written with a `\uXXXX` escape;
+- a string or a file's path holding a character XML 1.0 cannot hold, written with a `\uXXXX` escape (the path only when no `x:Uids` entry names the file, since an entry holds it as plain text and the write fails);
 - a property set twice, or one with a comment before it.
 
 ```xml xscn
@@ -492,7 +492,7 @@ Every save, by the editor or by `godot-xaml format`, writes one fixed layout, so
 - **Indentation:** elements indent two spaces, with no blank lines.
 - **Start tags:** a start tag stays on one line when it fits in 100 columns. Otherwise the tag name stands alone, and each attribute goes on its own line, indented four spaces past the tag.
 - **Attribute order:**
-  1. the namespace declarations, on the root: `xmlns:x`, then the scene namespaces, then `x:Godot` ([The Godot marker](#the-godot-marker));
+  1. the namespace declarations, on the root: `xmlns:x`, then the scene namespaces a tag uses, then `x:Godot` ([The Godot marker](#the-godot-marker));
   2. `Name`, then `Scene` on `x:Instance`, or `Path` on `x:Override`;
   3. `Script`;
   4. every property and signal attribute, in ordinal order of its name;

@@ -73,11 +73,7 @@ public sealed class XscnWriterTests
 
         Assert.Equal(
             $"""
-            <Control
-                {X}
-                xmlns:c="res://ui/"
-                x:Godot="4.7"
-                Name="Root">
+            <Control {X} x:Godot="4.7" Name="Root">
               <Label Name="A" />
             </Control>
 
@@ -85,6 +81,72 @@ public sealed class XscnWriterTests
             XscnWriter.Write(scene.Document, Real)
         );
         Assert.Equal($"<Gradient {X} x:Godot=\"4.7\" />\n", XscnWriter.Write(resource.Document, Real));
+    }
+
+    // A declaration no tag uses is dropped, as the canonical form keeps no spelling of the file's own.
+    [Fact]
+    public void ASceneNamespaceNoTagUsesIsNotWritten() =>
+        Assert.Equal(
+            $"""
+            <Control {X} x:Godot="4.7" Name="Root">
+              <x:Instance Name="M" Scene="res://m.tscn" />
+            </Control>
+
+            """,
+            Rewrite($"""<Control {X} xmlns:res="res://" x:Godot="4.7" Name="Root"><x:Instance Name="M" Scene="res://m.tscn" /></Control>""")
+        );
+
+    [Fact]
+    public void AHandDeclaredSceneNamespaceNoTagUsesIsNotWritten() =>
+        Assert.Equal(
+            $"""
+            <Control {X} x:Godot="4.7" Name="Root">
+              <Label Name="L" />
+            </Control>
+
+            """,
+            Rewrite($"""<Control {X} xmlns:ui="res://ui/" Name="Root"><Label Name="L" /></Control>""")
+        );
+
+    // A tag inside x:Resources or an embedded scene is still a tag the prefix is declared for.
+    [Fact]
+    public void ASceneNamespaceOnlyUsedInsideXResourcesOrAnEmbeddedSceneIsWritten()
+    {
+        string resources = $"""
+            <Node3D
+                {X}
+                xmlns:ui="res://ui/"
+                x:Godot="4.8"
+                Name="Root">
+              <x:Resources>
+                <PackedScene x:Key="Inner">
+                  <Node2D Name="InnerRoot">
+                    <ui:Modal Name="M" />
+                  </Node2D>
+                </PackedScene>
+              </x:Resources>
+            </Node3D>
+
+            """;
+        string embedded = $"""
+            <Node
+                {X}
+                xmlns:ui="res://ui/"
+                x:Godot="4.8"
+                Name="Root">
+              <Node.Metadata.inner>
+                <PackedScene>
+                  <Node2D Name="InnerRoot">
+                    <ui:Modal Name="M" />
+                  </Node2D>
+                </PackedScene>
+              </Node.Metadata.inner>
+            </Node>
+
+            """;
+
+        Assert.Equal(resources, Rewrite48(resources));
+        Assert.Equal(embedded, Rewrite48(embedded));
     }
 
     [Fact]

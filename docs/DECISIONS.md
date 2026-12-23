@@ -238,7 +238,7 @@ Only a sub-resource the saved file owns pairs by id, because Godot's text saver 
 
 When an id pairs, the original keeps the key and a value-equal duplicate takes `Type1`; a resource whose type changed under the same id gets a new key; a keyed entry used once goes inline and drops its key, which no duplicate then takes.
 
-The first save of a hand-written file writes it in this canonical form, with no attempt to keep the file's own spelling: an instance written `x:Instance` becomes its scene's namespace tag, and a relative reference is written as its `res://` path, since loading resolves it before Godot sees the scene. Comments still carry.
+The first save of a hand-written file writes it in this canonical form, with no attempt to keep the file's own spelling: an instance written `x:Instance` becomes its scene's namespace tag, and a relative reference is written as its `res://` path, since loading resolves it before Godot sees the scene. A scene namespace no tag uses is not written (the owner's ruling). Comments still carry.
 
 A file's id state is kept: when the file being replaced has no `x:Uids` table the save writes none, and when none of its nodes has an `x:UniqueId` the save writes none, so a tool's one-attribute edit (godot-mcp's `attach_script`) diffs as that attribute. Godot mints a `unique_id` for every node it packs (`PackedScene::pack`), so the save drops them on the way back. A file in which some nodes carry an id is written with an id on every node.
 
@@ -262,7 +262,7 @@ Choices the format rulings above leave to the core, made by the orchestrator whi
 - **Tags** are the C# class names (`CpuParticles2D`), following "XAML syntax with C# names".
 - **Script properties** keep their stored name verbatim (`rowScene`); one that collides with an engine property's C# name uses `x:Prop`.
 - **The `x:` namespace** is `https://github.com/leftos/godot-xaml/format/1`, which doubles as the format version. There is no default `xmlns`: unprefixed tags are Godot classes.
-- **Scene namespaces.** The project root folder is `xmlns:res="res://"`. A tag's file extension comes from the matching `<x:Uids>` path, else `.xscn`. A file name that is not an XML name uses `<x:Instance Scene="res://…">`. Namespace declarations sit only on the root.
+- **Scene namespaces.** The project root folder is `xmlns:res="res://"`. A tag's file extension comes from the matching `<x:Uids>` path, else `.xscn`. A file name that is not an XML name uses `<x:Instance Scene="res://…">`. Namespace declarations sit only on the root, and the writer declares only those a written tag uses, one declared by hand included (the owner's ruling).
 - **Diagnostics** live in `GodotXaml.Core.Diagnostics`: stable `GX` codes, UTF-16 offsets, a line map giving 0-based positions for the language server and 1-based ones for the loader. Any error fails a Godot load.
 - **Unknown elements.** An unknown class tag (a GDExtension class) is kept as a node of unknown type with a warning. An unknown `x:` element or attribute is an error and is not kept.
 - **A getter's type wins.**
@@ -296,7 +296,7 @@ Choices the format rulings above leave to the core, made by the orchestrator whi
 - **Signal attributes on write.** A connection is a signal attribute only in the simple case (scene root receiver, Persist only, no binds) and in a leading run that keeps call order; any other connection is `x:Connect`.
 - **Writer `x:Prop`.** A property whose attribute name would read back as something else, is taken, has comments or repeats a name is written as `x:Prop`; once a name is written as an element, all properties of that name are.
 - **Prefix clash.** A scene namespace whose prefix is `x` is written as `x1`, `x2`, and so on.
-- **Characters XML 1.0 cannot hold.** A string with one is written as `x:Prop` with `\uXXXX` escapes, binds included; group and node-path names fall back to escaped array text. A plain-text field (a name, a path) with one throws `ArgumentException`, and a lone surrogate anywhere throws.
+- **Characters XML 1.0 cannot hold.** A string with one is written as `x:Prop` with `\uXXXX` escapes, binds included; group and node-path names fall back to escaped array text. A property's file path with one is written as `x:Prop` too. A plain-text field (a name, a path) with one throws `ArgumentException`, and a lone surrogate anywhere throws.
 - **Writer comments.** A carriage return in a comment becomes LF. An empty table that has comments is still written.
 - **Malformed structure.** A duplicate attribute is `GX0113` (the first is kept), a scene-prefixed attribute `GX0114`, a second table `GX0115`, and a class tag that is not a Resource where a resource goes (a property element, an `x:Resources` entry, an `.xres` root) `GX0117`, the element still read. `Name=""` and `Name="%"` are `GX0104`.
 
