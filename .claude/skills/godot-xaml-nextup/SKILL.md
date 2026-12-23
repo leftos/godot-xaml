@@ -10,6 +10,14 @@ The generic loop is the user-level `nextup` skill; this file supplies only what 
 siblings: none
 linear: godot-xaml
 
+## Watch armed at every start
+
+Every start invokes the `monitor-inbox` skill as soon as this profile is loaded, before anything else in `nextup`'s step 0, and keeps its Monitor armed for the whole run. It is not a pre-loop hook: a quick start arms it too. A request it brings is worked when it arrives, ahead of the queue, not only booked, unless the release fence keeps it out.
+
+This profile names no release step, so a Ship there ends at the push: cutting a version stays with the `prepare-release` skill, when the owner asks.
+
+At a context pause, `nextup`'s checkpoint handoff takes the place of the `/handoff monitor-inbox` that skill names.
+
 ## Plan and tracker
 
 - The plan lives in Linear: every task is a Linear issue in team GXAML, per `~/.claude/docs/plan-operations.md`; `docs/plans/MAIN.md` is its generated snapshot, never edited by hand. Project order, which is the order the queue is worked: `Spike`, `Core format`, `Godot addon`, `Agent tooling`, `Editor support`, `Later`, `Backlog`.
