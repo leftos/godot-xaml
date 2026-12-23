@@ -502,11 +502,12 @@ internal static class ReferenceScan
 
     // Every accepted file under the root, in one order on every OS, leaving out the one folder given by full path. A
     // folder Godot leaves out of its file system is skipped: a hidden one, one holding .gdignore, and one holding its
-    // own project.godot, a nested project. So is a .NET project's build output, its bin and obj.
+    // own project.godot, a nested project. So is the project's visible data folder, godot directly under the root, which
+    // Godot fills itself, and a .NET project's build output, its bin and obj.
     private static List<string> Files(string root, string? excluded, TextWriter error)
     {
         List<string> found = [];
-        Walk(root, found, new WalkRule(Accepted, Excluded: excluded, SkipLinks: false), error);
+        Walk(root, found, new WalkRule(Accepted, Excluded: excluded, VisibleDataFolder(root), SkipLinks: false), error);
         found.Sort(StringComparer.Ordinal);
         return found;
     }
@@ -514,7 +515,8 @@ internal static class ReferenceScan
     /// <summary>
     /// Every file under a project root with one of the given extensions, by the folder rule of the scan's own walk, ordered
     /// by its path under the root with '/' as the separator, compared ordinal. A folder that is a link or a junction is not
-    /// entered, so a run never works on files outside the project.
+    /// entered, so a run never works on files outside the project. Neither is <c>godot</c> directly under the root when the
+    /// project's settings make it the data folder; one deeper down is walked.
     /// </summary>
     /// <param name="root">The project root's full path.</param>
     /// <param name="extensions">The extensions to find, each with its leading dot, matched case-insensitively.</param>
@@ -525,10 +527,22 @@ internal static class ReferenceScan
     {
         List<string> found = [];
         string? addons = skipAddons ? Path.GetFullPath(Path.Combine(root, "addons")) : null;
-        var rule = new WalkRule(path => extensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase), addons, SkipLinks: true);
+        var rule = new WalkRule(
+            path => extensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase),
+            addons,
+            VisibleDataFolder(root),
+            SkipLinks: true
+        );
         bool read = Walk(root, found, rule, error);
         return read ? [.. found.OrderBy(path => Path.GetRelativePath(root, path).Replace('\\', '/'), StringComparer.Ordinal)] : null;
     }
+
+    // The full path of the project's data folder when its settings make it visible, else null: the walk already skips the
+    // hidden one by its dot, and a folder named godot is then the user's own.
+    private static string? VisibleDataFolder(string root) =>
+        GlobalClassCache.DataFolderOf(root) == GlobalClassCache.VisibleFolder
+            ? Path.GetFullPath(Path.Combine(root, GlobalClassCache.VisibleFolder))
+            : null;
 
     // Whether every folder was read; a folder that cannot be is reported and the walk goes on with the rest.
     private static bool Walk(string folder, List<string> found, WalkRule rule, TextWriter error)
@@ -563,13 +577,16 @@ internal static class ReferenceScan
         return false;
     }
 
-    // Which files a walk keeps, the one folder it leaves out by full path, and whether it leaves out links and junctions.
-    // Only a folder with a link target counts: another reparse point, such as a cloud folder, is walked.
-    private sealed record WalkRule(Func<string, bool> Accept, string? Excluded, bool SkipLinks)
+    // Which files a walk keeps, the two folders it leaves out by full path, the caller's and the project's visible data
+    // folder, each null when there is none, and whether it leaves out links and junctions. Only a folder with a link
+    // target counts: another reparse point, such as a cloud folder, is walked.
+    private sealed record WalkRule(Func<string, bool> Accept, string? Excluded, string? DataFolder, bool SkipLinks)
     {
         public bool Leaves(string folder) =>
-            (Excluded is not null && InputFiles.PathComparer.Equals(Path.GetFullPath(folder), Excluded))
-            || (SkipLinks && new DirectoryInfo(folder).LinkTarget is not null);
+            IsFolder(folder, Excluded) || IsFolder(folder, DataFolder) || (SkipLinks && new DirectoryInfo(folder).LinkTarget is not null);
+
+        private static bool IsFolder(string folder, string? fullPath) =>
+            fullPath is not null && InputFiles.PathComparer.Equals(Path.GetFullPath(folder), fullPath);
     }
 
     private static bool Accepted(string path) =>

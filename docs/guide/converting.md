@@ -31,7 +31,7 @@ What the run guarantees:
 
   Git ignores the backup when that folder is inside a repository. The tool never deletes a backup, so they pile up until you delete them. A project with no folder above it (a drive root) is backed up inside itself. Pass `--nobackup` to skip it, for example when the project is in git.
 - **What it skips.** It never touches:
-  - the project's top-level `addons/` and `.godot/`;
+  - the project's top-level `addons/` and `.godot/`, and its top-level `godot/` when the project sets `application/config/use_hidden_project_data_directory=false` (Godot's data folder then);
   - folders whose names start with `.`, and folders holding a `.gdignore`;
   - nested projects;
   - the `bin` and `obj` folders beside a `.csproj`;

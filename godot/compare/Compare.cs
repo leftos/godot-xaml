@@ -22,8 +22,9 @@ namespace GodotXaml.Addon.Compare;
 /// <para>
 /// With the user argument <c>--dump-tree=&lt;absolute folder&gt;</c> it dumps a whole project instead, for
 /// <c>godot/compare-project.ps1</c>: every <c>.tscn</c>, <c>.xscn</c>, <c>.tres</c> and <c>.xres</c> under <c>res://</c>
-/// (but <c>res://addons</c>, dot folders, folders holding a <c>.gdignore</c> or their own <c>project.godot</c>,
-/// <c>bin</c> and <c>obj</c> beside a <c>.csproj</c>, links and this scene's own folder) is written to
+/// (but <c>res://addons</c>, <c>res://godot</c> when the project's settings make it the data folder, dot folders,
+/// folders holding a <c>.gdignore</c> or their own <c>project.godot</c>, <c>bin</c> and <c>obj</c> beside a
+/// <c>.csproj</c>, links and this scene's own folder) is written to
 /// <c>&lt;folder&gt;/&lt;relative path without extension&gt;.scene.dump</c> or <c>.resource.dump</c>, with a
 /// <c>DUMP &lt;relative path&gt; OK</c> or <c>DUMP &lt;relative path&gt; FAIL &lt;reason&gt;</c> line per file, then
 /// <c>DUMPED &lt;ok&gt;/&lt;total&gt;</c>. A second file with the same dump path fails as
@@ -186,12 +187,20 @@ public partial class Compare : Node
         }
     }
 
-    // The folders the walk leaves out: res://addons, dot folders, folders holding a .gdignore and the Compare scene's own.
+    // The folders the walk leaves out: res://addons, the visible data folder, dot folders, folders holding a .gdignore and
+    // the Compare scene's own.
     private static bool WalkSkips(string folder, string name, string compareFolder) =>
         name.StartsWith('.')
         || string.Equals(folder, ResRoot + "addons", StringComparison.Ordinal)
         || string.Equals(folder, compareFolder, StringComparison.Ordinal)
+        || IsVisibleDataFolder(folder)
         || Godot.FileAccess.FileExists(folder + "/.gdignore");
+
+    // Whether a folder is the data folder Godot fills itself, which it names godot instead of .godot when the project turns
+    // the hidden one off (project_settings.cpp:885-886); any other folder named godot is the user's own.
+    private static bool IsVisibleDataFolder(string folder) =>
+        string.Equals(folder, ResRoot + "godot", StringComparison.Ordinal)
+        && !ProjectSettings.GetSetting("application/config/use_hidden_project_data_directory", true).AsBool();
 
     // The folders that are not this project's own files, skipped as the CLI's convert walk and Godot's scan skip them: a
     // folder holding its own project.godot, bin and obj beside a .csproj, and a link or junction.

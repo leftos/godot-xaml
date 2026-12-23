@@ -11,7 +11,7 @@ namespace GodotXaml.Cli;
 internal static class GlobalClassCache
 {
     private const string HiddenFolder = ".godot";
-    private const string VisibleFolder = "godot";
+    internal const string VisibleFolder = "godot";
     private const string SettingsFileName = "project.godot";
     private const string FileName = "global_script_class_cache.cfg";
     private const string ListKey = "list=";
@@ -62,8 +62,9 @@ internal static class GlobalClassCache
     // Godot names the data folder `godot` instead of `.godot` when the project sets
     // application/config/use_hidden_project_data_directory=false (project_settings.cpp:885-886), reading that setting
     // after its own load. A project.godot that cannot be read counts as hidden, as Godot's default does: the core's
-    // GXC0106 already reports a cache this reader cannot find.
-    private static string DataFolderOf(string root)
+    // GXC0106 already reports a cache this reader cannot find, and a project walk (ReferenceScan) then enters a godot
+    // folder under the root as the user's own.
+    internal static string DataFolderOf(string root)
     {
         try
         {

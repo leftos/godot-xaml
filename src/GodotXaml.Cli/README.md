@@ -82,7 +82,7 @@ Files are grouped by their nearest `project.godot`, and a reference is rewritten
 
 A reference to a converted file from a scene or resource the run does not write — including a source it refused or could not convert — is left as it is and warned about, with its file, line and column (`warning GXP0002`). The message says whether the reference carries a uid of its own — an `ext_resource`'s `uid` attribute, an `.xscn` or `.xres` `<x:Uids>` entry for its path, or a `uid://` in the same `Resource(…)` call — which keeps the reference resolving once the source is removed.
 
-A folder holding its own `project.godot` is another project, and a folder whose name starts with `.` or that holds a `.gdignore` is not part of the project's resources; none of them is scanned. Nor are the `bin` and `obj` folders directly beside a `.csproj`, for any file kind.
+A folder holding its own `project.godot` is another project, and a folder whose name starts with `.` or that holds a `.gdignore` is not part of the project's resources; none of them is scanned. Nor is `godot/` directly under the root when the project sets `application/config/use_hidden_project_data_directory=false`, since it is then Godot's data folder. Nor are the `bin` and `obj` folders directly beside a `.csproj`, for any file kind.
 
 The project's `.gd` and `.cs` scripts and its `project.godot` are scanned too, and never written. A string literal that is exactly a converted path is warned about (`warning GXP0002`): `refers to res://ui/button.tscn, which this run converts to res://ui/button.xscn; no uid on this reference; it breaks once the source is removed`.
 
@@ -112,7 +112,9 @@ The exit code is 0 when every file converted, 1 when one had an error or was ref
 
 `--project <root>` converts every `.tscn` and `.tres` under the root to `.xscn` and `.xres`, or with `--back` every `.xscn` and `.xres` to `.tscn` and `.tres`, rewriting references the same way both ways. It takes no paths, and `--back` and `--nobackup` are valid only with it. Unlike a plain run, it also edits the scripts and `project.godot`, and removes the originals.
 
-The walk skips `<root>/addons` (the root's own only; there is no flag to include it), `.godot/` and every other folder whose name starts with `.`, every folder holding a `.gdignore`, a folder with its own `project.godot`, `bin` and `obj` beside a `.csproj`, and folder links and junctions. The script walk that edits files skips the same folders. The warning scan that follows still reads scripts and scenes under addons/ and in linked folders, so it can warn about a file the run never edits.
+The walk skips `<root>/addons` (the root's own only; there is no flag to include it), `.godot/` and every other folder whose name starts with `.`, `godot/` directly under the root when the project sets `application/config/use_hidden_project_data_directory=false`, every folder holding a `.gdignore`, a folder with its own `project.godot`, `bin` and `obj` beside a `.csproj`, and folder links and junctions.
+
+The script walk that edits files skips the same folders. The warning scan that follows still reads scripts and scenes under addons/ and in linked folders, so it can warn about a file the run never edits.
 
 A forward run leaves as text the files Godot loads before any addon exists, since it has no loader for `.xscn` or `.xres` yet. Those are the files named by the settings `gui/theme/custom`, `gui/theme/custom_font`, `audio/buses/default_bus_layout`, `display/mouse_cursor/custom_image`, `rendering/environment/defaults/default_environment` and `internationalization/locale/translations`.
 

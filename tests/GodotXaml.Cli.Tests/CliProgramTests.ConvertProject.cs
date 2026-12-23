@@ -108,6 +108,49 @@ public sealed partial class CliProgramTests
     }
 
     [Fact]
+    public void ProjectSkipsAVisibleDataFolder()
+    {
+        Write("project.godot", VisibleDataFolderProject);
+        string cached = Write("godot/imported/cached.tscn", ButtonScene);
+        const string Script = "var p = \"res://main.tscn\"\n";
+        string gd = Write("godot/mono/temp/g.gd", Script);
+        string main = Write("main.tscn", ButtonScene);
+
+        RunResult run = RunProject();
+
+        Assert.Equal(0, run.ExitCode);
+        Assert.True(File.Exists(cached));
+        Assert.False(File.Exists(Path.ChangeExtension(cached, ".xscn")));
+        Assert.Equal(Script, File.ReadAllText(gd));
+        Assert.DoesNotContain(run.Lines, line => line.StartsWith(gd, StringComparison.Ordinal));
+        Assert.True(File.Exists(Path.ChangeExtension(main, ".xscn")));
+    }
+
+    [Fact]
+    public void ProjectConvertsADeepGodotFolderBesideAVisibleDataFolder()
+    {
+        Write("project.godot", VisibleDataFolderProject);
+        string scene = Write("sub/godot/a.tscn", ButtonScene);
+
+        RunResult run = RunProject();
+
+        Assert.Equal(0, run.ExitCode);
+        Assert.True(File.Exists(Path.ChangeExtension(scene, ".xscn")));
+    }
+
+    [Fact]
+    public void ProjectConvertsAGodotFolderWhenTheDataFolderIsHidden()
+    {
+        Write("project.godot", Project);
+        string scene = Write("godot/a.tscn", ButtonScene);
+
+        RunResult run = RunProject();
+
+        Assert.Equal(0, run.ExitCode);
+        Assert.True(File.Exists(Path.ChangeExtension(scene, ".xscn")));
+    }
+
+    [Fact]
     public void ProjectSaysAddonsAreNotEdited()
     {
         Write("project.godot", Project);

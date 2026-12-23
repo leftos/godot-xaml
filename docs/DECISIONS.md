@@ -351,7 +351,7 @@ From the first release, every repo that uses godot-xaml files each friction (a c
 
 `godot-xaml convert --project <root>` converts both ways: forward (`.tscn`/`.tres` to `.xscn`/`.xres`) by default, and back with `--back`, each rewriting references, scripts and `project.godot` the same way.
 
-It skips `addons/` (third-party addon scenes stay as they are, and references to them are left alone), `.godot/`, every folder whose name starts with `.`, and every folder holding a `.gdignore` file. There is no flag to include `addons/`.
+It skips `addons/` (third-party addon scenes stay as they are, and references to them are left alone), `.godot/`, `godot/` directly under the root when the project sets `application/config/use_hidden_project_data_directory=false` (Godot then names its data folder `godot`), every folder whose name starts with `.`, and every folder holding a `.gdignore` file. There is no flag to include `addons/`.
 
 It always backs up what it removes or edits, unless the user passes `--nobackup`. The backup is a folder beside the project (under the project's parent, so no scan of the project finds the copies), not the Recycle Bin, since the bin cannot meet "always": Windows silently deletes a file it cannot recycle and other systems have no bin.
 
