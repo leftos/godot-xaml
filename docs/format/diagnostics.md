@@ -1,6 +1,6 @@
 # Diagnostics
 
-Every error and warning godot-xaml reports, by code. A code never changes meaning once released.
+Every error and warning godot-xaml reports, by code. A code never changes meaning once released. GX0123 and GXC0123 are retired and are not used again.
 
 | Prefix | Who reports it |
 |---|---|
@@ -174,10 +174,6 @@ To move the nodes out of a `PackedScene`:
 3. Remove the `PackedScene` element, or its `x:Resources` entry.
 
 A `PackedScene` with only properties, such as `_bundled`, is not this format and stays valid.
-
-### GX0123 Second x:Scene
-
-No longer raised: an `x:Scene` element is reported as [GX0122](#gx0122-48-beta-scene-format).
 
 ### GX0124 Unknown property
 
@@ -372,10 +368,6 @@ A `Resource("…")` value in a referenced `.tscn` or `.tres`, or inside an `Obje
 ### GXC0122 Source file unreadable
 
 Warning. `The file "res://s.gdshader" could not be read (not found), so this section keeps its written property order.` An external `.gdshader` or mesh file that a by-source family is ordered by could not be read: `not found` when the host cannot give it, or `line L, column C: <reason>` when a mesh file does not parse. Reported once per file and reason, at the first section that meets it, which keeps its written property order rather than Godot's. Silent with no lookup or no source key, for a shader only the preprocessor could read, and for a file that is not an ArrayMesh or holds no blend shape names.
-
-### GXC0123 Needs a newer Godot
-
-No longer raised: the scene format only the 4.8 betas read is refused when the file is read ([GX0122](#gx0122-48-beta-scene-format) for an `.xscn` or `.xres`).
 
 ## Project conversion: `GXP`
 

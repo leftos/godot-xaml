@@ -84,44 +84,9 @@ public static partial class XscnToTscn
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(metadata);
         ArgumentNullException.ThrowIfNull(options);
-        if (NeedsNewerGodot(document, metadata, options) is { } refused)
-        {
-            return refused;
-        }
-
         var context = new Context(document, metadata, options, siteHash);
         TscnDocument converted = document.Kind == XscnDocumentKind.Scene ? context.ConvertScene() : context.ConvertResource();
         return new ConversionResult<TscnDocument>(converted, [.. context.Issues]) { Ids = context.Ids() };
-    }
-
-    // x:Scene and a scene inside a PackedScene convert under 4.8 metadata; converted for an older Godot, which cannot load
-    // them, the document fails with a stand-in, as the forward conversion fails on a 4.8 file, rather than losing them. An
-    // .xres root's own scene is left to ConvertResource, which refuses it under any metadata: no Godot saves it as a .tres.
-    private static ConversionResult<TscnDocument>? NeedsNewerGodot(XscnDocument document, GodotMetadata metadata, ConversionOptions options)
-    {
-        XscnDocument judged = document is { Kind: XscnDocumentKind.Resource, Root: XscnResource { SceneRoot: not null } own }
-            ? document with
-            {
-                Root = own with { SceneRoot = null },
-            }
-            : document;
-        if (XscnFormatVocabulary.ReadsScenes(metadata) || !XscnFormatVocabulary.HoldsSceneRoot(judged))
-        {
-            return null;
-        }
-
-        string message = $"this file holds a Godot 4.8 x:Scene element or embedded scene, which Godot {metadata.Version} cannot load";
-        string location = document.Scene is not null ? "x:Scene" : "PackedScene";
-        var issue = new ConversionIssue(ConversionCodes.NeedsNewerGodot, ConversionSeverity.Error, message, location);
-        var standIn = new TscnDocument
-        {
-            Kind = document.Kind == XscnDocumentKind.Scene ? TscnKind.Scene : TscnKind.Resource,
-            Header = new TscnHeader { Uid = options.Uid },
-        };
-        return new ConversionResult<TscnDocument>(standIn, [issue])
-        {
-            Ids = new ConversionIds(new Dictionary<string, string>(), new Dictionary<XscnResource, string>()),
-        };
     }
 
     // FNV-1a 64 over the key's UTF-8 bytes: the same on every run and platform, which string.GetHashCode is not.
@@ -139,9 +104,6 @@ public static partial class XscnToTscn
 
     private sealed partial class Context
     {
-        // A PackedScene's packed nodes (4.8 packed_scene.cpp:2700), which an embedded scene's sections replace.
-        private const string BundledProperty = "_bundled";
-
         private readonly XscnDocument document;
         private readonly GodotMetadata metadata;
         private readonly ConversionOptions options;
@@ -159,9 +121,6 @@ public static partial class XscnToTscn
         private readonly HashSet<XscnResource> found = new(ReferenceEqualityComparer.Instance);
         private readonly Dictionary<string, string> extIds = new(StringComparer.Ordinal);
         private readonly Dictionary<XscnResource, string> subIds = new(ReferenceEqualityComparer.Instance);
-
-        // Each PackedScene's embedded scene, placed when the PackedScene is discovered.
-        private readonly Dictionary<XscnResource, List<PlacedElement>> scenes = new(ReferenceEqualityComparer.Instance);
 
         public Context(XscnDocument document, GodotMetadata metadata, ConversionOptions options, Func<string, ulong> siteHash)
         {
@@ -204,19 +163,10 @@ public static partial class XscnToTscn
         // _find_resources (4.7.2 :1680-1714, 4.8 :1642-1676): a resource's properties in sorted name order, each
         // reference followed where it is met. The site is the site key of the element or resource that holds them: a
         // resource held inline gets "<holder's site>|<property>", and a table entry "key:<x:Key>" wherever it is used.
-        // The .xres root and x:Scene write their properties as they stand, so every one of them is discovered.
         private void Discover(XscnResource resource, string location, string site) =>
-            DiscoverProperties(resource.Type, resource.Properties, location, site);
-
-        // A sub_resource's properties as its section writes them: an embedded scene takes _bundled's place (4.8 :2073-2075,
-        // 2122-2125), so a _bundled beside it is dropped and what it refers to is never discovered.
-        private static ImmutableArray<XscnProperty> WrittenProperties(XscnResource resource) =>
-            resource.SceneRoot is null ? resource.Properties : [.. resource.Properties.Where(property => property.GodotName != BundledProperty)];
-
-        private void DiscoverProperties(XscnType? owner, ImmutableArray<XscnProperty> properties, string location, string site) =>
             DiscoverInOrder(
-                (owner as XscnClassType)?.Class,
-                properties.OrderBy(property => property.GodotName, StringComparer.Ordinal),
+                (resource.Type as XscnClassType)?.Class,
+                resource.Properties.OrderBy(property => property.GodotName, StringComparer.Ordinal),
                 location,
                 site
             );
@@ -300,9 +250,7 @@ public static partial class XscnToTscn
             }
         }
 
-        // 4.7.2 :1674-1714, 4.8 :1636-1676: a resource is saved after the resources it uses, once. An embedded scene is the
-        // PackedScene's _bundled, which sorts before every built-in property (4.8 :1645): its nodes, then its connections'
-        // binds (4.8 packed_scene.cpp:1441-1463), then the PackedScene's own properties.
+        // 4.7.2 :1674-1714, 4.8 :1636-1676: a resource is saved after the resources it uses, once.
         private void DiscoverResource(XscnResource resource, string location, string site)
         {
             if (found.Contains(resource))
@@ -317,16 +265,7 @@ public static partial class XscnToTscn
                 return;
             }
 
-            if (resource.SceneRoot is { } sceneRoot)
-            {
-                List<PlacedElement> placed = [];
-                Place(sceneRoot, null, placed, new SceneHome(site + "|scene|", location + " scene "));
-                placed.ForEach(DiscoverElement);
-                placed.ForEach(DiscoverBinds);
-                scenes[resource] = placed;
-            }
-
-            DiscoverProperties(resource.Type, WrittenProperties(resource), location, site);
+            Discover(resource, location, site);
             visiting.Remove(resource);
             found.Add(resource);
             subUses.Add(new SubUse(resource, location, site));
@@ -403,30 +342,7 @@ public static partial class XscnToTscn
             return result with
             {
                 ExtResources = [.. result.ExtResources.OrderBy(ext => ext.Id, GodotNaturalOrder.NoCase)],
-                SubResources = [.. result.SubResources.Select((sub, i) => WithContent(sub, subUses[i]))],
-            };
-        }
-
-        // A sub_resource's properties and, for a PackedScene, its embedded scene, which takes _bundled's place: a _bundled
-        // beside it is dropped (WrittenProperties).
-        private TscnSubResource WithContent(TscnSubResource sub, SubUse use)
-        {
-            if (!scenes.TryGetValue(use.Resource, out List<PlacedElement>? placed))
-            {
-                return sub with { Properties = Properties(use) };
-            }
-
-            XscnResource resource = use.Resource;
-            if (resource.Properties.Any(property => property.GodotName == BundledProperty))
-            {
-                string message = "_bundled is dropped: this PackedScene holds an embedded scene, which replaces it";
-                Report(ConversionCodes.InvalidValue, ConversionSeverity.Warning, message, use.Location + "." + BundledProperty);
-            }
-
-            return sub with
-            {
-                Properties = Properties(resource.Type, WrittenProperties(resource), use.Location),
-                Scene = SceneOf(placed),
+                SubResources = [.. result.SubResources.Select((sub, i) => sub with { Properties = Properties(subUses[i]) })],
             };
         }
 
@@ -507,12 +423,9 @@ public static partial class XscnToTscn
 
         private ImmutableArray<TscnProperty> Properties(SubUse use) => Properties(use.Resource, use.Location);
 
+        // The resource's class sets the property order; anything but a class keeps source order.
         private ImmutableArray<TscnProperty> Properties(XscnResource resource, string location) =>
-            Properties(resource.Type, resource.Properties, location);
-
-        // owner says the section's class, which sets the property order; anything but a class keeps source order.
-        private ImmutableArray<TscnProperty> Properties(XscnType? owner, ImmutableArray<XscnProperty> source, string location) =>
-            Properties((owner as XscnClassType)?.Class, source, location);
+            Properties((resource.Type as XscnClassType)?.Class, resource.Properties, location);
 
         private ImmutableArray<TscnProperty> Properties(GodotClassInfo? cls, ImmutableArray<XscnProperty> source, string location)
         {

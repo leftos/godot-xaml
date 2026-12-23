@@ -10,8 +10,7 @@ namespace GodotXaml.Core.Conversion;
 /// a save changes only what changed: first the id its conversion back gives an entry, which a loaded sub_resource keeps
 /// through a save, and otherwise the same type and either the same non-empty <c>resource_name</c> or equal properties. A
 /// reference to another sub_resource compares as any reference (<c>SubResource("?")</c>) and an ext_resource as its path,
-/// so a resource whose only change is which other sub_resource it uses still matches. A <c>PackedScene</c> matches by
-/// content only one that embeds a scene of the same shape, or that embeds none as it does.
+/// so a resource whose only change is which other sub_resource it uses still matches.
 /// </summary>
 internal static class PreviousKeys
 {
@@ -100,7 +99,6 @@ internal static class PreviousKeys
     private static bool Matches(TscnSubResource sub, XscnResource entry, Func<string, string?> extPath) =>
         TypeName(entry) is { } type
         && string.Equals(type, sub.Type, StringComparison.Ordinal)
-        && SameScene(sub, entry)
         && (SameResourceName(sub, entry) || SameProperties(sub, entry, extPath));
 
     private static string? TypeName(XscnResource entry) => ClassName(entry.Type);
@@ -112,44 +110,6 @@ internal static class PreviousKeys
             XscnUnknownType unknown => unknown.Name,
             _ => null,
         };
-
-    // A PackedScene matches only one that embeds a scene of the same shape, each node's name, class and parent path in
-    // tree order, so an entry is never taken for another whose properties merely match; two that embed none are alike.
-    private static bool SameScene(TscnSubResource sub, XscnResource entry)
-    {
-        List<(string Name, string? Type, string? Parent)> theirs = entry.SceneRoot is { } root ? [.. Shape(root, parent: null)] : [];
-        List<(string Name, string? Type, string? Parent)> ours = sub.Scene is { } scene
-            ? [.. scene.Nodes.Select(node => (node.Name, node.Type, node.Parent))]
-            : [];
-        return theirs.SequenceEqual(ours);
-    }
-
-    // The .tscn node sections a tree becomes, by the conversion back's own rules: each element that writes a section, by
-    // its name and the class its section names, an override by the last part of its path under the parent its path
-    // names; an element that writes none still leads to its children.
-    private static IEnumerable<(string Name, string? Type, string? Parent)> Shape(XscnNodeElement element, string? parent)
-    {
-        string relative = element switch
-        {
-            XscnNode node => node.Name,
-            XscnOverride change => change.Path,
-            _ => throw new ArgumentException($"A {element.GetType().Name} is not a node element.", nameof(element)),
-        };
-        int slash = relative.LastIndexOf('/');
-        string? own = slash < 0 || parent is null ? parent : Join(parent, relative[..slash]);
-        if (XscnToTscn.WritesSection(element))
-        {
-            yield return (relative[(slash + 1)..], XscnToTscn.SectionType(element), own);
-        }
-
-        string path = parent is null ? TscnNodePaths.Root : Join(parent, relative);
-        foreach ((string Name, string? Type, string? Parent) section in element.Children.SelectMany(child => Shape(child, path)))
-        {
-            yield return section;
-        }
-    }
-
-    private static string Join(string parent, string relative) => parent == TscnNodePaths.Root ? relative : parent + "/" + relative;
 
     // A resource_name the two set to the same text matches them whatever else changed.
     private static bool SameResourceName(TscnSubResource sub, XscnResource entry) =>

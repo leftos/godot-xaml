@@ -107,9 +107,6 @@ public static class XscnCodes
     /// </summary>
     public const string BetaSceneFormat = "GX0122";
 
-    /// <summary>A second x:Scene on a scene's root node.</summary>
-    public const string SecondScene = "GX0123";
-
     /// <summary>A capitalised attribute or property element naming no property of the element's class, on an element with no script.</summary>
     public const string UnnamedProperty = "GX0124";
 }

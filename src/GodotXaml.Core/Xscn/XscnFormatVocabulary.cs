@@ -74,7 +74,7 @@ public static class XscnFormatVocabulary
 
     private static readonly string[] RootAttributeNames = ["x:" + Godot];
 
-    private static readonly string[] ElementNames = ["Uids", "Uid", "Resources", "Scene", "Instance", "Override", "Connect", "Prop"];
+    private static readonly string[] ElementNames = ["Uids", "Uid", "Resources", "Instance", "Override", "Connect", "Prop"];
 
     private static readonly FrozenDictionary<string, IReadOnlyList<string>> AttributesByKind = new Dictionary<string, IReadOnlyList<string>>(
         StringComparer.Ordinal
@@ -88,13 +88,9 @@ public static class XscnFormatVocabulary
         ["Uids"] = Array.AsReadOnly<string>([]),
         ["Uid"] = Array.AsReadOnly(UidAttributes),
         ["Resources"] = Array.AsReadOnly<string>([]),
-        ["Scene"] = Array.AsReadOnly<string>([Script]),
         ["Connect"] = Array.AsReadOnly(ConnectAttributes),
         ["Prop"] = Array.AsReadOnly(PropAttributes),
     }.ToFrozenDictionary(StringComparer.Ordinal);
-
-    /// <summary>The first Godot that reads a scene's own properties (<c>x:Scene</c>) and a scene inside a <c>PackedScene</c>.</summary>
-    public static Version ScenesSince { get; } = new(4, 8);
 
     /// <summary>The local names of the <c>x:</c> elements, without the prefix.</summary>
     public static IReadOnlyList<string> Elements { get; } = Array.AsReadOnly(ElementNames);
@@ -124,43 +120,6 @@ public static class XscnFormatVocabulary
                 nameof(elementKind)
             );
     }
-
-    /// <summary>
-    /// Whether the Godot version of a metadata reads <c>x:Scene</c> and a scene inside a <c>PackedScene</c>: 4.8 or later.
-    /// A version that does not parse is taken as reading them.
-    /// </summary>
-    /// <param name="metadata">The metadata.</param>
-    /// <returns>True for 4.8 or later.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="metadata"/> is null.</exception>
-    public static bool ReadsScenes(GodotXaml.Core.Metadata.GodotMetadata metadata)
-    {
-        ArgumentNullException.ThrowIfNull(metadata);
-        return !System.Version.TryParse(metadata.Version, out Version? version) || version >= ScenesSince;
-    }
-
-    /// <summary>
-    /// Whether the document holds what a Godot older than 4.8 cannot load: <c>x:Scene</c>, or a scene root in a table
-    /// entry or the root, or in any resource inside them at any depth.
-    /// </summary>
-    /// <param name="document">The document.</param>
-    /// <returns>True when the document has <c>x:Scene</c> or some <c>PackedScene</c> in it holds a scene.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="document"/> is null.</exception>
-    public static bool HoldsSceneRoot(XscnDocument document)
-    {
-        ArgumentNullException.ThrowIfNull(document);
-        return document.Scene is not null || document.Resources.Any(HoldsSceneRoot) || HoldsSceneRoot(document.Root);
-    }
-
-    private static bool HoldsSceneRoot(XscnElement element) =>
-        element switch
-        {
-            XscnResource resource => resource.SceneRoot is not null || HoldsSceneRoot(resource.Properties),
-            XscnNodeElement node => HoldsSceneRoot(node.Properties) || node.Children.Any(HoldsSceneRoot),
-            _ => false,
-        };
-
-    private static bool HoldsSceneRoot(System.Collections.Immutable.ImmutableArray<XscnProperty> properties) =>
-        properties.Any(p => p.Value is XscnInline inline && HoldsSceneRoot(inline.Resource));
 
     private static System.Collections.ObjectModel.ReadOnlyCollection<string> NodeKind(string kind) =>
         Array.AsReadOnly<string>([

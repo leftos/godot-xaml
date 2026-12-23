@@ -13,6 +13,7 @@
 ### Changed
 
 - A file in the scene format of Godot 4.8's betas, which 4.8 stable cannot load, gets one error saying how to fix it.
+- `GodotXaml.Core` no longer has the members that held that format, such as `XscnDocument.Scene` and `TscnDocument.SceneProperties`.
 
 ### Fixed
 

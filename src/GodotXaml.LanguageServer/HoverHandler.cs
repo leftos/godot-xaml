@@ -200,7 +200,7 @@ internal sealed partial class HoverHandler(DocumentStore store, ProjectCache pro
 
         private Found? ClassTag(XscnCursorContext context)
         {
-            if (ClassOf(context) is not { } cls)
+            if (NameRules.AttributeOwner(context) is not { } cls)
             {
                 return null;
             }
@@ -367,10 +367,6 @@ internal sealed partial class HoverHandler(DocumentStore store, ProjectCache pro
         }
 
         private static string? NonEmpty(string? text) => string.IsNullOrEmpty(text) ? null : text;
-
-        // The class of a class tag the cursor is in or on; null for a format element, a scene tag or a property element.
-        private static GodotClassInfo? ClassOf(XscnCursorContext context) =>
-            context.ElementPrefix is null && context.ElementName is { } name && !name.Contains('.', StringComparison.Ordinal) ? context.Class : null;
 
         private string TypeName(string variantType, string className) => NameRules.TypeName(metadata, variantType, className);
 

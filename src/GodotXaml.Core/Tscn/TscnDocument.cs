@@ -7,15 +7,11 @@ namespace GodotXaml.Core.Tscn;
 public enum TscnKind
 {
     /// <summary>
-    /// A <c>[gd_scene]</c> file: nodes, connections and editable paths. Godot 4.7.2 writes no <c>[resource]</c> in it;
-    /// Godot 4.8 writes one before the first node for the scene's own properties.
+    /// A <c>[gd_scene]</c> file: nodes, connections and editable paths, with no <c>[resource]</c> section.
     /// </summary>
     Scene,
 
-    /// <summary>
-    /// A <c>[gd_resource]</c> file: a <c>[resource]</c> section and no nodes of its own. In Godot 4.8 a PackedScene
-    /// sub-resource in it may hold nodes of its own.
-    /// </summary>
+    /// <summary>A <c>[gd_resource]</c> file: a <c>[resource]</c> section and no nodes.</summary>
     Resource,
 }
 
@@ -81,19 +77,9 @@ public sealed record TscnSubResource
 
     /// <summary>Attributes the model has no field for, in source order.</summary>
     public ImmutableArray<TscnField> Extra { get; init; } = [];
-
-    /// <summary>
-    /// The nodes, connections and editables a PackedScene sub-resource holds as its own sections (Godot 4.8 and
-    /// later), or null.
-    /// </summary>
-    public TscnScene? Scene { get; init; }
 }
 
-/// <summary>
-/// The node, connection and editable sections of one scene: the main scene of a .tscn, or the scene a PackedScene
-/// sub-resource holds as its own sections in Godot 4.8 (scene/resources/resource_format_text.cpp:2122-2125), in place of
-/// 4.7.2's <c>_bundled</c>.
-/// </summary>
+/// <summary>The node, connection and editable sections of a .tscn's scene.</summary>
 public sealed record TscnScene
 {
     /// <summary>The <c>[node]</c> sections, in order.</summary>
@@ -210,8 +196,7 @@ public sealed record TscnEditable
 
 /// <summary>
 /// A .tscn or .tres file as Godot 4.7.2's or 4.8's text saver writes it (scene/resources/resource_format_text.cpp,
-/// ResourceFormatSaverTextInstance::save): the header and the sections, each in source order. A 4.7.2 file leaves
-/// <see cref="SceneProperties"/> and every <see cref="TscnSubResource.Scene"/> empty.
+/// ResourceFormatSaverTextInstance::save): the header and the sections, each in source order.
 /// </summary>
 public sealed record TscnDocument
 {
@@ -230,32 +215,17 @@ public sealed record TscnDocument
     /// <summary>The <c>[resource]</c> section's properties in a resource file.</summary>
     public ImmutableArray<TscnProperty> ResourceProperties { get; init; } = [];
 
-    /// <summary>
-    /// The <c>[resource]</c> section's properties in a scene (Godot 4.8 and later): the PackedScene's own stored
-    /// properties.
-    /// </summary>
-    public ImmutableArray<TscnProperty> SceneProperties { get; init; } = [];
-
-    /// <summary>
-    /// Whether a scene has a <c>[resource]</c> section (Godot 4.8 and later). The reader sets it; the writer writes the
-    /// section when it is set or <see cref="SceneProperties"/> is non-empty.
-    /// </summary>
-    public bool HasSceneResourceSection { get; init; }
-
-    /// <summary>The main scene's sections; scenes only, and empty in a resource file.</summary>
+    /// <summary>The scene's sections; scenes only, and empty in a resource file.</summary>
     public TscnScene MainScene { get; init; } = new();
 
-    /// <summary>The main scene's <c>[node]</c> sections, in order; scenes only.</summary>
+    /// <summary>The scene's <c>[node]</c> sections, in order; scenes only.</summary>
     public ImmutableArray<TscnNode> Nodes => MainScene.Nodes;
 
-    /// <summary>The main scene's <c>[connection]</c> sections, in order; scenes only.</summary>
+    /// <summary>The scene's <c>[connection]</c> sections, in order; scenes only.</summary>
     public ImmutableArray<TscnConnection> Connections => MainScene.Connections;
 
-    /// <summary>The main scene's <c>[editable]</c> sections, in order; scenes only.</summary>
+    /// <summary>The scene's <c>[editable]</c> sections, in order; scenes only.</summary>
     public ImmutableArray<TscnEditable> Editables => MainScene.Editables;
-
-    /// <summary>The main scene first, then each PackedScene sub-resource's own scene in sub-resource order.</summary>
-    public IEnumerable<TscnScene> Scenes => [MainScene, .. SubResources.Select(sub => sub.Scene).OfType<TscnScene>()];
 
     /// <summary>
     /// A new ext-resource id, <c>&lt;n&gt;_&lt;5 characters&gt;</c> with n one past the current count, as the editor's

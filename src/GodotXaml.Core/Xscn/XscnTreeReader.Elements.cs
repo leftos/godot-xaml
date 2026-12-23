@@ -27,7 +27,6 @@ internal sealed partial class XscnTreeReader
             "Prop" => (reader, parent, element) => reader.AddProp(parent, element),
             "Uids" => (reader, parent, element) => reader.AddUidTable(parent, element),
             "Resources" => (reader, parent, element) => reader.AddResourceTable(parent, element),
-            "Scene" => (reader, _, element) => reader.RefusedBetaScene(element),
             "Uid" => null,
             _ => throw new InvalidOperationException($"The vocabulary lists x:{name}, which the reader cannot read."),
         };
@@ -257,6 +256,11 @@ internal sealed partial class XscnTreeReader
 
     private void ReadFormatChild(ElementParts parent, IXmlElementSyntax element)
     {
+        if (RefusedBetaScene(element))
+        {
+            return;
+        }
+
         if (FormatChildren.TryGetValue(LocalName(element), out ChildReader? read))
         {
             read(this, parent, element);

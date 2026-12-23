@@ -43,7 +43,7 @@ A `.tscn` lists its nodes as flat sections, each naming its parent by path, and 
 
 - Each node is an element, tagged with its class's C# name (`VBoxContainer`, `CpuParticles2D`).
 - Each property is an attribute, named in PascalCase as in C# (`SizeFlagsHorizontal`), with enum values by their C# member names (`ExpandFill`), never by integer.
-- Everything the format adds to Godot's own property list takes the `x:` prefix: tables, overrides, groups, and the bookkeeping a `.tscn` keeps. `<x:Scene>`, from the scene format of the Godot 4.8 betas, is refused with [`GX0122`](diagnostics.md#gx0122-48-beta-scene-format).
+- Everything the format adds to Godot's own property list takes the `x:` prefix: tables, overrides, groups, and the bookkeeping a `.tscn` keeps. `x:Scene`, from the scene format of the Godot 4.8 betas, is refused with [`GX0122`](diagnostics.md#gx0122-48-beta-scene-format).
 
 ## The file
 

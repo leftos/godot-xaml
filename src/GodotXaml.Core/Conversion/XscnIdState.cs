@@ -1,4 +1,3 @@
-using System.Collections.Immutable;
 using GodotXaml.Core.Xscn;
 
 namespace GodotXaml.Core.Conversion;
@@ -20,26 +19,15 @@ public static class XscnIdState
     }
 
     /// <summary>
-    /// Whether any node of the document has an <c>x:UniqueId</c>: a node, an instance or an <c>x:Override</c> under the root,
-    /// or one in the scene a <c>PackedScene</c> holds, in <c>x:Resources</c>, <c>x:Scene</c> or an inline resource.
+    /// Whether any node of the document has an <c>x:UniqueId</c>: a node, an instance or an <c>x:Override</c>.
     /// </summary>
     /// <param name="document">The document a save replaces.</param>
     /// <returns>True when at least one node carries an id.</returns>
     public static bool HasNodeIds(XscnDocument document)
     {
         ArgumentNullException.ThrowIfNull(document);
-        return document.Resources.Any(HoldsIds) || (document.Scene is { } scene && HoldsIds(scene)) || HoldsIds(document.Root);
+        return document.Root is XscnNodeElement root && HoldsIds(root);
     }
 
-    // Walked as the writer walks a document for scene roots, with the scene roots' nodes themselves.
-    private static bool HoldsIds(XscnElement element) =>
-        element switch
-        {
-            XscnResource resource => (resource.SceneRoot is { } root && HoldsIds(root)) || HoldsIds(resource.Properties),
-            XscnNodeElement node => node.UniqueId is not null || HoldsIds(node.Properties) || node.Children.Any(HoldsIds),
-            _ => false,
-        };
-
-    private static bool HoldsIds(ImmutableArray<XscnProperty> properties) =>
-        properties.Any(p => p.Value is XscnInline inline && HoldsIds(inline.Resource));
+    private static bool HoldsIds(XscnNodeElement node) => node.UniqueId is not null || node.Children.Any(HoldsIds);
 }

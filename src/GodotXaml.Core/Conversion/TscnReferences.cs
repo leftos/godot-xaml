@@ -143,45 +143,38 @@ internal sealed class TscnReferences
         return false;
     }
 
-    // A PackedScene sub-resource's own scene counts from the sub-resource, so what its nodes use are edges of the graph.
     private void Count(TscnDocument document)
     {
         foreach (TscnSubResource sub in subResources)
         {
             string location = $"[sub_resource id=\"{sub.Id}\"]";
             CountProperties(sub.Properties, sub.Type, sub.Id, location);
-            // The condition TscnToXscn.Resource gives a sub-resource a scene root by, so what is counted is converted.
-            if (sub.Scene is { Nodes.IsEmpty: false } scene)
-            {
-                CountScene(scene, sub.Id, location + " ");
-            }
         }
 
         CountProperties(document.ResourceProperties, document.Header.Type, null, "[resource]");
-        CountProperties(document.SceneProperties, "PackedScene", null, "[resource]");
-        CountScene(document.MainScene, null, "");
+        CountScene(document.MainScene);
     }
 
-    // One scene's node instances, node properties and connection binds; where prefixes each location.
-    private void CountScene(TscnScene scene, string? from, string where)
+    // The scene's node instances, node properties and connection binds.
+    private void CountScene(TscnScene scene)
     {
         foreach (TscnNode node in scene.Nodes)
         {
-            string location = $"{where}[node name=\"{node.Name}\"]";
+            string location = $"[node name=\"{node.Name}\"]";
             if (node.Instance is { } instance)
             {
-                ValueReferences.Visit(instance, reference => Note(reference, from, false, location));
+                ValueReferences.Visit(instance, reference => Note(reference, null, false, location));
             }
 
-            CountProperties(node.Properties, node.Type, from, location);
+            CountProperties(node.Properties, node.Type, null, location);
         }
 
         foreach (TscnConnection connection in scene.Connections)
         {
-            string location = $"{where}[connection signal=\"{connection.Signal}\" from=\"{connection.From}\"]";
+            string location = $"[connection signal=\"{connection.Signal}\" from=\"{connection.From}\"]";
             foreach (GodotValue bind in connection.Binds)
             {
-                ValueReferences.Visit(bind, reference => Note(reference, from, false, location));
+                ValueReferences.Visit(bind, reference => Note(reference, null, false, location));
             }
         }
     }

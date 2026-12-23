@@ -266,7 +266,6 @@ internal static class DiagnosticLinks
         [XscnCodes.NestingTooDeep] = "gx0120-nested-too-deep",
         [XscnCodes.MalformedGodotMarker] = "gx0121-malformed-xgodot",
         [XscnCodes.BetaSceneFormat] = "gx0122-48-beta-scene-format",
-        [XscnCodes.SecondScene] = "gx0123-second-xscene",
         [XscnCodes.UnnamedProperty] = "gx0124-unknown-property",
     }.ToFrozenDictionary(StringComparer.Ordinal);
 

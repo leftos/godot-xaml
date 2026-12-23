@@ -8,22 +8,14 @@ namespace GodotXaml.Core.Conversion;
 
 public static partial class XscnToTscn
 {
-    /// <summary>
-    /// Whether a node element of a scene writes a node section: every node does, and an override only when it changes
-    /// something of its node; one that changes nothing is only the way to its children and connections.
-    /// </summary>
-    /// <param name="element">The node or override.</param>
-    /// <returns>True when the <c>.tscn</c> holds a section for it.</returns>
-    internal static bool WritesSection(XscnNodeElement element) =>
+    // Whether a node element of a scene writes a node section: every node does, and an override only when it changes
+    // something of its node; one that changes nothing is only the way to its children and connections.
+    private static bool WritesSection(XscnNodeElement element) =>
         element is XscnNode || !element.Properties.IsEmpty || !element.Groups.IsEmpty || HasHeaderFields(element);
 
-    /// <summary>
-    /// The class a node element's section names: an instanced, inherited or placeholder node is made by its scene, so the
-    /// <c>.tscn</c> names no class for it (4.7.2 packed_scene.cpp:1052-1063); neither does an override.
-    /// </summary>
-    /// <param name="element">The node or override.</param>
-    /// <returns>The class's name, or null when the section names none.</returns>
-    internal static string? SectionType(XscnNodeElement element) =>
+    // The class a node element's section names: an instanced, inherited or placeholder node is made by its scene, so the
+    // .tscn names no class for it (4.7.2 packed_scene.cpp:1052-1063); neither does an override.
+    private static string? SectionType(XscnNodeElement element) =>
         element switch
         {
             XscnNode { InstancePlaceholder: not null } => null,
@@ -66,34 +58,20 @@ public static partial class XscnToTscn
             }
 
             List<PlacedElement> placed = [];
-            Place(root, null, placed, SceneHome.Main);
+            Place(root, null, placed);
             placed.ForEach(DiscoverElement);
             placed.ForEach(DiscoverBinds);
 
-            // Every built-in property of the scene sorts after _bundled (4.8 resource_format_text.cpp:1645, by code point), so
-            // after its nodes and binds; only a script property starting with an uppercase letter or a digit sorts first.
-            // The site key holds a ':', which no node name or table site does.
-            if (document.Scene is { } own)
-            {
-                Discover(own, SceneLocation, SceneSite);
-            }
-
             ReportUnusedEntries();
             TscnDocument minted = MintIds(new TscnDocument { Kind = TscnKind.Scene });
-            ImmutableArray<TscnProperty> sceneProperties = document.Scene is { } scene ? Properties(scene, SceneLocation) : [];
-            TscnDocument converted = minted with
-            {
-                MainScene = SceneOf(placed),
-                SceneProperties = sceneProperties,
-                HasSceneResourceSection = HasSceneResourceSection(minted, sceneProperties),
-            };
+            TscnDocument converted = minted with { MainScene = SceneOf(placed) };
             return converted with
             {
                 Header = new TscnHeader { Uid = options.Uid, Format = TscnWriter.FormatOf(converted) },
             };
         }
 
-        // The sections a placed scene writes: its nodes, its connections and its editable instances.
+        // The sections the placed scene writes: its nodes, its connections and its editable instances.
         private TscnScene SceneOf(List<PlacedElement> placed) =>
             new()
             {
@@ -102,23 +80,15 @@ public static partial class XscnToTscn
                 Editables = [.. placed.Where(element => element.Element.Editable).Select(element => new TscnEditable { Path = element.Path })],
             };
 
-        // Godot 4.8 stable refuses a [resource] section in a scene file (4.8-stable resource_format_text.cpp:699-704) and saves
-        // a built-in PackedScene as _bundled, so a PackedScene alone must not bring one. Only 4.8's betas wrote the section, so
-        // it goes only with what those betas alone could hold: the scene's own properties and embedded scenes.
-        private bool HasSceneResourceSection(TscnDocument minted, ImmutableArray<TscnProperty> sceneProperties) =>
-            XscnFormatVocabulary.ReadsScenes(metadata) && (!sceneProperties.IsEmpty || minted.SubResources.Any(sub => sub.Scene is not null));
-
         // An override's path is relative to the instance it is a direct child of (DECISIONS "Overrides inside an
-        // instance are named by path"); elsewhere it is reported and taken under its parent all the same. home says which
-        // scene the element belongs to: the main one, or one a PackedScene embeds.
-        private void Place(XscnNodeElement element, PlacedElement? parent, List<PlacedElement> placed, SceneHome home)
+        // instance are named by path"); elsewhere it is reported and taken under its parent all the same.
+        private void Place(XscnNodeElement element, PlacedElement? parent, List<PlacedElement> placed)
         {
             PlacedElement? here = element switch
             {
                 XscnNode node => new PlacedElement(element, node.Name, TscnNodePaths.PathOf(parent?.Path, node.Name), parent?.Path)
                 {
                     ParentElement = parent,
-                    Home = home,
                 },
                 XscnOverride over => PlaceOverride(over, parent!),
                 _ => throw new InvalidOperationException($"No conversion for a {element.GetType().Name}."),
@@ -131,7 +101,7 @@ public static partial class XscnToTscn
             placed.Add(here);
             foreach (XscnNodeElement child in element.Children)
             {
-                Place(child, here, placed, home);
+                Place(child, here, placed);
             }
         }
 
@@ -151,7 +121,7 @@ public static partial class XscnToTscn
             if (instanced is null)
             {
                 string message = $"x:Override Path=\"{over.Path}\" is not a direct child of an instance; its path is taken under its parent.";
-                Report(ConversionCodes.OverrideOutsideInstance, ConversionSeverity.Error, message, parent.Home.Location + Location(path));
+                Report(ConversionCodes.OverrideOutsideInstance, ConversionSeverity.Error, message, Location(path));
             }
 
             int slash = path.LastIndexOf('/');
@@ -159,7 +129,6 @@ public static partial class XscnToTscn
             {
                 InstancedBy = instanced,
                 ParentElement = parent,
-                Home = parent.Home,
             };
         }
 
@@ -177,14 +146,14 @@ public static partial class XscnToTscn
             GodotClassInfo? cls = NodeClass(placed, sorted, location);
             ImmutableArray<XscnProperty> ordered = order.Sort(cls, RestoreLayoutMode(placed, sorted), sources);
             ReportSourceFailures(location);
-            DiscoverInOrder(cls, ordered, location, placed.Home.Site + placed.Path);
+            DiscoverInOrder(cls, ordered, location, placed.Path);
         }
 
         private void DiscoverBinds(PlacedElement placed)
         {
             foreach (XscnConnection connection in placed.Element.Connections)
             {
-                string site = $"{placed.Home.Site}{placed.Path}|signal {connection.Signal}|{connection.To}|{connection.Method}";
+                string site = $"{placed.Path}|signal {connection.Signal}|{connection.To}|{connection.Method}";
                 for (int i = 0; i < connection.Binds.Length; i++)
                 {
                     DiscoverValue(new XscnScalar(connection.Binds[i]), null, $"{Location(placed)} signal {connection.Signal}", $"{site}|bind[{i}]");
@@ -350,14 +319,7 @@ public static partial class XscnToTscn
 
         private static string Location(string path) => $"node \"{path}\"";
 
-        private static string Location(PlacedElement placed) => placed.Home.Location + Location(placed.Path);
-
-        // Where a placed scene lives: the prefix of its elements' site keys and of their issues' locations; both empty for
-        // the main scene, so its ids and messages read as they did before scenes could be embedded.
-        private sealed record SceneHome(string Site, string Location)
-        {
-            public static SceneHome Main { get; } = new("", "");
-        }
+        private static string Location(PlacedElement placed) => Location(placed.Path);
 
         // An element with its name and its path as the .tscn writes them, and its parent's path (null for the root).
         private sealed record PlacedElement(XscnNodeElement Element, string Name, string Path, string? Parent)
@@ -367,9 +329,6 @@ public static partial class XscnToTscn
 
             // The element this one was placed under, whose class decides a Control child's layout_mode.
             public PlacedElement? ParentElement { get; init; }
-
-            // The scene the element belongs to.
-            public SceneHome Home { get; init; } = SceneHome.Main;
         }
     }
 }

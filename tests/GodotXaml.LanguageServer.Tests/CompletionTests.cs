@@ -862,11 +862,11 @@ public sealed partial class CompletionTests
     }
 
     [Fact]
-    public async Task OffersNoPackedScenePropertyOnXScene()
+    public async Task OffersNothingOnXScene()
     {
         JsonElement result = await CompleteAsync(Marked("4.8", "<x:Scene Res| />"), seams: Seams48);
 
-        Assert.DoesNotContain("ResourceName", Labels(result));
+        Assert.Equal(JsonValueKind.Null, result.ValueKind);
     }
 
     [Theory]
