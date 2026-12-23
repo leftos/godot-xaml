@@ -4,18 +4,17 @@
 
 ## Do first
 
-- [/] GXAML-309 Find why Godot died at start with 0xC06D007F in a checks run · release vNext — Urgent · Godot addon
+- [ ] GXAML-307 Preview: keep a scripts-off document out of the editor around it · release vNext — High · Godot addon
+- [ ] GXAML-306 Preview: refuse editor-only and extension classes with scripts off · release vNext — High · Godot addon
 
 ## Core format
 
 - [ ] GXAML-271 Map the conversion tests and shared test helpers in the Task Index
 - [/] GXAML-290 Support Godot 4.8 fully · release vNext
-  - [/] GXAML-294 Remove the 4.8 betas' scene format, with one clear error for files that hold it · release vNext
+  - [ ] GXAML-294 Remove the 4.8 betas' scene format, with one clear error for files that hold it · release vNext
   - [ ] GXAML-296 Prove conversions on fixtures saved by Godot 4.8 stable · release vNext
-  - [ ] GXAML-297 Build and check the addon on Godot 4.8 stable in every harness · release vNext
   - [ ] GXAML-298 Prove a 4.7 project moved to Godot 4.8 with godot-xaml installed · release vNext
   - [ ] GXAML-299 Say Godot 4.8 everywhere a user reads · release vNext
-  - [ ] GXAML-308 Order an AnimationTree's node parameters on the way back to .tscn · release vNext
 
 ## Godot addon
 
@@ -33,8 +32,7 @@
 - [ ] GXAML-284 Split XscnSaveRoute.Save under the complexity limit
 - [ ] GXAML-301 Preview: a shader #include can load a project script with scripts off · release vNext
 - [ ] GXAML-302 Preview: RichTextLabel BBCode can load a scripted resource with scripts off · release vNext
-- [ ] GXAML-307 Preview: keep a scripts-off document out of the editor around it · release vNext
-- [ ] GXAML-306 Preview: refuse editor-only and extension classes with scripts off · release vNext
+- [ ] GXAML-310 export.ps1: fail an export or probe run whose Godot crashed after its lines
 
 ## Agent tooling
 
@@ -42,7 +40,6 @@
 
 ## Editor support
 
-- [/] GXAML-183 Language server: completions of res:// paths, scene-instance tags and x:Connect values · release vNext
 - [ ] GXAML-15 VS Code extension over the language server
   - [ ] GXAML-225 VS Code extension: the language client launches the server
   - [ ] GXAML-226 VS Code extension: one VSIX per platform with the server embedded
@@ -71,5 +68,6 @@
 - [editor-extensions.md](editor-extensions.md) — GXAML-15, GXAML-16, GXAML-225, GXAML-226, GXAML-227, GXAML-230, GXAML-231, Editor support
 - [godot-4.8-stable/repo.md](godot-4.8-stable/repo.md) — GXAML-299
 - [godot-4.8-stable/source.md](godot-4.8-stable/source.md) — GXAML-294
-- [language-server.md](language-server.md) — GXAML-183, GXAML-276
+- [language-server.md](language-server.md) — GXAML-276
+- [preview-scripts-off-guard.md](preview-scripts-off-guard.md) — GXAML-301, GXAML-302, GXAML-306, GXAML-307
 - [v1-design.md](v1-design.md) — GXAML-18, GXAML-19, Agent tooling, Core format, Editor support, Godot addon
