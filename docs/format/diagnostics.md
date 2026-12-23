@@ -341,7 +341,15 @@ With scripts off the preview also refuses an `instance=` value it cannot strip, 
 
 A built-in scene names an instance placeholder's scene inside its `_bundled` value, which the preview cannot strip.
 
-A PackedScene sub-resource, resource root, inline `Object(...)` value or connection bind that does so gives `<location> holds a PackedScene whose _bundled names an instance placeholder, which the preview cannot strip`, and one whose `_bundled` cannot be read with certainty gives `<location> holds a PackedScene whose _bundled cannot be read, so the preview cannot tell what it loads`. Other built-in scenes preview.
+A PackedScene sub-resource or resource root that does so gives `<location> holds a PackedScene whose _bundled names an instance placeholder, which the preview cannot strip`, and one whose `_bundled` cannot be read with certainty gives `<location> holds a PackedScene whose _bundled cannot be read, so the preview cannot tell what it loads`. Other built-in scenes preview.
+
+With scripts off the preview also refuses a class that Godot's own runtime does not define for its place, in the text and in every scene and text resource it references, a built-in scene's nodes included: `<location> holds a node of class <class>, which is not a node class of Godot's own runtime; turn on godot_xaml/preview_server/allow_scripts to preview it`, and `<location> holds a resource of class <class>, which is not a resource class of Godot's own runtime; …`. That is an editor class, a native extension's class, an old class name such as `Spatial` or `AnimationTreePlayer`, a class that cannot be instantiated, and one that is not a node or resource as its place needs. Use the class's current name or a runtime class of the right kind, or allow scripts for the preview.
+
+A `CameraTexture` is refused as well, `<location> holds a resource of class CameraTexture, which turns on the computer's cameras as it is made; …`. Allow scripts for the preview if the scene is yours.
+
+Every `Object(...)` value is refused too, since reading it makes an object: `<location> sets <property> to an Object(<class>) value, which makes an object as the text is read; …`, and in a connection's bound argument `<location> binds an Object(<class>) value to a connection, which makes an object as the text is read; …`. Godot saves one for metadata that holds a plain object. Remove the value or make it a resource, or allow scripts for the preview.
+
+A document refused for a class or an `Object(...)` value shows only those messages until they are fixed.
 
 A file holding text Godot reads differently from this tool gives `<location> holds text Godot reads differently from this tool, which the preview cannot check`: a string starting with U+FEFF or U+FFFE, a quote, backslash or line break in a header field such as a `type` or an `id`, or U+0007 or U+000B in a name, a path, a `StringName` or a `NodePath`.
 
@@ -363,7 +371,7 @@ An instance placeholder (`x:InstancePlaceholder`) is loaded as a scene by the ed
 
 A script gives `<path> is a script that an instance placeholder would load; turn on godot_xaml/preview_server/allow_scripts to preview it`, a text resource `<path> is a text resource that an instance placeholder would load as a scene; turn on godot_xaml/preview_server/allow_scripts to preview it`, and a scene file that holds a script resource is refused too. A missing `.tscn` gives the read failure, as a missing instance does.
 
-A `Resource("…")` value in a referenced `.tscn` or `.tres`, or inside an `Object(...)` value, that names a file the preview cannot redirect to a stripped copy gives `<path> is referenced by a Resource() value, which the preview cannot redirect to a stripped copy`, or the message of the file's own kind.
+A `Resource("…")` value in a referenced `.tscn` or `.tres` that names a file the preview cannot redirect to a stripped copy gives `<path> is referenced by a Resource() value, which the preview cannot redirect to a stripped copy`, or the message of the file's own kind.
 
 ### GXC0122 Source file unreadable
 

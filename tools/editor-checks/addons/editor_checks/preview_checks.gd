@@ -17,6 +17,26 @@ const PLACEHOLDER_TEXT_FORMAT := (
 	'<Control xmlns:x="https://github.com/leftos/godot-xaml/format/1" Name="%s">'
 	+ '<InstancePlaceholder Name="Ph" x:InstancePlaceholder="%s" /></Control>'
 )
+const E17_PATH := "res://fixtures/E17.xscn"
+const E17_TEXT_FORMAT := (
+	'<Control xmlns:x="https://github.com/leftos/godot-xaml/format/1" Name="E17">' + "%s</Control>"
+)
+# Each class that reaches the editor, with the elements that name it.
+const E17_REFUSED := [
+	["EditorPlugin", '<EditorPlugin Name="Held" />'],
+	[
+		"EditorSettings",
+		(
+			'<x:Resources><EditorSettings x:Key="Held" /></x:Resources>'
+			+ '<x:Prop Name="metadata/held" Value="{Held}" />'
+		)
+	],
+	["ProjectSettings", '<ProjectSettings Name="Held" />'],
+	[
+		"Object(ProjectSettings)",
+		'<x:Prop Name="metadata/held" Value=\'Object(ProjectSettings, "script": null)\' />'
+	],
+]
 const PREVIEW_SETTING := "godot_xaml/preview_server/enabled"
 const DISCOVERY_FRAMES := 120
 const COLOR_TOLERANCE := 0.02
@@ -162,6 +182,45 @@ func check_preview_placeholder_script() -> String:
 	var text := PLACEHOLDER_TEXT_FORMAT % ["E15", SCRIPTED_SCRIPT_PATH]
 	var session := _placeholder_session.bind("res://fixtures/E15.xscn", text, false)
 	return _join(await _with_preview(session), _placeholder_markers_failure("after the render"))
+
+
+# A preview refuses a class that reaches the editor, naming it, and still renders a plain scene
+# after.
+func check_preview_class_refusals() -> String:
+	return await _with_preview(_class_refusal_session)
+
+
+func _class_refusal_session(client: PreviewClient, discovery: String) -> String:
+	var connected := await _preview_connect(client, discovery)
+	var failure: String = connected["failure"]
+	if not failure.is_empty():
+		return failure
+	var id := 2
+	for refused in E17_REFUSED:
+		var reply := await _render_e17(client, id, refused[1])
+		failure = _join(failure, _class_refusal_failure(refused[0], reply))
+		id += 1
+	var plain := await _render_e17(client, id, '<Button Name="Held" />')
+	var result = plain.get("result")
+	if not result is Dictionary or result.get("loaded") != true or result.get("stale") != false:
+		var got := "the Button scene got %s, not a loaded fresh result" % _describe_reply(plain)
+		failure = _join(failure, got)
+	return failure
+
+
+func _render_e17(client: PreviewClient, id: int, elements: String) -> Dictionary:
+	var text := E17_TEXT_FORMAT % elements
+	var params := {"document": E17_PATH, "text": text, "width": 320, "height": 240}
+	return await client.request(id, "render", params)
+
+
+func _class_refusal_failure(named: String, reply: Dictionary) -> String:
+	var result = reply.get("result")
+	if result is Dictionary and result.get("loaded") == false:
+		for issue in result.get("issues", []):
+			if issue.get("code") == "GXC0121" and str(issue.get("message", "")).contains(named):
+				return ""
+	return "%s got %s, not a GXC0121 refusal naming it" % [named, _describe_reply(reply)]
 
 
 # A script already loaded would not run its static initializer again, so the check needs it

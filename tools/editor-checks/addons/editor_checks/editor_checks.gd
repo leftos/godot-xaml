@@ -73,6 +73,7 @@ func _run() -> void:
 			await _report("E13", await _preview.check_preview_image())
 			await _report("E14", await _preview.check_preview_placeholder_strip())
 			await _report("E15", await _preview.check_preview_placeholder_script())
+			await _report("E17", await _preview.check_preview_class_refusals())
 			await _report("E16", await _preview.check_preview_reload())
 		_:
 			await _report("MODE", "unknown mode '%s'; expected run or reopen" % _mode)

@@ -19,8 +19,9 @@ namespace GodotXaml.Addon;
 /// the addon's temp folder, and the ext_resource that names it points at that copy. Godot would otherwise load a referenced
 /// file from disk with its scripts. A node's <c>instance_placeholder</c>, whose scene the editor's instantiation loads as an
 /// instance, is pointed at that scene's stripped copy too, and a placeholder whose scene cannot be stripped is refused, as is a
-/// built-in scene whose <c>_bundled</c> names a placeholder or cannot be read (<see cref="XscnPreviewBundled"/>), and a
-/// document with text Godot would read back as other text (<see cref="XscnPreviewText"/>). A
+/// built-in scene whose <c>_bundled</c> names a placeholder or cannot be read (<see cref="XscnPreviewBundled"/>), a
+/// document that would make a class Godot's own runtime does not define for its place or holds an <c>Object()</c> value
+/// (<see cref="XscnPreviewClasses"/>), and a document with text Godot would read back as other text (<see cref="XscnPreviewText"/>). A
 /// <c>Resource()</c> value is loaded by its path, never a copy: one that names a script
 /// is made null, and one that names a file the preview would copy or refuse is refused. A referenced resource whose header
 /// type is a Script class is a script, never copied, and a script ext_resource is never copied. Disposing deletes the copies. Main
@@ -28,7 +29,8 @@ namespace GodotXaml.Addon;
 /// </summary>
 internal sealed class XscnPreviewInstances : IDisposable
 {
-    private static readonly string AllowScriptsHint = $"turn on {XscnPreviewScene.AllowScriptsSetting} to preview it";
+    /// <summary>The end of a refusal that allowing scripts lifts.</summary>
+    internal static readonly string AllowScriptsHint = $"turn on {XscnPreviewScene.AllowScriptsSetting} to preview it";
 
     private readonly string folder = AddonTempFolder.Get();
 
@@ -97,6 +99,18 @@ internal sealed class XscnPreviewInstances : IDisposable
         if (XscnPreviewText.ReadsDifferently(document))
         {
             Failed(location, $"{location} holds text Godot reads differently from this tool, which the preview cannot check");
+            return new TscnDocument { Kind = document.Kind };
+        }
+
+        // Before anything reads further, so no Object() value but a node's instance= is left to judge or strip.
+        string[] classRefusals = [.. XscnPreviewClasses.Refusals(document, location)];
+        if (classRefusals.Length > 0)
+        {
+            foreach (string message in classRefusals)
+            {
+                Failed(location, message);
+            }
+
             return new TscnDocument { Kind = document.Kind };
         }
 

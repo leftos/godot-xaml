@@ -328,13 +328,13 @@ public partial class Checks : Node
             ("C179", APreviewNamesEachInlineInstanceRefusalOnce),
             ("C182", APreviewRefusesABundledPlaceholderInASubResource),
             ("C183", APreviewRefusesABundledPlaceholderInAPackedSceneResource),
-            ("C184", APreviewRefusesABundledPlaceholderInAnInlineObject),
+            ("C184", APreviewRefusesAnObjectValueInMetadata),
             ("C185", APreviewKeepsABundledSceneWithNoPlaceholder),
             ("C186", APreviewRefusesABundledWithTruncatedNodes),
             ("C187", APreviewRefusesABundledWithFewerNodesThanItsCount),
-            ("C188", APreviewRefusesABundledPlaceholderInsideContainers),
-            ("C189", APreviewRefusesABundledPlaceholderInAConnectionBind),
-            ("C190", APreviewRefusesABundledPlaceholderNestedInAnothersVariants),
+            ("C188", APreviewRefusesAnObjectValueInsideContainers),
+            ("C189", APreviewRefusesAnObjectValueInAConnectionBind),
+            ("C190", APreviewRefusesAnObjectValueInABundledsVariants),
             ("C191", APreviewShowsATileSetHoldingABuiltInScene),
             ("C192", ASaveParsesTheReplacedFileWithItsMarkersMetadata),
             ("C193", ASavedBuiltInSceneLoadsAgain),
@@ -347,13 +347,28 @@ public partial class Checks : Node
             ("C200", APreviewRefusesAByteOrderMarkInAReferencedResource),
             ("C201", APreviewRefusesAnEscapeGodotDoesNotReadBack),
             ("C202", APreviewKeepsAQuoteAndABackslashInAValue),
-            ("C203", APreviewRefusesABundledPlaceholderInADictionaryKey),
-            ("C204", APreviewRefusesABundledPlaceholderInAnotherObjectsProperty),
+            ("C203", APreviewRefusesAnObjectValueInADictionaryKey),
+            ("C204", APreviewRefusesAnObjectValueInAnotherObjectsProperty),
             ("C206", APreviewRefusesABundledWithANegativeCount),
             ("C207", APreviewRefusesABundledThatIsNoDictionary),
             ("C208", APreviewRefusesABundledWithAMissingKey),
             ("C209", APreviewRefusesAByteSwappedUid),
             ("C216", PreviewKeepsAStreamedTextureWhereGodotLoadsOne),
+            // With scripts off the preview refuses a class Godot's own runtime does not define for its place.
+            ("C226", APreviewRefusesANodeOfAnUnknownClass),
+            ("C227", APreviewRefusesANodeOfAClassThatIsNoNode),
+            ("C228", APreviewRefusesANodeOfAnAbstractClass),
+            ("C229", APreviewRefusesANodeOfAnExtensionClass),
+            ("C230", APreviewRefusesAResourceOfAnExtensionClass),
+            ("C231", APreviewRefusesAResourceOfAClassThatIsNoResource),
+            ("C232", APreviewRefusesAReferencedResourceOfAClassThatIsNoResource),
+            ("C233", APreviewRefusesANodeClassInAnInstancedScene),
+            ("C234", APreviewRefusesANodeClassABundledNames),
+            ("C235", APreviewRefusesAnObjectValueInASubResource),
+            ("C236", APreviewNamesEachClassRefusalOnce),
+            ("C237", APreviewKeepsTheClassesOfGodotsRuntime),
+            ("C238", AnAllowedPreviewKeepsAnObjectValue),
+            ("C239", APreviewRefusesACameraTexture),
             ("C28", ExtensionsSplitByType),
             ("C29", ReportsDependencies),
             ("C30", RenamesDependencies),
@@ -507,13 +522,13 @@ public partial class Checks : Node
             ("C215", AScriptsOffPreviewStopsATileScenesAnimationPlayer),
             ("C217", APreviewRefusesABundledWithAPropertyNameOutsideItsNames),
             ("C218", AScriptsOffPreviewReadsOnlyTheLastBundled),
-            ("C219", AScriptsOffPreviewNullsAnInlinePlayer),
-            ("C220", AScriptsOffPreviewStopsAMixerByItsOldClassName),
+            ("C219", AScriptsOffPreviewRefusesAnInlinePlayer),
+            ("C220", AScriptsOffPreviewRefusesAMixerByItsOldClassName),
             ("C221", AScriptsOffPreviewDropsTheOldNameOfTheCurrentAnimation),
             ("C222", AnOverrideDoesNotActivateAStoppedMixer),
             ("C223", AnOverrideInATileSceneDoesNotActivateAStoppedMixer),
             ("C224", AScriptsOffPreviewStillsAPackedSceneResource),
-            ("C225", AScriptsOffPreviewStillsAnInlinePackedScene),
+            ("C225", AScriptsOffPreviewRefusesAnInlinePackedScene),
             // The preview server, talked to over loopback while the frame loop pumps it (GXAML-167).
             ("C140", async () => Failures(await PreviewServerAuthenticatesTheFirstPing(), await PreviewServerCapsConnections())),
             ("C141", PreviewServerRefusesMalformedFrames),
@@ -3507,10 +3522,33 @@ public partial class Checks : Node
         );
     }
 
-    // A Resource() value naming a script in an instanced .tscn, plain or inside an Object() value, is made null: the
-    // script neither runs nor loads.
-    private static string PreviewNullsAPathReferenceToAScript() =>
-        PreviewRunsNoPathValueScript("preview_path_value.tscn", "preview_path_object.tscn");
+    // A Resource() value naming a script in an instanced .tscn is made null, and inside an Object() value it is refused with
+    // that value: the script neither runs nor loads.
+    private static string PreviewNullsAPathReferenceToAScript()
+    {
+        const string script = CasesPath + "preview_path_value.gd";
+        const string scene = CasesPath + "preview_path_object.tscn";
+        string expected = ObjectRefusal(scene, "metadata/o", "Resource");
+        return Failures(
+            PreviewRunsNoPathValueScript("preview_path_value.tscn"),
+            WithoutMarker(
+                "gx_preview_path_value",
+                $"{scene}'s {script}",
+                () =>
+                {
+                    PreviewScene preview = XscnPreviewScene.Instantiate(InstancingScene(scene), PreviewPath, scriptsRequested: false);
+                    string[] messages = [.. preview.Issues.Select(issue => issue.Message)];
+                    return Failures(
+                        RefusedFailure(preview),
+                        messages.SequenceEqual([expected], StringComparer.Ordinal)
+                            ? ""
+                            : $"the issues are [{string.Join("; ", messages)}], not [{expected}]"
+                    );
+                }
+            ),
+            ResourceLoader.HasCached(script) ? $"{scene}: {script} is cached after the refused preview" : ""
+        );
+    }
 
     // Each instanced case scene, which references preview_path_value.gd, previews with its Inst node, and the script
     // neither runs nor loads.
@@ -3662,8 +3700,8 @@ public partial class Checks : Node
         }
     }
 
-    // A GDScript built by an Object() value runs no code in a stripped preview, the Resource it scripted staying unscripted;
-    // with scripts allowed it runs.
+    // A GDScript built by an Object() value runs no code with scripts off, since each such value is refused; with scripts
+    // allowed it runs.
     private static string PreviewObjectValueScriptDoesNotRun()
     {
         using var previous = new PreviewSettingScope();
@@ -3672,29 +3710,19 @@ public partial class Checks : Node
         {
             ClearPreviewObjectMetas();
             ProjectSettings.SetSetting(PreviewScriptsSetting, false);
-            string stripped = WithPreview(
-                PreviewObjectScriptScene,
-                PreviewPath,
-                scriptsRequested: true,
-                root =>
-                {
-                    using Variant value = root.GetMeta("s", default(Variant));
-                    if (value.AsGodotObject() is not Resource kept)
-                    {
-                        return "metadata/s is not a Resource";
-                    }
-
-                    using Variant script = kept.GetScript();
-                    return script.VariantType == Variant.Type.Nil ? "" : "metadata/s is a scripted Resource";
-                }
-            );
+            PreviewScene refused = XscnPreviewScene.Instantiate(PreviewObjectScriptScene, PreviewPath, scriptsRequested: true);
+            string[] messages = [.. refused.Issues.Select(issue => issue.Message)];
+            string[] expected = [ObjectRefusal(PreviewPath, "metadata/g", "GDScript"), ObjectRefusal(PreviewPath, "metadata/s", "Resource")];
             string[] ranStripped = [.. PreviewObjectMetas.Where(meta => engine.HasMeta(meta))];
             ClearPreviewObjectMetas();
             ProjectSettings.SetSetting(PreviewScriptsSetting, true);
             string allowed = WithPreview(PreviewObjectScriptScene, PreviewPath, scriptsRequested: true, _ => "");
             bool ranAllowed = PreviewObjectMetas.All(meta => engine.HasMeta(meta));
             return Failures(
-                stripped,
+                RefusedFailure(refused),
+                messages.SequenceEqual(expected, StringComparer.Ordinal)
+                    ? ""
+                    : $"the issues are [{string.Join("; ", messages)}], not [{string.Join("; ", expected)}]",
                 ranStripped.Length > 0 ? $"an Object() value's script ran in a stripped preview: {string.Join(", ", ranStripped)}" : "",
                 allowed,
                 ranAllowed ? "" : "an Object() value's script did not run with scripts allowed"
@@ -8329,10 +8357,12 @@ public partial class Checks : Node
     }
 
     // The text's strip gives exactly the one GXC0121 error with the message.
-    private static string OneInstanceFailure(string what, string text, string message)
+    private static string OneInstanceFailure(string what, string text, string message) => OneInstanceFailure(what, TscnReader.Read(text), message);
+
+    private static string OneInstanceFailure(string what, TscnDocument document, string message)
     {
         using var instances = new XscnPreviewInstances();
-        instances.Stripped(TscnReader.Read(text), BuiltPreviewPath);
+        instances.Stripped(document, BuiltPreviewPath);
         return
             instances.Issues is [{ Code: ConversionCodes.InstanceNotStripped, Severity: ConversionSeverity.Error } issue]
             && issue.Message == message
@@ -8387,12 +8417,12 @@ public partial class Checks : Node
         );
     }
 
-    // The same in an Object(PackedScene) value of a node's property.
-    private static string APreviewRefusesABundledPlaceholderInAnInlineObject() =>
+    // An Object() value of a node's metadata is refused, naming the property and the class.
+    private static string APreviewRefusesAnObjectValueInMetadata() =>
         OneInstanceFailure(
-            "an inline object",
+            "an Object() value in metadata",
             "[gd_scene format=3]\n\n[node name=\"Root\" type=\"Control\"]\nmetadata/held = " + InlinePackedScene(BundledValue) + "\n",
-            $"{BuiltPreviewPath} {BundledPlaceholderRefusal}"
+            ObjectRefusal(BuiltPreviewPath, "metadata/held", "PackedScene")
         );
 
     // A built-in scene with no placeholder loads nothing by a path, so it is not refused.
@@ -8419,33 +8449,33 @@ public partial class Checks : Node
             $"{BuiltPreviewPath} {BundledUnreadableRefusal}"
         );
 
-    // A placeholder in an Object(PackedScene) is found inside an array inside a dictionary.
-    private static string APreviewRefusesABundledPlaceholderInsideContainers() =>
+    // An Object() value is found inside an array inside a dictionary.
+    private static string APreviewRefusesAnObjectValueInsideContainers() =>
         OneInstanceFailure(
-            "an inline object in an array in a dictionary",
+            "an Object() value in an array in a dictionary",
             "[gd_scene format=3]\n\n[node name=\"Root\" type=\"Control\"]\nmetadata/held = {\"scenes\": [" + InlinePackedScene(BundledValue) + "]}\n",
-            $"{BuiltPreviewPath} {BundledPlaceholderRefusal}"
+            ObjectRefusal(BuiltPreviewPath, "metadata/held", "PackedScene")
         );
 
-    // A connection's bound argument is built as the text parses, as a property's value is.
-    private static string APreviewRefusesABundledPlaceholderInAConnectionBind() =>
+    // An Object() value among a connection's bound arguments is built as the text parses, as a property's value is.
+    private static string APreviewRefusesAnObjectValueInAConnectionBind() =>
         OneInstanceFailure(
-            "a connection bind",
+            "an Object() value in a connection bind",
             "[gd_scene format=3]\n\n[node name=\"Root\" type=\"Control\"]\n\n"
                 + "[connection signal=\"ready\" from=\".\" to=\".\" method=\"set_meta\" binds= ["
                 + InlinePackedScene(BundledValue)
                 + "]]\n",
-            $"{BuiltPreviewPath} {BundledPlaceholderRefusal}"
+            $"{BuiltPreviewPath} binds an Object(PackedScene) value to a connection, which makes an object as the text is read; {AllowScriptsHint}"
         );
 
-    // A built-in scene with no placeholder can hold one that has: the inner scene is a value among the outer's variants.
-    private static string APreviewRefusesABundledPlaceholderNestedInAnothersVariants() =>
+    // A built-in scene's variants can hold an Object() value, which is refused under the _bundled that holds it.
+    private static string APreviewRefusesAnObjectValueInABundledsVariants() =>
         OneInstanceFailure(
-            "a scene among another's variants",
+            "an Object() value among a _bundled's variants",
             SceneHoldingBundled(
                 PlainBundledValue.Replace("\"variants\": []", "\"variants\": [" + InlinePackedScene(BundledValue) + "]", StringComparison.Ordinal)
             ),
-            $"{BuiltPreviewPath} {BundledPlaceholderRefusal}"
+            ObjectRefusal(BuiltPreviewPath, "_bundled", "PackedScene")
         );
 
     // A TileSet's scenes collection that holds a built-in scene, as Godot 4.7 saves one, still previews with scripts off.
@@ -8621,18 +8651,190 @@ public partial class Checks : Node
             : $"the label shows \"{Escaped(shown ?? "nothing")}\" with [{PreviewProblems(preview)}]";
     }
 
-    private static string HeldPlaceholderFailure(string what, string held) =>
+    // The value as a node's metadata is refused as an Object() value of the class.
+    private static string HeldObjectFailure(string what, string held, string className) =>
         OneInstanceFailure(
             what,
             "[gd_scene format=3]\n\n[node name=\"Root\" type=\"Control\"]\nmetadata/held = " + held + "\n",
-            $"{BuiltPreviewPath} {BundledPlaceholderRefusal}"
+            ObjectRefusal(BuiltPreviewPath, "metadata/held", className)
         );
 
-    private static string APreviewRefusesABundledPlaceholderInADictionaryKey() =>
-        HeldPlaceholderFailure("a dictionary key", "{" + InlinePackedScene(BundledValue) + ": 1}");
+    // An Object() value is found as a dictionary's key too.
+    private static string APreviewRefusesAnObjectValueInADictionaryKey() =>
+        HeldObjectFailure("an Object() value as a dictionary key", "{" + InlinePackedScene(BundledValue) + ": 1}", "PackedScene");
 
-    private static string APreviewRefusesABundledPlaceholderInAnotherObjectsProperty() =>
-        HeldPlaceholderFailure("another object's property", "Object(Resource,\"metadata/inner\":" + InlinePackedScene(BundledValue) + ")");
+    // The outer Object() value is refused, and the one it holds with it.
+    private static string APreviewRefusesAnObjectValueInAnotherObjectsProperty() =>
+        HeldObjectFailure(
+            "an Object() value in another's property",
+            "Object(Resource,\"metadata/inner\":" + InlinePackedScene(BundledValue) + ")",
+            "Resource"
+        );
+
+    private static string NodeClassRefusal(string location, string type) =>
+        $"{location} holds a node of class {type}, which is not a node class of Godot's own runtime; {AllowScriptsHint}";
+
+    private static string ResourceClassRefusal(string location, string type) =>
+        $"{location} holds a resource of class {type}, which is not a resource class of Godot's own runtime; {AllowScriptsHint}";
+
+    private static string ObjectRefusal(string location, string property, string className) =>
+        $"{location} sets {property} to an Object({className}) value, which makes an object as the text is read; {AllowScriptsHint}";
+
+    // A scene whose root holds a node of the class is refused, naming the class.
+    private static string NodeClassFailure(string type) =>
+        OneInstanceFailure($"a {type} node", SceneHoldingNode(type), NodeClassRefusal(BuiltPreviewPath, type));
+
+    private static string SceneHoldingNode(string type) =>
+        "[gd_scene format=3]\n\n[node name=\"Root\" type=\"Control\"]\n\n" + $"[node name=\"Held\" type=\"{type}\" parent=\".\"]\n";
+
+    // A scene whose root holds a sub-resource of the class is refused, naming the class.
+    private static string ResourceClassFailure(string type) =>
+        OneInstanceFailure(
+            $"a {type} sub-resource",
+            SceneHoldingSub($"type=\"{type}\" id=\"Held\"", "metadata/a = 1"),
+            ResourceClassRefusal(BuiltPreviewPath, type)
+        );
+
+    // Runs the check with the class answered as a native extension's.
+    private static string WithExtensionClass(string type, Func<string> check)
+    {
+        Func<string, ClassDB.ApiType> previous = XscnPreviewClasses.ApiTypeOf;
+        XscnPreviewClasses.ApiTypeOf = asked => asked == type ? ClassDB.ApiType.Extension : previous(asked);
+        try
+        {
+            return check();
+        }
+        finally
+        {
+            XscnPreviewClasses.ApiTypeOf = previous;
+        }
+    }
+
+    // Spatial is Node3D's old name, which ClassDB does not list.
+    private static string APreviewRefusesANodeOfAnUnknownClass() => NodeClassFailure("Spatial");
+
+    private static string APreviewRefusesANodeOfAClassThatIsNoNode() =>
+        Failures(NodeClassFailure("ProjectSettings"), NodeClassFailure("AudioServer"), NodeClassFailure("Gradient"));
+
+    private static string APreviewRefusesANodeOfAnAbstractClass() => NodeClassFailure("CanvasItem");
+
+    private static string APreviewRefusesANodeOfAnExtensionClass() => WithExtensionClass("Button", () => NodeClassFailure("Button"));
+
+    private static string APreviewRefusesAResourceOfAnExtensionClass() => WithExtensionClass("Gradient", () => ResourceClassFailure("Gradient"));
+
+    private static string APreviewRefusesAResourceOfAClassThatIsNoResource() => ResourceClassFailure("Node");
+
+    // The file is refused under its own path, before a copy of it is written.
+    private static string ReferencedClassFailure(string path, string text, string message) =>
+        WithOutFile(
+            path,
+            text,
+            () =>
+            {
+                using var instances = new XscnPreviewInstances();
+                instances.Stripped(ReferencingDocument(path), BuiltPreviewPath);
+                return
+                    instances.Issues is [{ Code: ConversionCodes.InstanceNotStripped, Severity: ConversionSeverity.Error } issue]
+                    && issue.Message == message
+                    && issue.Location == path
+                    ? ""
+                    : $"{path} gave [{IssueText([.. instances.Issues])}], not the one error \"{message}\"";
+            }
+        );
+
+    private static string APreviewRefusesAReferencedResourceOfAClassThatIsNoResource()
+    {
+        const string path = OutFolder + "class_ref.tres";
+        return ReferencedClassFailure(path, "[gd_resource type=\"Node\" format=3]\n\n[resource]\n", ResourceClassRefusal(path, "Node"));
+    }
+
+    private static string APreviewRefusesANodeClassInAnInstancedScene()
+    {
+        const string path = OutFolder + "class_inst.tscn";
+        return ReferencedClassFailure(path, SceneHoldingNode("ProjectSettings"), NodeClassRefusal(path, "ProjectSettings"));
+    }
+
+    private static string APreviewRefusesANodeClassABundledNames() =>
+        OneInstanceFailure(
+            "a _bundled of a ProjectSettings node",
+            SceneHoldingBundled(PlainBundledValue.Replace("Node2D", "ProjectSettings", StringComparison.Ordinal)),
+            NodeClassRefusal(BuiltPreviewPath, "ProjectSettings")
+        );
+
+    private static string APreviewRefusesAnObjectValueInASubResource() =>
+        OneInstanceFailure(
+            "an Object() value in a sub-resource",
+            SceneHoldingSub("type=\"Resource\" id=\"Held\"", "metadata/inner = Object(RefCounted,\"script\":null)"),
+            ObjectRefusal(BuiltPreviewPath, "metadata/inner", "RefCounted")
+        );
+
+    // Making a CameraTexture turns on the computer's cameras (camera_texture.cpp, its constructor), so none of these
+    // documents is loaded here: each is only stripped.
+    private static string APreviewRefusesACameraTexture()
+    {
+        const string path = OutFolder + "camera_ref.tres";
+        const string xscn =
+            "<Control xmlns:x=\"https://github.com/leftos/godot-xaml/format/1\" Name=\"Root\">\n  <x:Resources>\n"
+            + "    <CameraTexture x:Key=\"Camera\" />\n  </x:Resources>\n"
+            + "  <TextureRect Name=\"Shown\" Texture=\"{Camera}\" />\n</Control>\n";
+        TscnDocument converted = XscnLoading
+            .ToTscn(XscnParser.Parse(xscn, XscnDocumentKind.Scene, XscnMetadata.Value).Document, BuiltPreviewPath)
+            .Document;
+        return Failures(
+            OneInstanceFailure(
+                "a CameraTexture sub-resource",
+                SceneHoldingSub("type=\"CameraTexture\" id=\"Held\"", "metadata/a = 1"),
+                CameraRefusal(BuiltPreviewPath)
+            ),
+            ReferencedClassFailure(path, "[gd_resource type=\"CameraTexture\" format=3]\n\n[resource]\n", CameraRefusal(path)),
+            OneInstanceFailure("a CameraTexture in an .xscn", converted, CameraRefusal(BuiltPreviewPath))
+        );
+    }
+
+    private static string CameraRefusal(string location) =>
+        $"{location} holds a resource of class CameraTexture, which turns on the computer's cameras as it is made; {AllowScriptsHint}";
+
+    private static string APreviewNamesEachClassRefusalOnce() =>
+        OneInstanceFailure(
+            "two Spatial nodes",
+            SceneHoldingNode("Spatial") + "\n[node name=\"Second\" type=\"Spatial\" parent=\".\"]\n",
+            NodeClassRefusal(BuiltPreviewPath, "Spatial")
+        );
+
+    // A built-in script is the strip's to remove, so its class is not refused.
+    private static string APreviewKeepsTheClassesOfGodotsRuntime()
+    {
+        const string text =
+            "[gd_scene format=3]\n\n[sub_resource type=\"Gradient\" id=\"G\"]\n\n"
+            + "[sub_resource type=\"GDScript\" id=\"S\"]\nscript/source = \"extends Button\"\n\n"
+            + "[sub_resource type=\"PackedScene\" id=\"P\"]\n_bundled = "
+            + PlainBundledValue
+            + "\n\n[node name=\"Root\" type=\"Button\"]\nscript = SubResource(\"S\")\nmetadata/gradient = SubResource(\"G\")\n"
+            + "metadata/scene = SubResource(\"P\")\n\n[node name=\"Player\" type=\"AnimationPlayer\" parent=\".\"]\n";
+        using var instances = new XscnPreviewInstances();
+        instances.Stripped(TscnReader.Read(text), BuiltPreviewPath);
+        return instances.Issues.Count == 0 ? "" : $"issues: [{IssueText([.. instances.Issues])}]";
+    }
+
+    // Godot saves an Object() value for metadata that holds a plain object; with scripts allowed the preview shows it.
+    private static string AnAllowedPreviewKeepsAnObjectValue()
+    {
+        const string text =
+            "<Control xmlns:x=\"https://github.com/leftos/godot-xaml/format/1\" Name=\"Root\">\n"
+            + "  <x:Prop Name=\"metadata/held\" Value='Object(RefCounted, \"script\": null)' />\n</Control>\n";
+        using var previous = new PreviewSettingScope();
+        ProjectSettings.SetSetting(PreviewScriptsSetting, true);
+        return WithPreview(
+            text,
+            PreviewPath,
+            scriptsRequested: true,
+            root =>
+            {
+                using Variant held = root.GetMeta("held", default(Variant));
+                return held.AsGodotObject() is RefCounted ? "" : $"metadata/held is a {held.VariantType}, not a RefCounted";
+            }
+        );
+    }
 
     private static string UnreadableBundledFailure(string what, string bundled) =>
         OneInstanceFailure(what, SceneHoldingBundled(bundled), $"{BuiltPreviewPath} {BundledUnreadableRefusal}");
@@ -8874,11 +9076,21 @@ public partial class Checks : Node
 
     // The scenes are written under the out folder, then the last one is previewed, instanced, with scripts off and then allowed:
     // its one label keeps its saved text only with scripts off, so a scene that changes nothing by itself fails too.
-    private async Task<string> OnlyAnAllowedPreviewChangesTheText(string what, params (string Name, string Text)[] scenes)
+    private Task<string> OnlyAnAllowedPreviewChangesTheText(string what, params (string Name, string Text)[] scenes) =>
+        AnAllowedPreviewChangesTheText(what, "saved", scenes);
+
+    // The same for scenes a preview with scripts off refuses with exactly the message.
+    private Task<string> OnlyAnAllowedPreviewShowsTheText(string what, string message, params (string Name, string Text)[] scenes) =>
+        AnAllowedPreviewChangesTheText(what, RefusedPreview(message), scenes);
+
+    // What LivePreview gives for a text refused with the one message.
+    private static string RefusedPreview(string message) => $"the preview has no root: {ConversionCodes.InstanceNotStripped} {message}";
+
+    private async Task<string> AnAllowedPreviewChangesTheText(string what, string strippedText, (string Name, string Text)[] scenes)
     {
         (string stripped, string allowed) = await BothPreviews(LabelText, scenes);
         return Failures(
-            stripped == "saved" ? "" : $"{what}, scripts off: the label's text is \"{stripped}\", not \"saved\"",
+            stripped == strippedText ? "" : $"{what}, scripts off: the label's text is \"{stripped}\", not \"{strippedText}\"",
             allowed is "saved" or "" || allowed.StartsWith("the preview", StringComparison.Ordinal)
                 ? $"{what}, scripts allowed: the label's text is \"{allowed}\", so nothing was tested"
                 : ""
@@ -9030,7 +9242,7 @@ public partial class Checks : Node
 
     // Godot keeps the base scene of a resource's first _bundled when a second names none, so the second's root, a Control in
     // its own text, is the first's AnimationTree with active set.
-    private async Task<string> AScriptsOffPreviewReadsOnlyTheLastBundled()
+    private Task<string> AScriptsOffPreviewReadsOnlyTheLastBundled()
     {
         const string name = "base_inner.tscn";
         string inner =
@@ -9047,22 +9259,16 @@ public partial class Checks : Node
             2,
             "-1, -1, 1, 0, -1, 1, 2, 1, 0, 0, 0, 4, 3, -1, 1, 5, 2, 0"
         );
-        return Failures(
-            await OnlyAnAllowedPreviewChangesTheText(
-                "two _bundled lines",
-                (name, inner),
-                ("base_lines.tscn", TileSceneOver(name, $"{first}\n_bundled = {last}"))
-            ),
-            await OnlyAnAllowedPreviewChangesTheText(
-                "an Object() with two _bundled",
-                (name, inner),
-                ("base_object.tscn", TileSetScene(SceneExt("PackedScene", name), $"Object(PackedScene,\"_bundled\":{first},\"_bundled\":{last})"))
-            )
+        return OnlyAnAllowedPreviewChangesTheText(
+            "two _bundled lines",
+            (name, inner),
+            ("base_lines.tscn", TileSceneOver(name, $"{first}\n_bundled = {last}"))
         );
     }
 
-    // A player given inline is in no tree, yet the stop it defers seeks, which writes its tracks.
-    private Task<string> AScriptsOffPreviewNullsAnInlinePlayer()
+    // A player given inline is in no tree, yet the stop it defers seeks, which writes its tracks: with scripts off its scene
+    // is refused.
+    private Task<string> AScriptsOffPreviewRefusesAnInlinePlayer()
     {
         static string HeldDescription(Node root)
         {
@@ -9080,7 +9286,7 @@ public partial class Checks : Node
         return PreviewsRead(
             "an Object(AnimationPlayer)",
             HeldDescription,
-            ("none", "played"),
+            (RefusedPreview(ObjectRefusal(OutFolder + "inline_player.tscn", "metadata/held", "AnimationPlayer")), "played"),
             (
                 "inline_player.tscn",
                 "[gd_scene format=3]\n\n"
@@ -9092,15 +9298,17 @@ public partial class Checks : Node
     }
 
     // Godot makes an AnimationTree of the old class name AnimationTreePlayer (register_scene_types.cpp,
-    // add_compatibility_class), which ClassDB does not list.
-    private async Task<string> AScriptsOffPreviewStopsAMixerByItsOldClassName() =>
+    // add_compatibility_class), which ClassDB does not list, so with scripts off it is refused.
+    private async Task<string> AScriptsOffPreviewRefusesAMixerByItsOldClassName() =>
         Failures(
-            await OnlyAnAllowedPreviewChangesTheText(
+            await OnlyAnAllowedPreviewShowsTheText(
                 "an AnimationTreePlayer",
+                NodeClassRefusal(OutFolder + "old_class.tscn", "AnimationTreePlayer"),
                 ("old_class.tscn", AnimatedScene("AnimationTreePlayer", LabelTree, LabelTreeRoot))
             ),
-            await OnlyAnAllowedPreviewChangesTheText(
+            await OnlyAnAllowedPreviewShowsTheText(
                 "a tile scene's AnimationTreePlayer",
+                NodeClassRefusal(OutFolder + "old_class_tile.tscn", "AnimationTreePlayer"),
                 ("old_class_tile.tscn", TileScene(BundledTree("AnimationTreePlayer")))
             )
         );
@@ -9174,12 +9382,20 @@ public partial class Checks : Node
         );
     }
 
-    private async Task<string> AScriptsOffPreviewStillsAnInlinePackedScene()
+    private async Task<string> AScriptsOffPreviewRefusesAnInlinePackedScene()
     {
         static string Tile(string bundled) => TileSetScene(LabelAnimation + LabelTree, InlinePackedScene(bundled));
         return Failures(
-            await OnlyAnAllowedPreviewChangesTheText("an inline scene's connection", ("inline_connection.tscn", Tile(BundledConnection))),
-            await OnlyAnAllowedPreviewChangesTheText("an inline scene's AnimationTree", ("inline_tree.tscn", Tile(BundledTree("AnimationTree"))))
+            await OnlyAnAllowedPreviewShowsTheText(
+                "an inline scene's connection",
+                ObjectRefusal(OutFolder + "inline_connection.tscn", "scenes/1/scene", "PackedScene"),
+                ("inline_connection.tscn", Tile(BundledConnection))
+            ),
+            await OnlyAnAllowedPreviewShowsTheText(
+                "an inline scene's AnimationTree",
+                ObjectRefusal(OutFolder + "inline_tree.tscn", "scenes/1/scene", "PackedScene"),
+                ("inline_tree.tscn", Tile(BundledTree("AnimationTree")))
+            )
         );
     }
 

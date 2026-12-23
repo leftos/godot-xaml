@@ -142,9 +142,8 @@ internal static class XscnPreviewScene
     /// </remarks>
     /// <param name="document">The converted scene.</param>
     /// <returns>
-    /// The stripped scene. A reference to a removed resource, a <c>Resource()</c> value whose file is a script, or an
-    /// <c>Object()</c> value whose class is a Script class or may be an AnimationMixer, in a property value, a node's <c>instance</c>, a bind or an
-    /// <c>Object()</c> value's property becomes <c>null</c>; as a typed container's element, key or value type it becomes
+    /// The stripped scene. A reference to a removed resource, or a <c>Resource()</c> value whose file is a script, in a
+    /// property value or a node's <c>instance</c> becomes <c>null</c>; as a typed container's element, key or value type it becomes
     /// <c>Object</c>, the values kept, since the text loader loads every script a type names and a GDScript runs its static
     /// initializer as it loads. A <c>Resource()</c> type becomes <c>Object</c> whatever it names.
     /// </returns>
@@ -360,29 +359,21 @@ internal static class XscnPreviewScene
     private static ImmutableArray<TscnProperty> Stripped(ImmutableArray<TscnProperty> properties, RemovedResources removed) =>
         [.. properties.Where(property => !IsScriptReference(property)).Select(property => property with { Value = Nulled(property.Value, removed) })];
 
-    // The value with each reference to a removed resource, each Resource() value whose file is a script, and each Object()
-    // value whose class is a Script class made null, inside containers and objects too: the text loader loads a
-    // Resource() value by its path as it parses it (variant_parser.cpp:1124-1176), inside an Object() value too
-    // (:1011-1085), and an Object(GDScript, "script/source": …) compiles its source and runs its static initializer as it
-    // is set (modules/gdscript/gdscript.cpp, GDScript::_set and reload). An Object() value that may be an AnimationMixer
-    // becomes null too: a player in no tree still seeks through the stop it defers (AnimationPlayer::set_current_animation).
+    // The value with each reference to a removed resource and each Resource() value whose file is a script made null, inside
+    // containers too: the text loader loads a Resource() value by its path as it parses it (variant_parser.cpp:1124-1176).
     private static GodotValue Nulled(GodotValue value, RemovedResources removed) =>
         value switch
         {
             GodotResourceRef reference => removed.Contains(reference) ? GodotNull.Instance : value,
             GodotPathRef reference => removed.RemovesPath(reference) ? GodotNull.Instance : value,
-            ObjectValue objectValue when IsScriptClass(objectValue.ClassName) || MayBeMixer(objectValue.ClassName) => GodotNull.Instance,
+            // An Object() value is refused before the strip (XscnPreviewClasses); null keeps one out of the text whatever
+            // calls this.
+            ObjectValue => GodotNull.Instance,
             GodotArray array => new GodotArray([.. array.Items.Select(item => Nulled(item, removed))], Retyped(array.ElementType, removed)),
             GodotDictionary dictionary => new GodotDictionary(
                 [.. dictionary.Entries.Select(entry => new GodotEntry(Nulled(entry.Key, removed), Nulled(entry.Value, removed)))],
                 Retyped(dictionary.KeyType, removed),
                 Retyped(dictionary.ValueType, removed)
-            ),
-            ObjectValue objectValue => XscnPreviewBundled.Stilled(
-                new ObjectValue(
-                    objectValue.ClassName,
-                    [.. objectValue.Properties.Select(property => property with { Value = Nulled(property.Value, removed) })]
-                )
             ),
             _ => value,
         };

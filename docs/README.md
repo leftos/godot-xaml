@@ -45,6 +45,7 @@
 - **Gate**: a command a change must pass (build, test, format check), run through `./run.ps1 <verb>` and `tools/gate.ps1`, which log to `.tmp/`; the Gates section of the `godot-xaml-nextup` skill lists them and which hook runs each.
 - **Global class cache**: Godot's `.godot/global_script_class_cache.cfg` (`godot/` when the project's data folder is not hidden), the list of global script classes the editor's scan writes; the addon reads it through the engine, the CLI from the file, to give a resource's `script_class`.
 - **Godot property order**: the order Godot lists a section's properties in, which the way back restores (`PropertyOrder`).
+- **Godot's own runtime**: the classes `ClassDB` lists as core API, so neither an editor class nor a native extension's; with scripts off the preview makes only those, as `XscnPreviewClasses` judges them.
 - **GodotSignal**: the `<x:Connect>` attribute holding a signal's Godot name verbatim, used where `Signal` (the C# name) would read back as another signal, as a C# script's `Finished` would as the engine's `finished`.
 - **Hover docs file**: `metadata/docs/godot-<major>.<minor>.json`, Godot's class reference converted to Markdown by `tools/class-docs/` for the language server's hover; kept outside the metadata embed glob.
 - **Kept key**: an `x:Resources` key a save carries over from the previous document to the sub_resource that pairs with its entry, so a save changes only what changed (`PreviousKeys`).
@@ -75,7 +76,7 @@
 - **Scene comparison**: `godot/compare.ps1`, which loads each scene fixture and its converted `.xscn`, and each `.tres` fixture and its converted `.xres`, in headless Godot and fails unless a canonical dump of both is identical; the Godot half of the round-trip proof.
 - **Scene lookup**: the host's reader of another scene file's text (`ISceneFiles`), which the way back uses to learn the class of an instanced node or an override, and to read a shader's uniforms or a mesh's blend shapes from an external file.
 - **Scene namespace**: an XML namespace on the root binding a prefix to a `res://` folder (`xmlns:c="res://ui/"`), so a scene in that folder is instanced as a tag (`<c:Modal Name="Confirm" />`).
-- **Scripts off**: the preview's default mode, which strips the previewed text and what it references of scripts, signal connections and playing animation; scripts run only when the request asks and the project setting `godot_xaml/preview_server/allow_scripts` allows it.
+- **Scripts off**: the preview's default mode, which strips the previewed text and what it references of scripts, signal connections and playing animation, and refuses a class outside Godot's own runtime and every `Object()` value; scripts run only when the request asks and the project setting `godot_xaml/preview_server/allow_scripts` allows it.
 - **Seed scene**: the one-node scene `tools/scene-fixtures/` saves first so the inherited-scene case can be saved from it; a script cannot set up scene inheritance directly.
 - **Sidecar**: the `.uid` file beside a file that has no header to hold its uid (`main.xscn.uid`); `convert` moves a uid between a `.tscn` header and it.
 - **Site key**: where a sub-resource is used in an `.xscn` (its element path and property, nested), from which the way back mints its id, so ids do not shift when the file is edited elsewhere.

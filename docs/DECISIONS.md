@@ -461,8 +461,7 @@ Stripping (`XscnPreviewScene.WithoutScripts`, on the converted text before the l
 
 The owner's rulings: with scripts off every connection is dropped, and playback is stopped rather than the scene refused. Either would call a method or write a property of the preview's nodes, which can load a script (`Node::_duplicate`, `scene/main/node.cpp`). This covers the main scene, instances and each built-in scene's `_bundled`.
 
-An `AnimationPlayer` or `AnimationTree` is written `active = false` and loses `current_animation`, `autoplay`, `playback_active` and `playback/play`, so the scene shows as its nodes are saved. A class ClassDB does not know is treated as a mixer, since Godot maps `AnimationTreePlayer` to `AnimationTree`.
-
+An `AnimationPlayer` or `AnimationTree` is written `active = false` and loses `current_animation`, `autoplay`, `playback_active` and `playback/play`, so the scene shows as its nodes are saved.
 A node that is an instance, or names no class, loses those properties too, keeping an `active` or `playback_active` only when it is false (`XscnPreviewScene.PlaybackOf` and `Keeps`).
 
 The allowing setting is `godot_xaml/preview_server/allow_scripts`. With scripts off, the strip covers the text's own scripts, every scene and text resource file the text or its files reference at any depth, and the script types of typed containers, and leaves no connection and no animation that plays. A file path inside a plain string is not judged yet (GXAML-301).
@@ -516,7 +515,7 @@ Residual risk: the preview cannot refuse for a loader that a running script regi
 
 Each text scene or resource is read from its file (an `.xscn` or `.xres` converted, a `.tscn` or `.tres` read), stripped the same way, written to the addon's temp folder and loaded from there, recursively and with cycles handled (`XscnPreviewInstances`); the copy's extension comes from the document read (`.tres` for a `gd_resource`, `.tscn` for a `gd_scene`), and its ext_resource's uid is dropped since a registered uid wins over the path. The copies are deleted once the load is done, so a referenced resource has the copy's `ResourcePath`. That covers an instance, an inherited root, an exported scene or resource property and a `metadata/` value alike, and a node's `instance=` value, which goes through the same path-value walk. Each resolved path is classified once per preview.
 
-A `Resource("path")` value in an unconverted text (a referenced `.tscn` or `.tres`) or inside an `Object(...)` value is classified the same way: a script becomes null, a file proven inert is kept, and any other kind is refused with GXC0121 "<path> is referenced by a Resource() value, which the preview cannot redirect to a stripped copy", or with the kind's own refusal message. A `Resource("uid://…", path)` value is classified by both files. A tag field of a stripped copy that the model does not hold is dropped from every section.
+A `Resource("path")` value in an unconverted text (a referenced `.tscn` or `.tres`) is classified the same way: a script becomes null, a file proven inert is kept, and any other kind is refused with GXC0121 "<path> is referenced by a Resource() value, which the preview cannot redirect to a stripped copy", or with the kind's own refusal message. A `Resource("uid://…", path)` value is classified by both files. A tag field of a stripped copy that the model does not hold is dropped from every section.
 
 An instance placeholder is previewed as a scene load. The editor disables placeholders (`EditorNode` calls `SceneState::set_disable_placeholders(true)`, `editor/editor_node.cpp`), so instantiating the preview loads each placeholder's scene (`scene/resources/packed_scene.cpp`, Godot 4.7.2).
 
@@ -528,13 +527,19 @@ A placeholder whose path is a script is refused with GXC0121 "<path> is a script
 
 A scene file that holds a script resource is refused too, and so is every kind the preview already refuses, with its existing message. Connections into a placeholder's children are dropped with every other connection.
 
-An `Object(...)` value whose class is a Script class, may be an `AnimationMixer` or is unknown to ClassDB becomes null (a player in no tree still seeks through the stop it defers). Godot fact (4.7.2): `Object(GDScript, "script/source": …)` compiles and runs the script's `_static_init` (`GDScript::_set` calls `reload`), while `"source_code"` only stores the text; the strip therefore cannot leave such a value to load (GXAML-191).
+**Classes.** The owner's ruling: a scripts-off preview refuses a scene that uses a native extension's class, naming the class, and one that holds a `CameraTexture`, whose constructor turns on the computer's cameras (`CameraServer::set_monitoring_feeds`, `scene/resources/camera_texture.cpp`).
+
+Decided for the owner, and open to reversal: a node's class is an instantiable core-API class that is a Node and a resource's one that is a Resource, a built-in scene's nodes included; core API alone is not enough, since `ProjectSettings` and `AudioServer` are core and crash the editor as nodes. Every `Object(...)` value is refused. Godot saves one for metadata holding a plain object, so the message names the property and the class (a connection's bound value, the class).
+
+Also decided for the owner: an old class name such as `Spatial` or `AnimationTreePlayer` is refused, though Godot maps it to its new class as it loads, and so is an editor-API node in a user's own tool scene (documented in the limitations page).
+
+Each refusal is GXC0121, and a document refused for them is judged no further (`XscnPreviewClasses`). A Script-class sub_resource's class is not judged, since the strip removes it; its values are. Godot fact (4.7.2): `Object(GDScript, "script/source": …)` compiles and runs the script's `_static_init` (`GDScript::_set` calls `reload`), while `"source_code"` only stores the text (GXAML-191).
 
 A built-in scene keeps its nodes in its `_bundled` value, and a node flagged there as an instance placeholder names its scene by a plain String among the `variants`, which the editor's instantiation loads as written, scripts included (`SceneState::set_bundled_scene` and the placeholder branch of `SceneState::instantiate`, `scene/resources/packed_scene.cpp`). The strip redirects references, and that String is not one.
 
 The owner's ruling: with scripts off, a file is refused with GXC0121 when a `_bundled` of a PackedScene in it names an instance placeholder or cannot be read with certainty; other built-in scenes, such as one a TileSet's scenes collection holds, keep previewing (`XscnPreviewBundled`).
 
-Every home is judged: a sub-resource, a resource file's root, an inline `Object(...)` value at any depth and a connection's bound argument. Only the types Godot's saver writes are read, since Godot converts others by rules that could hide a placeholder. A scene's own `_bundled` would sit in its `[resource]` section, which the reader refuses before the preview sees it.
+Every home is judged: a sub-resource and a resource file's root (an inline `Object(PackedScene, …)` is refused with every `Object(...)` value). Only the types Godot's saver writes are read, since Godot converts others by rules that could hide a placeholder. A scene's own `_bundled` would sit in its `[resource]` section, which the reader refuses before the preview sees it.
 
 **Text Godot reads differently.** The preview judges names, types and paths from the parsed document, asks Godot's C# API about them and has Godot load what `TscnWriter` writes, so text that changes between these would pass unjudged. A file holding such text is refused with GXC0121 before anything of it is judged (`XscnPreviewText`):
 

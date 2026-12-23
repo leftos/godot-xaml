@@ -4,7 +4,6 @@ using System.Collections.Immutable;
 using System.Linq;
 using GodotXaml.Core.Tscn;
 using GodotXaml.Core.Values;
-using ObjectValue = GodotXaml.Core.Values.GodotObject;
 
 namespace GodotXaml.Addon;
 
@@ -62,34 +61,35 @@ internal static class XscnPreviewBundled
                     : $"{location} holds a PackedScene whose _bundled cannot be read, so the preview cannot tell what it loads"
             );
 
-    // A node's instance= value is not among them: any there but an ext_resource is refused whatever it holds
-    // (XscnPreviewInstances). A scene has no _bundled of its own: TscnReader refuses its [resource] section, and this
-    // judging relies on that.
+    /// <summary>The node classes the <c>_bundled</c> values of a resource of the class name.</summary>
+    /// <param name="type">The resource's class, or null when the text names none.</param>
+    /// <param name="properties">The resource's properties.</param>
+    /// <returns>
+    /// Each node's class, none for a node that names none, and none of a value that cannot be read, since
+    /// <see cref="Refusals"/> refuses it.
+    /// </returns>
+    internal static IEnumerable<string> NodeTypes(string? type, ImmutableArray<TscnProperty> properties) =>
+        IsPackedScene(type)
+            ? Bundled(properties)
+                .Select(Read)
+                .OfType<BundledScene>()
+                .Where(scene => scene.Complete)
+                .SelectMany(scene => scene.Nodes.Where(node => node.Type != NoType).Select(node => scene.Name(node.Type)))
+                .OfType<string>()
+            : [];
+
+    // A scene has no _bundled of its own: TscnReader refuses its [resource] section, and this judging relies on that.
     private static IEnumerable<GodotValue> BundledValues(TscnDocument document)
     {
         IEnumerable<GodotValue> ofResource = IsPackedScene(document.Header.Type) ? Bundled(document.ResourceProperties) : [];
         IEnumerable<GodotValue> ofSubResources = document
             .SubResources.Where(sub => IsPackedScene(sub.Type))
             .SelectMany(sub => Bundled(sub.Properties));
-        return [.. ofResource, .. ofSubResources, .. XscnPreviewText.PropertyAndBindValues(document).SelectMany(InlineBundled)];
+        return ofResource.Concat(ofSubResources);
     }
 
     private static IEnumerable<GodotValue> Bundled(ImmutableArray<TscnProperty> properties) =>
         properties.Where(property => IsBundled(property.Name)).Select(property => property.Value);
-
-    // The _bundled of each Object(PackedScene, ...) in the value, at any depth: another's variants included, since a
-    // _bundled is walked as any dictionary is.
-    private static IEnumerable<GodotValue> InlineBundled(GodotValue value) =>
-        value switch
-        {
-            GodotArray array => array.Items.SelectMany(InlineBundled),
-            GodotDictionary dictionary => dictionary.Entries.SelectMany(entry => InlineBundled(entry.Key).Concat(InlineBundled(entry.Value))),
-            ObjectValue objectValue => OwnBundled(objectValue).Concat(objectValue.Properties.SelectMany(property => InlineBundled(property.Value))),
-            _ => [],
-        };
-
-    private static IEnumerable<GodotValue> OwnBundled(ObjectValue value) =>
-        IsPackedScene(value.ClassName) ? value.Properties.Where(property => IsBundled(property.Name)).Select(property => property.Value) : [];
 
     // A GDExtension class can inherit PackedScene, and instances its nodes the same way.
     private static bool IsPackedScene(string? type) => type is not null && XscnPreviewReferences.Inherits(type, PackedSceneClass) == true;
@@ -104,31 +104,17 @@ internal static class XscnPreviewBundled
         IsPackedScene(type)
             ?
             [
-                .. WithLastBundled(properties, property => property.Name)
+                .. WithLastBundled(properties)
                     .Select(property => IsBundled(property.Name) ? property with { Value = Stilled(property.Value) } : property),
             ]
             : properties;
 
-    /// <summary>The <c>Object()</c> value, its <c>_bundled</c> stripped of what runs when it is a PackedScene.</summary>
-    /// <param name="value">The value.</param>
-    /// <returns>The value, one that cannot be read left as it is, since its document is refused.</returns>
-    internal static ObjectValue Stilled(ObjectValue value) =>
-        IsPackedScene(value.ClassName)
-            ? new ObjectValue(
-                value.ClassName,
-                [
-                    .. WithLastBundled(value.Properties, property => property.Name)
-                        .Select(property => IsBundled(property.Name) ? property with { Value = Stilled(property.Value) } : property),
-                ]
-            )
-            : value;
-
     // The properties with no _bundled but the last. Godot sets each in turn, and SceneState::set_bundled_scene keeps what an
     // earlier one gave where a later one says nothing (its base_scene, its names), which reading the last alone would miss.
-    private static IEnumerable<T> WithLastBundled<T>(ImmutableArray<T> properties, Func<T, string> nameOf)
+    private static IEnumerable<TscnProperty> WithLastBundled(ImmutableArray<TscnProperty> properties)
     {
-        int last = properties.Select(nameOf).ToList().FindLastIndex(IsBundled);
-        return properties.Where((property, index) => index == last || !IsBundled(nameOf(property)));
+        int last = properties.ToList().FindLastIndex(property => IsBundled(property.Name));
+        return properties.Where((property, index) => index == last || !IsBundled(property.Name));
     }
 
     // The _bundled with no connection, and no node that plays an animation.
