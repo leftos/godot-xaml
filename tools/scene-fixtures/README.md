@@ -26,7 +26,7 @@ Ext-resource and sub-resource ids are pinned (`Resource.set_id_for_path`, `resou
 
 Regenerate only when a case is added or changed. A changed case commits the whole folder after the run; a new case is copied alone from an `-OutDir` run, so the other fixtures keep their `unique_id`s. A new fixture also goes in the fixture lists (`SceneForwardTests.Scenes`, `SceneBackTests.Fixtures`, `SceneRoundTripTests.Fixtures`; `SceneBackTests` reads a generated fixture back from its golden unless `SceneBackTests.Inputs` holds a hand-written input, and `godot/compare.ps1` counts the fixture files itself); a `.tres` fixture joins `ResourceConversionTests.Fixtures` and `ResourceForwardTests.Resources` instead of the scene lists.
 
-A 4.8 fixture joins `SceneForwardTests.Scenes48` and its twins `SceneBackTests.Fixtures48` and `SceneRoundTripTests.Fixtures48` (a `.tres` joins `ResourceForwardTests.Resources48` and `ResourceConversionTests.Fixtures48` instead), and has its golden in `tests/fixtures/converted48/` (`x:Godot="4.8"`), not `tests/fixtures/converted/`, which `SubResourceIdTests`, `XscnMarkerTests` and `godot/compare.ps1` enumerate under 4.7 assumptions.
+A 4.8 fixture joins `SceneForwardTests.Scenes48` and its twins `SceneBackTests.Fixtures48` and `SceneRoundTripTests.Fixtures48` (a `.tres` joins `ResourceForwardTests.Resources48` and `ResourceConversionTests.Fixtures48` instead), and has its golden in `tests/fixtures/converted48/` (`x:Godot="4.8"`), not `tests/fixtures/converted/`: every reader picks the Godot version by the folder. `TscnRoundTripTests`, `SubResourceIdTests` and `XscnMarkerTests` find it there without a list entry, and `ResourceBackTests` follows `Resources48`.
 
 ## Files
 

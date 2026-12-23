@@ -16,20 +16,24 @@ public sealed class SubResourceIdTests
 
     private static readonly GodotMetadata Metadata = GodotMetadata.Load(RepoFiles.PathOf("metadata", "godot-4.7.json"));
 
+    private static readonly GodotMetadata Metadata48 = GodotMetadata.LoadBundled("4.8");
+
     private static readonly ConversionOptions Options = new() { Seed = 7 };
 
-    public static TheoryData<string> Goldens
-    {
-        get
-        {
-            TheoryData<string> goldens = [];
-            foreach (string file in Directory.GetFiles(RepoFiles.PathOf("tests", "fixtures", "converted"), "*.xscn").Order(StringComparer.Ordinal))
-            {
-                goldens.Add(Path.GetFileName(file));
-            }
+    public static TheoryData<string, string> Goldens => FixtureRows("converted", "converted48", "*.xscn");
 
-            return goldens;
+    private static TheoryData<string, string> FixtureRows(string firstFolder, string secondFolder, string pattern)
+    {
+        TheoryData<string, string> rows = [];
+        foreach (string folder in new[] { firstFolder, secondFolder })
+        {
+            foreach (string file in Directory.GetFiles(RepoFiles.PathOf("tests", "fixtures", folder), pattern).Order(StringComparer.Ordinal))
+            {
+                rows.Add(folder, Path.GetFileName(file));
+            }
         }
+
+        return rows;
     }
 
     [Fact]
@@ -131,43 +135,33 @@ public sealed class SubResourceIdTests
 
     [Theory]
     [MemberData(nameof(Goldens))]
-    public void IdsSurviveWriteAndParse(string golden)
+    public void IdsSurviveWriteAndParse(string folder, string golden)
     {
-        XscnDocument document = Parse(ReadGolden(golden));
-        XscnDocument again = Parse(XscnWriter.Write(document, Metadata));
+        GodotMetadata metadata = MetadataOf(folder);
+        XscnDocument document = Parse(ReadGolden(folder, golden), metadata);
+        XscnDocument again = Parse(XscnWriter.Write(document, metadata), metadata);
 
-        TscnDocument first = XscnToTscn.Convert(document, Metadata, Options).Document;
-        TscnDocument second = XscnToTscn.Convert(again, Metadata, Options).Document;
+        TscnDocument first = XscnToTscn.Convert(document, metadata, Options).Document;
+        TscnDocument second = XscnToTscn.Convert(again, metadata, Options).Document;
 
         Assert.Equal(first.SubResources.Select(sub => sub.Id), second.SubResources.Select(sub => sub.Id));
         Assert.Equal(TscnWriter.Write(first), TscnWriter.Write(second));
     }
 
-    public static TheoryData<string> SceneFixtures
-    {
-        get
-        {
-            TheoryData<string> scenes = [];
-            foreach (string file in Directory.GetFiles(RepoFiles.PathOf("tests", "fixtures", "scenes"), "*.tscn").Order(StringComparer.Ordinal))
-            {
-                scenes.Add(Path.GetFileName(file));
-            }
-
-            return scenes;
-        }
-    }
+    public static TheoryData<string, string> SceneFixtures => FixtureRows("scenes", "tscn48", "*.tscn");
 
     // A document the forward conversion made, not one parsed, mints the ids its written and parsed text mints.
     [Theory]
     [MemberData(nameof(SceneFixtures))]
-    public void IdsSurviveWriteAndParseFromAConversion(string scene)
+    public void IdsSurviveWriteAndParseFromAConversion(string folder, string scene)
     {
-        TscnDocument source = TscnReader.Read(File.ReadAllText(RepoFiles.PathOf("tests", "fixtures", "scenes", scene)));
-        XscnDocument document = TscnToXscn.Convert(source, Metadata, Options).Document;
-        XscnDocument again = Parse(XscnWriter.Write(document, Metadata));
+        GodotMetadata metadata = MetadataOf(folder);
+        TscnDocument source = TscnReader.Read(File.ReadAllText(RepoFiles.PathOf("tests", "fixtures", folder, scene)));
+        XscnDocument document = TscnToXscn.Convert(source, metadata, Options).Document;
+        XscnDocument again = Parse(XscnWriter.Write(document, metadata), metadata);
 
-        TscnDocument first = XscnToTscn.Convert(document, Metadata, Options).Document;
-        TscnDocument second = XscnToTscn.Convert(again, Metadata, Options).Document;
+        TscnDocument first = XscnToTscn.Convert(document, metadata, Options).Document;
+        TscnDocument second = XscnToTscn.Convert(again, metadata, Options).Document;
 
         Assert.Equal(first.SubResources.Select(sub => sub.Id), second.SubResources.Select(sub => sub.Id));
         Assert.Equal(NodeSubIds(first), NodeSubIds(second));
@@ -293,13 +287,23 @@ public sealed class SubResourceIdTests
         return back;
     }
 
-    private static XscnDocument Parse(string text)
+    private static GodotMetadata MetadataOf(string folder) =>
+        folder switch
+        {
+            "scenes" or "converted" => Metadata,
+            "tscn48" or "converted48" => Metadata48,
+            _ => throw new ArgumentOutOfRangeException(nameof(folder), folder, "no Godot metadata for this fixture folder"),
+        };
+
+    private static XscnDocument Parse(string text) => Parse(text, Metadata);
+
+    private static XscnDocument Parse(string text, GodotMetadata metadata)
     {
-        XscnParseResult parsed = XscnParser.Parse(text, XscnDocumentKind.Scene, Metadata);
+        XscnParseResult parsed = XscnParser.Parse(text, XscnDocumentKind.Scene, metadata);
         Assert.Empty(parsed.Diagnostics);
         return parsed.Document;
     }
 
-    private static string ReadGolden(string file) =>
-        new UTF8Encoding(false, true).GetString(File.ReadAllBytes(RepoFiles.PathOf("tests", "fixtures", "converted", file)));
+    private static string ReadGolden(string folder, string file) =>
+        new UTF8Encoding(false, true).GetString(File.ReadAllBytes(RepoFiles.PathOf("tests", "fixtures", folder, file)));
 }

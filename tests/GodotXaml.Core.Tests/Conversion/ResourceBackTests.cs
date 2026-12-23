@@ -5,30 +5,40 @@ using GodotXaml.Core.Xscn;
 
 namespace GodotXaml.Core.Tests.Conversion;
 
-// .xres goldens read from disk to TscnDocument, written with TscnWriter and compared with what Godot 4.7.2 wrote. The
-// .xres text is written in sorted name order, so only the way back restores Godot's property order.
+// .xres goldens read from disk to TscnDocument, written with TscnWriter and compared with what Godot 4.7.2 and 4.8 wrote.
+// The .xres text is written in sorted name order, so only the way back restores Godot's property order.
 public sealed class ResourceBackTests
 {
     private static readonly GodotMetadata Metadata = ResourceConversionTests.Metadata;
+    private static readonly GodotMetadata Metadata48 = GodotMetadata.LoadBundled("4.8");
 
     public static TheoryData<string> Fixtures => ResourceForwardTests.Resources;
+
+    public static TheoryData<string> Fixtures48 => ResourceForwardTests.Resources48;
 
     public static TheoryData<string> UnorderedEntries => new(UnorderedNames.Entries.Select(entry => entry.Name));
 
     // Ids normalised on both sides; property order is compared as Godot wrote it, but for the unordered names.
     [Theory]
     [MemberData(nameof(Fixtures))]
-    public void ConvertsXresToTheGodotResource(string fixture)
+    public void ConvertsXresToTheGodotResource(string fixture) => ConvertsBack(fixture, "scenes", "converted", Metadata);
+
+    // The 4.8 resources Godot saved, read with the metadata of the version that saved them.
+    [Theory]
+    [MemberData(nameof(Fixtures48))]
+    public void ConvertsAFourEightXresToTheGodotResource(string fixture) => ConvertsBack(fixture, "tscn48", "converted48", Metadata48);
+
+    private static void ConvertsBack(string fixture, string fixtureFolder, string goldenFolder, GodotMetadata metadata)
     {
-        TscnDocument expected = TscnReader.Read(ResourceForwardTests.ReadFixture("scenes", fixture + ".tres"));
+        TscnDocument expected = TscnReader.Read(ResourceForwardTests.ReadFixture(fixtureFolder, fixture + ".tres"));
         XscnParseResult parsed = XscnParser.Parse(
-            ResourceForwardTests.ReadFixture("converted", fixture + ".xres"),
+            ResourceForwardTests.ReadFixture(goldenFolder, fixture + ".xres"),
             XscnDocumentKind.Resource,
-            Metadata
+            metadata
         );
         Assert.Empty(parsed.Diagnostics);
 
-        ConversionResult<TscnDocument> back = XscnToTscn.Convert(parsed.Document, Metadata, ResourceConversionTests.Options);
+        ConversionResult<TscnDocument> back = XscnToTscn.Convert(parsed.Document, metadata, ResourceConversionTests.Options);
 
         Assert.Empty(back.Issues);
         Assert.Equal(Comparable(fixture, expected), Comparable(fixture, back.Document));

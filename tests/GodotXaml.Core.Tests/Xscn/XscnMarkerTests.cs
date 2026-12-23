@@ -32,6 +32,7 @@ public sealed class XscnMarkerTests
         new(
             Directory
                 .GetFiles(RepoFiles.PathOf("tests", "fixtures", "converted"))
+                .Concat(Directory.GetFiles(RepoFiles.PathOf("tests", "fixtures", "converted48")))
                 .Concat(Directory.GetFiles(RepoFiles.PathOf("tests", "fixtures", "xscn", "canonical")))
                 .Where(p => p.EndsWith(".xscn", StringComparison.Ordinal) || p.EndsWith(".xres", StringComparison.Ordinal))
                 .Order(StringComparer.Ordinal)
@@ -48,6 +49,7 @@ public sealed class XscnMarkerTests
         string text = File.ReadAllText(path);
         XscnDocumentKind kind = path.EndsWith(".xres", StringComparison.Ordinal) ? XscnDocumentKind.Resource : XscnDocumentKind.Scene;
 
+        // The marker is read as written, so the 4.8 files parse with the 4.7 metadata here too.
         Assert.Equal(XscnParser.Parse(text, kind, Real).Document.Godot, XscnMarker.Read(text));
     }
 
