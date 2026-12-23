@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Preview of a 3D scene with no camera</title>
+<style>
+body{font:16px/1.5 system-ui,sans-serif;margin:32px;background:#f5f5f3;color:#1c1c1c}
+h1{font-size:24px;margin:0 0 8px}p{max-width:80ch;margin:0 0 16px}
+.lanes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin-top:24px}
+.lane{background:#fff;border:1px solid #d6d6d2;border-radius:8px;padding:16px}
+.lane h2{font-size:18px;margin:0 0 8px}.lane img{width:100%;height:auto;display:block;border-radius:4px}
+.pic{position:relative;margin-bottom:12px}
+.note{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:15px;text-align:center;padding:16px}
+</style></head><body>
+<h1>What should the live preview show for a 3D scene with no camera of its own?</h1>
+<p>Godot draws 3D only through a camera. Many scenes you edit have none, such as a prop that another scene places. The pictures of A and B are real previews from Godot 4.7.2.</p>
+<div class="lanes">
+<section class="lane"><h2>A. Nothing, as now</h2><div class="pic"><img src="nocam.png" alt="A flat grey picture"></div>
+<p>A flat grey picture. It is what the game would draw for this scene alone.</p></section>
+<section class="lane"><h2>B. The preview adds a camera</h2><div class="pic"><img src="framed.png" alt="The prop, lit by the default sun and sky"></div>
+<p>The preview adds a camera of its own that fits the whole scene in the picture. A scene with a camera keeps its own view. The angle here is only an example, since this picture used a camera in the scene.</p></section>
+<section class="lane"><h2>C. Grey, with a note</h2><div class="pic"><img src="nocam.png" alt="A flat grey picture"><div class="note">This 3D scene has no camera, so there is nothing to draw.</div></div>
+<p>The picture stays empty, and a line of text says why.</p></section>
+</div></body></html>
