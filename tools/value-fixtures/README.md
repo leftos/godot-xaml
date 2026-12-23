@@ -8,7 +8,7 @@ Writes `tests/fixtures/values/`: the text Godot 4.7 itself gives values in its t
 pwsh -NoProfile -File tools/gate.ps1 run --log .tmp/value-fixtures.log --timeout 300 --slot light -- pwsh -NoProfile -File tools/value-fixtures/generate.ps1 -Godot F:/Godot/Godot_console.exe
 ```
 
-`generate.ps1` takes `-Godot` (else `$env:GODOT_BIN`) and an optional `-OutDir` (default `tests/fixtures/values/`), runs `generate.gd` headless over this folder's project, prints `value-fixtures: wrote N files` and exits with Godot's status. The run fails on a double-precision build (`real_t` must be `float`). A second run writes the same bytes; commit the folder after a run.
+`generate.ps1` takes `-Godot` (else `$env:GODOT_BIN`) and an optional `-OutDir` (default `tests/fixtures/values/`), runs `generate.gd` headless over this folder's project, prints `value-fixtures: wrote N files` and exits with Godot's status, or 1 when Godot exits 0 after a script error, a `Fatal error.` line or without printing that line. The run fails on a double-precision build (`real_t` must be `float`). A second run writes the same bytes; commit the folder after a run.
 
 ## Files
 

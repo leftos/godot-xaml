@@ -4,13 +4,17 @@
 What the Godot harness scripts share: one named step, and a Godot run whose lines are echoed as they arrive.
 
 .DESCRIPTION
-godot/checks.ps1, compare.ps1, export.ps1, editor-checks.ps1 and compare-project.ps1 import this module. Invoke-Step
+godot/checks.ps1, compare.ps1, export.ps1, editor-checks.ps1 and compare-project.ps1 import this module, and so do
+tools/scene-fixtures/generate.ps1, tools/value-fixtures/generate.ps1 and tools/metadata-dump/dump.ps1. Invoke-Step
 prints STEP <name>, runs the step's scriptblock and prints STEP <name> exit <code>, returning whether it exited 0.
 Invoke-GodotStreaming does the same around a Godot run and returns the lines it printed with its exit status, so a
 caller judges a run from the same lines the reader sees. A .NET finalizer crash at Godot's exit prints a Fatal error
 line and can still exit 0, so a run that prints one has failed: Invoke-GodotStreaming prints FATAL <name> <line> and
 returns that line as Fatal, which every caller fails the run over. Invoke-GodotStep runs one Godot step through
 Invoke-GodotStreaming and returns whether it exited 0 with no Fatal error line, which the import and reimport steps use.
+Invoke-GodotScript runs a script wrapper's Godot call and returns its exit status: Godot's own non-zero status, else 1
+when the run printed a Fatal error line, a SCRIPT ERROR line or no line matching the wrapper's done-line pattern, else
+0; a plain ERROR line leaves the status at 0.
 Get-EngineErrorKind names the line kinds that fail a run (ERROR, SCRIPT-ERROR, SHADER-ERROR, FATAL), which
 Invoke-GodotStreaming and editor-checks.ps1 share. A run that starts a Godot editor (an import, an export flag, -e or
 --editor) leaves the project folder as it found it: the editor's C# tools rewrite the project's csproj Sdk to the
@@ -165,6 +169,36 @@ function Invoke-GodotStep {
     return $run.Exit -eq 0 -and $null -eq $run.Fatal
 }
 
+# Runs a script wrapper's Godot call and returns its exit status: Godot's own non-zero status, else 1 when the run
+# printed a Fatal error line, a SCRIPT ERROR line or no line matching the done-line pattern, else 0. Invoke-GodotStreaming
+# prints the Fatal line already; the two other failures print FAILED <name> <reason> here.
+function Invoke-GodotScript {
+    param(
+        [Parameter(Mandatory)][string] $Godot,
+        [Parameter(Mandatory)][string] $Name,
+        [Parameter(Mandatory)][string[]] $Arguments,
+        [Parameter(Mandatory)][string] $DoneLine
+    )
+    $run = Invoke-GodotStreaming -Godot $Godot -Name $Name -Arguments $Arguments
+    if ($run.Exit -ne 0) {
+        return $run.Exit
+    }
+    if ($null -ne $run.Fatal) {
+        return 1
+    }
+    $scriptError = $run.Lines | Where-Object { (Get-EngineErrorKind -Line $_) -eq 'SCRIPT-ERROR' } | Select-Object -First 1
+    if ($null -ne $scriptError) {
+        [Console]::Out.WriteLine("FAILED $Name $scriptError")
+        return 1
+    }
+    $done = $run.Lines | Where-Object { $_ -cmatch $DoneLine } | Select-Object -First 1
+    if ($null -eq $done) {
+        [Console]::Out.WriteLine("FAILED $Name Godot exited 0 without printing a line that matches $DoneLine")
+        return 1
+    }
+    return 0
+}
+
 # Names the line that fails a run, or $null for a line that leaves it alone. Godot prints a line starting with ERROR:,
 # SCRIPT ERROR: or SHADER ERROR: (core/io/logger.h, error_type_string), then a "   at:" line; a warning starts with
 # WARNING: and stays informational. A .NET finalizer crash prints a "Fatal error." line on the same error output.
@@ -183,4 +217,4 @@ function Get-EngineErrorKind {
     return $null
 }
 
-Export-ModuleMember -Function Invoke-Step, Invoke-GodotStreaming, Invoke-GodotStep, Get-EngineErrorKind
+Export-ModuleMember -Function Invoke-Step, Invoke-GodotStreaming, Invoke-GodotStep, Invoke-GodotScript, Get-EngineErrorKind

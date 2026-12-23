@@ -6,7 +6,8 @@ Writes tests/fixtures/scenes/ from a Godot 4.7 binary, or tests/fixtures/tscn48/
 .DESCRIPTION
 Runs generate.gd headless over this folder's project, which builds each scene and resource case
 in code, saves it with Godot's text saver and copies the saved bytes to the output folder.
-Exits with Godot's exit code.
+Exits with Godot's exit code, or 1 when it exits 0 after printing a Fatal error line, a script error in a script it
+loads or without saying it wrote its files.
 
 .PARAMETER Godot
 Path to a Godot 4.7 binary, or a 4.8 binary with -FourEight (the console build on Windows). Falls back to $env:GODOT_BIN.
@@ -31,6 +32,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..' '..')).Path
+Import-Module (Join-Path $repo 'godot' 'Harness.psm1') -Force
 if (-not $Godot) { $Godot = $env:GODOT_BIN }
 if (-not $Godot) { throw 'generate.ps1: pass -Godot <path to a Godot 4.7 binary (or 4.8 with -FourEight)> or set GODOT_BIN' }
 $fixtures = $FourEight ? 'tscn48' : 'scenes'
@@ -40,5 +42,4 @@ $null = New-Item -ItemType Directory -Force -Path $OutDir
 
 $godotArgs = @('--headless', '--path', (Join-Path $repo 'tools' 'scene-fixtures'), '--script', 'res://generate.gd', '--', '--out-dir', $OutDir)
 if ($FourEight) { $godotArgs += '--four-eight' }
-& $Godot @godotArgs
-exit $LASTEXITCODE
+exit (Invoke-GodotScript -Godot $Godot -Name 'scene-fixtures' -Arguments $godotArgs -DoneLine '^scene-fixtures: wrote \d+ files$')

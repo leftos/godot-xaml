@@ -40,7 +40,9 @@ Keys are sorted, the indent is two spaces, lines end in LF and the file ends wit
 pwsh -NoProfile -File tools/metadata-dump/dump.ps1 -Godot <path to a Godot 4.7 binary>
 ```
 
-`-Godot` falls back to `$env:GODOT_BIN`; on Windows pass the console build (`Godot_console.exe`) so Godot's output and exit code reach the shell. `-OutDir` writes somewhere other than `metadata/`. The extension API file goes to `.tmp/metadata-dump/`. The script exits with Godot's exit code.
+`-Godot` falls back to `$env:GODOT_BIN`; on Windows pass the console build (`Godot_console.exe`) so Godot's output and exit code reach the shell. `-OutDir` writes somewhere other than `metadata/`. The extension API file goes to `.tmp/metadata-dump/`.
+
+The script exits with the dump run's Godot status, or 1 when that run exits 0 after a script error, a `Fatal error.` line or without printing its `dump.gd: wrote` line. It also exits 1 when the extension API run exits non-zero or prints a `Fatal error.` line.
 
 ## Check it
 

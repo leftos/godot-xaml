@@ -8,7 +8,7 @@ Writes `tests/fixtures/scenes/`: `.tscn` and `.tres` files saved by Godot 4.7's 
 pwsh -NoProfile -File tools/gate.ps1 run --log .tmp/scene-fixtures.log --timeout 300 --slot light -- pwsh -NoProfile -File tools/scene-fixtures/generate.ps1 -Godot F:/Godot/Godot_console.exe
 ```
 
-`generate.ps1` takes `-Godot` (else `$env:GODOT_BIN`) and an optional `-OutDir` (default `tests/fixtures/scenes/`), runs `generate.gd` headless over this folder's project, prints `scene-fixtures: wrote N files` and exits with Godot's status.
+`generate.ps1` takes `-Godot` (else `$env:GODOT_BIN`) and an optional `-OutDir` (default `tests/fixtures/scenes/`), runs `generate.gd` headless over this folder's project, prints `scene-fixtures: wrote N files` and exits with Godot's status, or 1 when Godot exits 0 after a script error, a `Fatal error.` line or without printing that line.
 
 `-FourEight` writes the Godot 4.8 cases (`scene48_cases.gd`) to `tests/fixtures/tscn48/` instead, and needs a Godot 4.8 console binary; each mode refuses an engine of the other version. A routed run goes to a builder that has Godot 4.7.2 only, so the 4.8 run is local:
 
