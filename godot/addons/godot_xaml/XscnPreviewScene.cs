@@ -24,11 +24,16 @@ namespace GodotXaml.Addon;
 /// The parsed document, whose elements' spans locate each node's source (<see cref="XscnPreviewRects"/>); null when the
 /// text did not parse.
 /// </param>
+/// <param name="ScriptsRan">
+/// Whether the scene was built with its own scripts, which a request asks for and the project setting allows; false when
+/// there is no root.
+/// </param>
 internal sealed record PreviewScene(
     Node? Root,
     ImmutableArray<XscnDiagnostic> Diagnostics,
     ImmutableArray<ConversionIssue> Issues,
-    XscnDocument? Document
+    XscnDocument? Document,
+    bool ScriptsRan
 );
 
 /// <summary>
@@ -80,13 +85,13 @@ internal static class XscnPreviewScene
         XscnParseResult parsed = XscnParser.Parse(text, XscnDocumentKind.Scene, XscnMetadata.For(XscnMarker.Read(text), resPath));
         if (parsed.HasErrors)
         {
-            return new PreviewScene(null, parsed.Diagnostics, [], null);
+            return new PreviewScene(null, parsed.Diagnostics, [], null, ScriptsRan: false);
         }
 
         ConversionResult<TscnDocument> result = XscnLoading.ToTscn(parsed.Document, resPath);
         if (result.Issues.Any(issue => issue.Severity == ConversionSeverity.Error))
         {
-            return new PreviewScene(null, parsed.Diagnostics, result.Issues, parsed.Document);
+            return new PreviewScene(null, parsed.Diagnostics, result.Issues, parsed.Document, ScriptsRan: false);
         }
 
         // The text loader reads the temp file, so each path is made a resource path against the document's, as a load does.
@@ -96,15 +101,16 @@ internal static class XscnPreviewScene
         };
         if (scriptsRequested && ScriptsAllowed())
         {
-            return new PreviewScene(LoadAndInstantiate(resPath, converted), parsed.Diagnostics, result.Issues, parsed.Document);
+            Node? root = LoadAndInstantiate(resPath, converted);
+            return new PreviewScene(root, parsed.Diagnostics, result.Issues, parsed.Document, ScriptsRan: root is not null);
         }
 
         // Each scene the text instances, at any depth, is loaded from a stripped copy, deleted once the load is done.
         using var instances = new XscnPreviewInstances();
         TscnDocument stripped = instances.Stripped(converted, resPath);
         return instances.Issues.Count > 0
-            ? new PreviewScene(null, parsed.Diagnostics, [.. result.Issues, .. instances.Issues], parsed.Document)
-            : new PreviewScene(LoadStripped(resPath, stripped), parsed.Diagnostics, result.Issues, parsed.Document);
+            ? new PreviewScene(null, parsed.Diagnostics, [.. result.Issues, .. instances.Issues], parsed.Document, ScriptsRan: false)
+            : new PreviewScene(LoadStripped(resPath, stripped), parsed.Diagnostics, result.Issues, parsed.Document, ScriptsRan: false);
     }
 
     private static bool ScriptsAllowed()
@@ -175,8 +181,8 @@ internal static class XscnPreviewScene
     /// keeps only a Disabled mode (<see cref="KeepsTranslation"/>). A connection or an animation calls a method or writes a
     /// property of the preview's nodes, and a translated message's [img] path loads a file. Each <c>_bundled</c> value is
     /// stripped so too (<see cref="XscnPreviewBundled"/>), and a resource file's
-    /// <c>[resource]</c> properties as a sub-resource's are. A property that would act on the editor around the preview is
-    /// dropped or overridden (<see cref="XscnPreviewReach"/>). Every other property stays: Godot sets each stored node
+    /// <c>[resource]</c> properties as a sub-resource's are. A property that would act on the editor around the preview or
+    /// keep a node processing is dropped or overridden (<see cref="XscnPreviewReach"/>). Every other property stays: Godot sets each stored node
     /// property with <c>node->set</c> and is silent on one the class lacks
     /// (packed_scene.cpp:372-383), so a script's exported values stay where the class has them. The scenes the document
     /// instances are stripped apart (<see cref="XscnPreviewInstances"/>).

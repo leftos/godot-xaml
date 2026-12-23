@@ -133,8 +133,8 @@ internal static class XscnPreviewBundled
 
     // The _bundled with no connection, no node that plays an animation, no node id, so Godot's recovery of a node whose
     // parent vanished cannot walk to a null parent (scene/resources/packed_scene.cpp:286-298), no property that acts on the
-    // editor (XscnPreviewReach), and each node that may be a RichTextLabel written translation Disabled first, as the
-    // document's own nodes are.
+    // editor or keeps a node processing (XscnPreviewReach), and each node that may be a RichTextLabel written translation
+    // Disabled first, as the document's own nodes are.
     private static GodotValue Stilled(GodotValue bundled)
     {
         if (Read(bundled) is not { Complete: true } scene)

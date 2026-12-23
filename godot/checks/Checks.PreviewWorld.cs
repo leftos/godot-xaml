@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
@@ -73,6 +74,44 @@ public partial class Checks
 
     private const string PreviewControlRectsScene =
         $"<Control {PreviewWorldNamespace} Name=\"Root\" Position=\"0, 0\">\n  <Button Name=\"Ok\" Position=\"10, 5\" />\n</Control>\n";
+
+    // C265's first document: a Control with a Timer that inherits its process mode and one that processes always.
+    private const string PreviewWorldTimers =
+        $"<Control {PreviewWorldNamespace} Name=\"Root\">\n"
+        + "  <Timer Name=\"Plain\" />\n"
+        + "  <Timer Name=\"Always\" ProcessMode=\"Always\" />\n"
+        + "</Control>\n";
+
+    // C265's second document: an XRCamera3D holding a Timer, whose own process mode outranks a disabled viewport's.
+    private const string PreviewWorldXrCamera =
+        $"<Node3D {PreviewWorldNamespace} Name=\"Root\">\n"
+        + "  <XRCamera3D Name=\"Camera\">\n"
+        + "    <Timer Name=\"Under\" />\n"
+        + "  </XRCamera3D>\n"
+        + "</Node3D>\n";
+
+    // C266's document: a Skeleton2D with two chained bones and a LookAt modification turning the first bone towards a
+    // Node2D target placed below its rest direction; the modification runs in physics-process mode when physics is true,
+    // the stack has the strength given, and a hidden skeleton is invisible in the tree.
+    private static string PreviewWorldSkeleton(bool physics, float strength, bool visible)
+    {
+        string hidden = visible ? "" : " Visible=\"False\"";
+        string mode = physics ? " ExecutionMode=\"PhysicsProcess\"" : "";
+        string stackStrength = $" Strength=\"{strength.ToString(CultureInfo.InvariantCulture)}\"";
+        return $"<Skeleton2D {PreviewWorldNamespace} Name=\"Root\"{hidden}>\n"
+            + "  <Skeleton2D.modification_stack>\n"
+            + $"    <SkeletonModificationStack2D ModificationCount=\"1\" Enabled=\"True\"{stackStrength}>\n"
+            + "      <SkeletonModificationStack2D.Modifications.0>\n"
+            + $"        <SkeletonModification2DLookAt BoneIndex=\"0\" TargetNodePath=\"Target\"{mode} />\n"
+            + "      </SkeletonModificationStack2D.Modifications.0>\n"
+            + "    </SkeletonModificationStack2D>\n"
+            + "  </Skeleton2D.modification_stack>\n"
+            + "  <Bone2D Name=\"Bone\" Rest=\"Transform2D(1, 0, 0, 1, 0, 0)\">\n"
+            + "    <Bone2D Name=\"Tip\" Rest=\"Transform2D(1, 0, 0, 1, 0, 0)\" />\n"
+            + "  </Bone2D>\n"
+            + "  <Node2D Name=\"Target\" Position=\"0, 100\" />\n"
+            + "</Skeleton2D>\n";
+    }
 
     // C251: a preview renders in a 3D world of its own, so a 3D scene neither shows in the editor's 3D view nor borrows its
     // world, and draws any window inside its picture.
@@ -258,9 +297,9 @@ public partial class Checks
         yield return PreviewWorldColorFailure("the sky's ground horizon colour", material.GroundHorizonColor, horizon);
     }
 
-    // C251 to C253: renders one text at 64x64 through a preview server of its own, asks inspect of each SubViewport under
-    // the checks node while the render runs, and reports each distinct non-empty answer prefixed with the name, or that no
-    // SubViewport was seen.
+    // C251 to C253 and C265: renders one text at 64x64 through a preview server of its own, asks inspect of each
+    // SubViewport under the checks node while the render runs, and reports each distinct non-empty answer prefixed with
+    // the name, or that no SubViewport was seen.
     private async Task<string> PreviewWorldFailure(string name, string text, Func<SubViewport, string> inspect, bool scripts)
     {
         string project = Globalized("res://");
@@ -311,6 +350,156 @@ public partial class Checks
         {
             File.Delete(file);
         }
+    }
+
+    // C265: with scripts off no node of a previewed document processes, and with scripts allowed every node keeps
+    // processing.
+    private async Task<string> APreviewWithScriptsOffPausesEveryNode() =>
+        Failures(
+            await PreviewWorldCanProcessRowFailure("scripts not requested", scripts: false, allowed: false, canProcess: false),
+            await PreviewWorldCanProcessRowFailure("scripts requested, setting off", scripts: true, allowed: false, canProcess: false),
+            await PreviewWorldCanProcessRowFailure("scripts requested and allowed", scripts: true, allowed: true, canProcess: true)
+        );
+
+    // One row of C265: renders the timers document with scripts requested or not, with the setting allowed or left alone,
+    // and asks Root, Plain and Always whether each can process; a scripts-off row also renders the XRCamera3D document
+    // and asks Camera and Under. A row that judged no viewport whose root is in the tree fails.
+    private async Task<string> PreviewWorldCanProcessRowFailure(string name, bool scripts, bool allowed, bool canProcess)
+    {
+        using PreviewSettingScope? previous = allowed ? new PreviewSettingScope() : null;
+        if (allowed)
+        {
+            ProjectSettings.SetSetting(PreviewScriptsSetting, true);
+        }
+
+        string failure = await PreviewWorldCanProcessDocumentFailure(
+            name,
+            PreviewWorldTimers,
+            (viewport, onJudged) => PreviewWorldCanProcessFailure(viewport, canProcess, onJudged),
+            scripts
+        );
+        return scripts && allowed
+            ? failure
+            : Failures(
+                failure,
+                await PreviewWorldCanProcessDocumentFailure(
+                    $"{name}, an XRCamera3D holding a Timer",
+                    PreviewWorldXrCamera,
+                    (viewport, onJudged) => PreviewWorldXrCanProcessFailure(viewport, canProcess, onJudged),
+                    scripts
+                )
+            );
+    }
+
+    // Renders one document of C265 and fails when no viewport whose root is in the tree was judged.
+    private async Task<string> PreviewWorldCanProcessDocumentFailure(
+        string name,
+        string text,
+        Func<SubViewport, Action, string> inspect,
+        bool scripts
+    )
+    {
+        bool judged = false;
+        string failure = await PreviewWorldFailure(name, text, viewport => inspect(viewport, () => judged = true), scripts);
+        return judged ? failure : Failures(failure, $"{name}: no viewport whose root was inside the tree was judged");
+    }
+
+    // What C265 asks of one preview viewport whose root is in the tree: Root, Plain and Always each answer CanProcess as
+    // expected. Before the root is in the tree the viewport is skipped, and onJudged records that one was judged.
+    private static string PreviewWorldCanProcessFailure(SubViewport viewport, bool canProcess, Action onJudged)
+    {
+        if (PreviewWorldInTreeRoot(viewport) is not { } root)
+        {
+            return "";
+        }
+
+        onJudged();
+        return Failures(
+            PreviewWorldNodeCanProcessFailure("Root", root, canProcess),
+            PreviewWorldNodeCanProcessFailure("Plain", root.GetNodeOrNull("Plain"), canProcess),
+            PreviewWorldNodeCanProcessFailure("Always", root.GetNodeOrNull("Always"), canProcess)
+        );
+    }
+
+    // What C265 asks of its XRCamera3D document's preview viewport whose root is in the tree: Camera and Under, the
+    // camera's child, each answer CanProcess as expected.
+    private static string PreviewWorldXrCanProcessFailure(SubViewport viewport, bool canProcess, Action onJudged)
+    {
+        if (PreviewWorldInTreeRoot(viewport) is not { } root)
+        {
+            return "";
+        }
+
+        onJudged();
+        return Failures(
+            PreviewWorldNodeCanProcessFailure("Camera", root.GetNodeOrNull("Camera"), canProcess),
+            PreviewWorldNodeCanProcessFailure("Under", root.GetNodeOrNull("Camera/Under"), canProcess)
+        );
+    }
+
+    // The preview viewport's root when it is inside the tree, else null.
+    private static Node? PreviewWorldInTreeRoot(SubViewport viewport) =>
+        viewport.GetChildCount() > 0 && viewport.GetChild(0) is { } root && root.IsInsideTree() ? root : null;
+
+    // A named node of C265's documents answers CanProcess as expected; a missing node fails too.
+    private static string PreviewWorldNodeCanProcessFailure(string name, Node? node, bool canProcess) =>
+        node is null ? $"{name} is missing"
+        : node.CanProcess() == canProcess ? ""
+        : canProcess ? $"{name} cannot process"
+        : $"{name} can process";
+
+    // C266: a scripts-off preview runs every Skeleton2D's modification stack itself, physics-process then process, so a
+    // LookAt turns the bone even though the disabled viewport stops the skeleton's own processing, a hidden skeleton poses
+    // too, and the process pass blends a physics-process modification by the stack's strength.
+    private async Task<string> AScriptsOffPreviewPosesASkeleton() =>
+        Failures(
+            await PreviewWorldSkeletonRowFailure(
+                "a Skeleton2D with a LookAt modification",
+                PreviewWorldSkeleton(physics: false, strength: 1f, visible: true),
+                expectPosed: true
+            ),
+            await PreviewWorldSkeletonRowFailure(
+                "a physics-process LookAt with strength 0",
+                PreviewWorldSkeleton(physics: true, strength: 0f, visible: true),
+                expectPosed: false
+            ),
+            await PreviewWorldSkeletonRowFailure(
+                "a hidden Skeleton2D with a LookAt modification",
+                PreviewWorldSkeleton(physics: false, strength: 1f, visible: false),
+                expectPosed: true
+            )
+        );
+
+    // One row of C266: renders a skeleton document and judges the first bone's last rotation seen against its saved one;
+    // with expectPosed false it must still equal the saved value after the draw was asked.
+    private async Task<string> PreviewWorldSkeletonRowFailure(string name, string text, bool expectPosed)
+    {
+        float? saved = null;
+        float? last = null;
+        string failure = await PreviewWorldFailure(
+            name,
+            text,
+            viewport =>
+            {
+                if (PreviewWorldInTreeRoot(viewport) is not { } root || root.GetNodeOrNull("Bone") is not Bone2D bone)
+                {
+                    return "";
+                }
+
+                saved ??= bone.Rotation;
+                last = bone.Rotation;
+                return "";
+            },
+            scripts: false
+        );
+        if (saved is not { } rest || last is not { } ended)
+        {
+            return Failures(failure, $"{name}: the first bone was never seen");
+        }
+
+        bool posed = !Mathf.IsEqualApprox(ended, rest);
+        string expected = expectPosed ? "not posed" : $"not its saved value {rest}";
+        return posed == expectPosed ? failure : Failures(failure, $"{name}: the first bone's rotation is {ended}, {expected}");
     }
 
     private static string PreviewWorldScriptedRenderJson(int id, string text) =>

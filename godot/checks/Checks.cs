@@ -586,6 +586,8 @@ public partial class Checks : Node
             ("C251", APreviewRendersInAWorldOfItsOwn),
             ("C252", A3DPreviewGetsTheMissingSunAndSky),
             ("C253", AnAddedSunAndSkyHoldTheEditorsDefaults),
+            ("C265", APreviewWithScriptsOffPausesEveryNode),
+            ("C266", AScriptsOffPreviewPosesASkeleton),
         ];
         DeleteFolder(SavesFolder);
         int total = checks.Length + frameChecks.Length + 2;

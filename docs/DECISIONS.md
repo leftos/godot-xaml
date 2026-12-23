@@ -500,11 +500,19 @@ A property goes by its name alone where no core class but the one meant has that
 
 A name that other classes use harmlessly goes by class, from a node that names a class which is or may be the one meant: `autoplay` on the stream players (`AudioStreamPlayer`, `AudioStreamPlayer2D`, `AudioStreamPlayer3D`, `VideoStreamPlayer`), so a typed AnimatedSprite2D or AnimatedSprite3D keeps its own, and `visible` on a StatusIndicator. An override that names no class loses `autoplay` by the playback rule above.
 
-Some classes are also written a safe value after their own properties, since a default, or the dropped write, would not do: a Window `exclusive = false` (AcceptDialog is exclusive by default), a StatusIndicator `visible = false`, so it shows no tray icon, and a MenuBar `prefer_global_menu = false`.
+Some classes are also written a safe value after their own properties, since a default, or the dropped write, would not do: a Window `exclusive = false` (AcceptDialog is exclusive by default), a StatusIndicator `visible = false`, so it shows no tray icon, a MenuBar `prefer_global_menu = false`, and an XRCamera3D `process_mode` Inherit (see Nothing processes).
 
 A node that overrides an instanced StatusIndicator's `visible` does not say its class, so every StatusIndicator of the built tree is hidden before the tree is shown. Accepted limit: a scene tile, built later, can still show a tray icon by overriding an instanced StatusIndicator.
 
 In a sandboxed editor (Flatpak, the macOS sandbox) a visible FileDialog is the system's own whatever the text says (`scene/gui/file_dialog.cpp`), so there `visible` also goes from a node that is or may be a FileDialog. Accepted limits: an override that shows an instanced FileDialog without naming its class still opens it there, and a dialog can be drawn behind a parent window that is always on top, since Godot lifts only an exclusive child over one.
+
+**Nothing processes.** With scripts off, the strip drops `process_mode` from every node, in the text, in `node_paths` and in each `_bundled`, since a node's own mode outranks its disabled parent's (`Node::_can_process` reads it first, `scene/main/node.cpp`); a resource's `process_mode`, such as a `Sky`'s, stays. Godot 4.8 builds an XRCamera3D with mode Always (`scene/3d/xr/xr_nodes.cpp`), which its Inherit children follow, so the strip writes Inherit on it.
+
+The preview's `SubViewport` is also Disabled, so no node of the previewed document processes and a node the strip misses still does nothing. With scripts allowed it stays Inherit, since an allowed script may draw in `_process`. The mode is set before the scene is added; setting it later was not measured.
+
+A disabled viewport takes two things from the picture, which the preview gives back before its draw. Godot zeroes the speed scale of a GPU particle node that cannot process, so `XscnPreviewWorld.RequestParticles` writes it back and has a 2D one drawn again so it is simulated. A Skeleton2D runs its modification stack only while it processes, so `XscnPreviewWorld.PoseSkeletons` runs it once.
+
+Measured in the editor on 4.7.2 and 4.8.0 with the viewport Disabled: scene tiles, BBCode text, containers, windows, buttons and AnimatedSprite2D draw the same bytes, 2D and CPU particles can be drawn about one step earlier, and the BBCode wave, rainbow and shake effects are drawn at time 0.
 
 The allowing setting is `godot_xaml/preview_server/allow_scripts`. With scripts off, the strip covers the text's own scripts, every scene and text resource file the text or its files reference at any depth, and the script types of typed containers, and leaves no connection, no animation that plays and no translating RichTextLabel. A file path inside a plain string is not judged yet (GXAML-301).
 

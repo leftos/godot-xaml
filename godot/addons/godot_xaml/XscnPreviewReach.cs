@@ -9,10 +9,11 @@ using GodotXaml.Core.Values;
 namespace GodotXaml.Addon;
 
 /// <summary>
-/// The properties that would let a document previewed with scripts off act on the editor around the picture, which the strip
-/// drops or overrides: a resource registered under a project path, which the editor's next scene save writes over the
-/// project's file; a native popup, dialog or menu; a window that blocks its parent's input; a tray icon; the XR server's
-/// scale; a camera; the shader globals; and sound.
+/// The properties that would let a document previewed with scripts off act on the editor around the picture or keep
+/// processing, which the strip drops or overrides: a resource registered under a project path, which the editor's next scene
+/// save writes over the project's file; a native popup, dialog or menu; a window that blocks its parent's input; a tray icon;
+/// the XR server's scale; a camera; the shader globals; sound; and a node's own process mode, an XRCamera3D's Always mode
+/// overridden to Inherit.
 /// </summary>
 /// <remarks>
 /// The engine's side, 4.7.2 and 4.8:
@@ -31,6 +32,11 @@ namespace GodotXaml.Addon;
 /// <item>ShaderGlobalsOverride takes params/* (scene/main/shader_globals_override.cpp:37-48).</item>
 /// <item>4.8's audio players start unless they are part of the edited scene
 /// (scene/audio/audio_stream_player_internal.cpp:102).</item>
+/// <item>A node's own process_mode outranks its disabled parent's: Node::_can_process reads the node's own mode first
+/// (scene/main/node.cpp:911), so a write would let the node process in a paused preview.</item>
+/// <item>XRCamera3D sets its own process mode to Always in 4.8 (scene/3d/xr/xr_nodes.cpp:338), so a child whose mode is
+/// Inherit takes the camera as its process owner instead of the disabled viewport; writing process_mode Inherit lets the
+/// viewport's disabled mode reach both.</item>
 /// </list>
 /// </remarks>
 internal static class XscnPreviewReach
@@ -49,7 +55,8 @@ internal static class XscnPreviewReach
         "camera_is_active"
     );
 
-    // No core class but the one meant has a property of these names, so they go from a node of any class.
+    // No core class but the one meant has a property of these names, apart from process_mode, which every node has, so they
+    // go from a node of any class.
     private static readonly ImmutableHashSet<string> NodeNames = ImmutableHashSet.Create(
         StringComparer.Ordinal,
         "force_native",
@@ -60,7 +67,8 @@ internal static class XscnPreviewReach
         "exclusive",
         "world_scale",
         "camera_is_active",
-        "playing"
+        "playing",
+        "process_mode"
     );
 
     // The classes whose autoplay starts a stream. An AnimatedSprite2D or AnimatedSprite3D has an autoplay too, and keeps it.
@@ -78,6 +86,7 @@ internal static class XscnPreviewReach
         ("Window", new TscnProperty("exclusive", new GodotBool(false))),
         (StatusIndicatorClass, new TscnProperty(VisibleProperty, new GodotBool(false))),
         ("MenuBar", new TscnProperty("prefer_global_menu", new GodotBool(false))),
+        ("XRCamera3D", new TscnProperty("process_mode", new GodotInt(0))),
     ];
 
     /// <summary>

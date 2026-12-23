@@ -55,6 +55,15 @@ const E18_TEXT := (
 	+ '<Camera3D Name="Camera" Current="True" Fov="50" '
 	+ 'Transform="Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 6)" /></Node3D>'
 )
+const E18_2D_TEXT := (
+	'<Node2D xmlns:x="https://github.com/leftos/godot-xaml/format/1" Name="E18_2D">'
+	+ '<GpuParticles2D Name="P" Position="240, 160" Amount="64" Explosiveness="1" '
+	+ 'Lifetime="2" FixedFps="0" Seed="7" UseFixedSeed="True">'
+	+ "<GpuParticles2D.ProcessMaterial>"
+	+ '<ParticleProcessMaterial EmissionShape="Sphere" EmissionSphereRadius="80" />'
+	+ "</GpuParticles2D.ProcessMaterial>"
+	+ "</GpuParticles2D></Node2D>"
+)
 const PREVIEW_SETTING := "godot_xaml/preview_server/enabled"
 const DISCOVERY_FRAMES := 120
 const COLOR_TOLERANCE := 0.02
@@ -241,7 +250,8 @@ func _class_refusal_failure(named: String, reply: Dictionary) -> String:
 	return "%s got %s, not a GXC0121 refusal naming it" % [named, _describe_reply(reply)]
 
 
-# With the editor's 3D view drawing first in the frame, a preview still draws its GPU particles.
+# With the editor's 3D view drawing first in the frame, a preview still draws its GPU particles,
+# 3D and 2D, with fixed_fps 0 on the particles too.
 func check_preview_particles_3d() -> String:
 	EditorInterface.set_main_screen_editor("3D")
 	for _i in 20:
@@ -254,15 +264,27 @@ func _particles_3d_session(client: PreviewClient, discovery: String) -> String:
 	var failure: String = connected["failure"]
 	if not failure.is_empty():
 		return failure
-	var params := {"document": E18_PATH, "text": E18_TEXT, "width": 480, "height": 320}
-	var reply := await client.request(2, "render", params)
+	var fixed_fps := E18_TEXT.replace('Lifetime="2"', 'Lifetime="2" FixedFps="0"')
+	failure = await _particle_image_failure(client, 2, "3D particle scene", E18_TEXT)
+	failure = _join(
+		failure,
+		await _particle_image_failure(client, 3, "3D fixed-fps-0 particle scene", fixed_fps)
+	)
+	return _join(
+		failure, await _particle_image_failure(client, 4, "2D particle scene", E18_2D_TEXT)
+	)
+
+
+func _particle_image_failure(client: PreviewClient, id: int, scene: String, text: String) -> String:
+	var params := {"document": E18_PATH, "text": text, "width": 480, "height": 320}
+	var reply := await client.request(id, "render", params)
 	var result = reply.get("result")
 	if not result is Dictionary or not result.has("image"):
-		return "the particle scene got %s, not an image" % _describe_reply(reply)
+		return "the %s got %s, not an image" % [scene, _describe_reply(reply)]
 	var image := Image.new()
 	if image.load_png_from_buffer(Marshalls.base64_to_raw(result["image"])) != OK:
-		return "the particle scene's image is no PNG"
-	return "the picture shows no particle" if _one_colour(image) else ""
+		return "the %s image is no PNG" % scene
+	return "the %s shows no particle" % scene if _one_colour(image) else ""
 
 
 # A script already loaded would not run its static initializer again, so the check needs it
@@ -425,8 +447,8 @@ func _fresh_image_failure(reply: Dictionary) -> String:
 
 func _one_colour(image: Image) -> bool:
 	var first := image.get_pixel(0, 0)
-	for y in range(0, image.get_height(), 8):
-		for x in range(0, image.get_width(), 8):
+	for y in image.get_height():
+		for x in image.get_width():
 			if not _same_colour(image.get_pixel(x, y), first):
 				return false
 	return true

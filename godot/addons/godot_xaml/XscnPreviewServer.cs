@@ -780,6 +780,8 @@ internal sealed class XscnPreviewServer(string discoveryFolder, string project, 
             RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled,
             OwnWorld3D = true,
             GuiEmbedSubwindows = true,
+            // With scripts off nothing in the document has a reason to process, so a node the strip misses still does nothing.
+            ProcessMode = scene.ScriptsRan ? Node.ProcessModeEnum.Inherit : Node.ProcessModeEnum.Disabled,
         };
         viewport.SetTranslationDomain(PreviewTranslationDomain);
         viewport.AddChild(scene.Root);
@@ -848,9 +850,15 @@ internal sealed class XscnPreviewServer(string discoveryFolder, string project, 
         return RenderReply(render.Id, ResultOf(scene, [], Vector2.One, new RenderOutcome(false, last, last is not null)));
     }
 
-    // Asks for one draw and records the drawn-frame count it is asked at; headless with no image seam asks for none.
+    // Asks for one draw and records the drawn-frame count it is asked at; headless with no image seam asks for none. With
+    // scripts off it poses the scene's skeletons first, so a headless render poses too.
     private void AskDraw(ActiveRender current, ulong frame)
     {
+        if (!current.Scene.ScriptsRan)
+        {
+            XscnPreviewWorld.PoseSkeletons(current.Viewport);
+        }
+
         bool seam = imageSource is not null;
         current.Drawn = seam || !Headless();
         current.DrawFrame = frame;
@@ -862,7 +870,7 @@ internal sealed class XscnPreviewServer(string discoveryFolder, string project, 
         current.DrawnAtAsk = FramesDrawn();
         if (!seam)
         {
-            XscnPreviewWorld.RequestParticles(current.Viewport);
+            XscnPreviewWorld.RequestParticles(current.Viewport, restoreSpeed: !current.Scene.ScriptsRan);
             current.Viewport.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
         }
     }

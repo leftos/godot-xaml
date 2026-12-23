@@ -25,6 +25,8 @@ public partial class Checks
 
     private static readonly TscnProperty NotVisible = new("visible", new GodotBool(false));
 
+    private static readonly TscnProperty InheritedProcessMode = new("process_mode", new GodotInt(0));
+
     // A typed node Target with the property lines, its node_paths naming the paths when there are any.
     private static string ReachTyped(string type, string lines, params string[] paths) =>
         ReachHeader + $"[node name=\"Target\" type=\"{type}\" parent=\".\"{ReachPaths(paths)}]\n{lines}";
@@ -83,9 +85,9 @@ public partial class Checks
             )
         );
 
-    // C255: each property that acts on the editor leaves a node of the class that has it and a node whose class another
-    // scene says, in the values and in node_paths; camera_is_active leaves its resource too, and visible a FileDialog in a
-    // sandboxed editor.
+    // C255: each property that acts on the editor or keeps a node processing leaves a node of the class that has it and a
+    // node whose class another scene says, in the values and in node_paths; camera_is_active leaves its resource too, and
+    // visible a FileDialog in a sandboxed editor.
     private static string AStripDropsWhatReachesTheEditor()
     {
         (string Name, string Type, string Value, TscnProperty[] Written)[] rows =
@@ -99,6 +101,7 @@ public partial class Checks
             ("world_scale", "XROrigin3D", "2.0", []),
             ("camera_is_active", "Node", "true", []),
             ("playing", "AudioStreamPlayer", "true", []),
+            ("process_mode", "Node", "3", []),
             ("params/tint", "ShaderGlobalsOverride", "1.0", []),
             ("autoplay", "AudioStreamPlayer", "true", []),
             ("autoplay", "AudioStreamPlayer2D", "true", []),
@@ -174,8 +177,9 @@ public partial class Checks
             : $"{what}: the sub-resource has [{PropertiesText(properties)}], not [{PropertiesText(expected)}]: \"{Escaped(written)}\"";
     }
 
-    // C256: a possible Window, StatusIndicator or MenuBar ends with the one value that keeps it out of the editor, and a
-    // node whose class another scene says has none written and keeps its own visible.
+    // C256: a possible Window, StatusIndicator or MenuBar ends with the one value that keeps it out of the editor, an
+    // XRCamera3D with process_mode Inherit, and a node whose class another scene says has none written and keeps its own
+    // visible.
     private static string AStripWritesSafeWindowAndMenuValues()
     {
         var title = new TscnProperty("title", new GodotString("t"));
@@ -195,6 +199,8 @@ public partial class Checks
                 new TscnProperty("flat", new GodotBool(true)),
                 NotGlobalMenu
             ),
+            ReachRowFailure("an XRCamera3D with no property", ReachTyped("XRCamera3D", ""), InheritedProcessMode),
+            ReachRowFailure("an XRCamera3D that writes process_mode", ReachTyped("XRCamera3D", "process_mode = 3\n"), InheritedProcessMode),
             ReachRowFailure(
                 "an untyped override",
                 ReachUntyped("exclusive = true\nprefer_global_menu = true\nvisible = true\n"),

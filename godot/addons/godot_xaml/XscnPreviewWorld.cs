@@ -87,31 +87,89 @@ internal static class XscnPreviewWorld
     }
 
     /// <summary>
-    /// Asks for the simulation of every <see cref="GpuParticles3D"/> in the subtree of <paramref name="node"/>, internal
-    /// children and nested viewports included, before the viewport draws.
+    /// Prepares the GPU particles in the subtree of <paramref name="node"/>, internal children and nested viewports
+    /// included, before the viewport draws: asks for the simulation of every <see cref="GpuParticles3D"/>, and when
+    /// <paramref name="restoreSpeed"/> is true writes back the speed scale of every <see cref="GpuParticles3D"/> and
+    /// <see cref="GpuParticles2D"/> and queues a 2D redraw.
     /// </summary>
     /// <param name="node">The preview's SubViewport, inside the tree.</param>
-    internal static void RequestParticles(Node node)
+    /// <param name="restoreSpeed">
+    /// Whether to write the speed scale back a particle node that entered the tree unable to process had set to 0; false
+    /// with scripts allowed, whose server already has the right speed, and for a node the document disabled, which must
+    /// stay still.
+    /// </param>
+    internal static void RequestParticles(Node node, bool restoreSpeed)
     {
         ArgumentNullException.ThrowIfNull(node);
-        RequestParticlesIn(node);
+        RequestParticlesIn(node, restoreSpeed);
     }
 
     // Godot simulates particles only once asked, before viewports draw (servers/rendering/rendering_server_default.cpp:103).
     // Its first-draw fallback runs only on the frame's first 3D draw, which the editor's 3D view can take
     // (servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp:4480); the preview asks before its own
-    // draw, as culling does (servers/rendering/renderer_scene_cull.cpp:3000).
-    private static void RequestParticlesIn(Node node)
+    // draw, as culling does (servers/rendering/renderer_scene_cull.cpp:3000). A particle node that enters the tree while
+    // it cannot process sets its server speed scale to 0 (scene/3d/gpu_particles_3d.cpp:583-587,
+    // scene/2d/gpu_particles_2d.cpp:755-758), so with fixed_fps 0 its one simulated step has no length; when restoreSpeed
+    // is true, setting SpeedScale writes the server's value again (set_speed_scale). A 2D node's draw on the frame it
+    // entered asked for the process then, before the speed scale was restored, so QueueRedraw has its deferred draw ask
+    // again through canvas_item_add_particles (servers/rendering/renderer_canvas_cull.cpp:1839) before this frame's
+    // update_particles and the one draw. With scripts allowed the server has the right speed already, and a node the
+    // document disabled stays still.
+    private static void RequestParticlesIn(Node node, bool restoreSpeed)
     {
-        if (node is GpuParticles3D particles)
+        if (node is GpuParticles3D particles3D)
         {
-            RenderingServer.ParticlesRequestProcess(particles.GetBase());
+            if (restoreSpeed)
+            {
+                particles3D.SpeedScale = particles3D.SpeedScale;
+            }
+
+            RenderingServer.ParticlesRequestProcess(particles3D.GetBase());
+        }
+        else if (node is GpuParticles2D particles2D)
+        {
+            if (restoreSpeed)
+            {
+                particles2D.SpeedScale = particles2D.SpeedScale;
+                particles2D.QueueRedraw();
+            }
         }
 
         int count = node.GetChildCount(includeInternal: true);
         for (int index = 0; index < count; index++)
         {
-            RequestParticlesIn(node.GetChild(index, includeInternal: true));
+            RequestParticlesIn(node.GetChild(index, includeInternal: true), restoreSpeed);
+        }
+    }
+
+    /// <summary>
+    /// Runs the modification stack of every <see cref="Skeleton2D"/> in the subtree of <paramref name="node"/>, internal
+    /// children and nested viewports included, physics-process mode then process mode, as a frame does. A disabled
+    /// viewport stops the skeleton's own processing, so a scripts-off preview poses its skeletons this way.
+    /// </summary>
+    /// <param name="node">The preview's SubViewport, inside the tree.</param>
+    internal static void PoseSkeletons(Node node)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+        PoseSkeletonsIn(node);
+    }
+
+    // scene/2d/skeleton_2d.cpp:695-713 and main/main.cpp: Skeleton2D's stack runs in its internal physics-process then
+    // process, which a disabled viewport stops; ExecuteModifications returns on a null stack, and a hidden skeleton still
+    // runs its stack, which a visible Polygon2D beside it deforms by. Physics-process mode runs first, then process mode:
+    // only the process pass blends an override by the stack's strength (scene/2d/skeleton_2d.cpp:790-810).
+    private static void PoseSkeletonsIn(Node node)
+    {
+        if (node is Skeleton2D skeleton)
+        {
+            skeleton.ExecuteModifications(1.0f / 60.0f, 1);
+            skeleton.ExecuteModifications(1.0f / 60.0f, 0);
+        }
+
+        int count = node.GetChildCount(includeInternal: true);
+        for (int index = 0; index < count; index++)
+        {
+            PoseSkeletonsIn(node.GetChild(index, includeInternal: true));
         }
     }
 
