@@ -8,13 +8,15 @@ Writes `tests/fixtures/scenes/`: `.tscn` and `.tres` files saved by Godot 4.7's 
 pwsh -NoProfile -File tools/gate.ps1 run --log .tmp/scene-fixtures.log --timeout 300 --slot light -- pwsh -NoProfile -File tools/scene-fixtures/generate.ps1 -Godot F:/Godot/Godot_console.exe
 ```
 
-`generate.ps1` takes `-Godot` (else `$env:GODOT_BIN`) and an optional `-OutDir` (default `tests/fixtures/scenes/`), runs `generate.gd` headless over this folder's project, prints `scene-fixtures: wrote N files` and exits with Godot's status, or 1 when Godot exits 0 after a script error, a `Fatal error.` line or without printing that line.
+`generate.ps1` takes `-Godot` (else `$env:GODOT_PATH`, else `$env:GODOT_BIN`) and an optional `-OutDir` (default `tests/fixtures/scenes/`), runs `generate.gd` headless over this folder's project, prints `scene-fixtures: wrote N files` and exits with Godot's status, or 1 when Godot exits 0 after a script error, a `Fatal error.` line or without printing that line.
 
-`-FourEight` writes the Godot 4.8 cases (`family48_cases.gd`) to `tests/fixtures/tscn48/` instead, and needs a Godot 4.8 console binary; each mode refuses an engine of the other version. A routed run goes to a builder that has Godot 4.7.2 only, so the 4.8 run is local:
+`-FourEight` writes the Godot 4.8 cases (`family48_cases.gd`) to `tests/fixtures/tscn48/` instead, and needs a Godot 4.8 console binary; each mode refuses an engine of the other version. The gate's `--godot=4.8.0` runs it on a builder with that engine, and the files it writes come back:
 
 ```
-pwsh -NoProfile -File tools/gate.ps1 run --local --reason "Godot 4.8 fixtures need the local 4.8 engine" --log .tmp/scene-fixtures-48.log --timeout 300 --slot light -- pwsh -NoProfile -File tools/scene-fixtures/generate.ps1 -FourEight -Godot F:/Godot/4.8-stable/Godot_v4.8-stable_mono_win64/Godot_v4.8-stable_mono_win64_console.exe
+pwsh -NoProfile -File tools/gate.ps1 run --godot=4.8.0 --log .tmp/scene-fixtures-48.log --timeout 300 --slot light -- pwsh -NoProfile -File tools/scene-fixtures/generate.ps1 -FourEight
 ```
+
+From an `-OutDir` git ignores, only files under `.tmp/scene-fixtures/` come back.
 
 The 4.8 mode never clears its out folder, since `tests/fixtures/tscn48/` also holds files no case here writes (listed under "Cases under Godot 4.8"); each case overwrites its own file.
 

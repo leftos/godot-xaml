@@ -1,7 +1,7 @@
 #requires -Version 7
 <#
 .SYNOPSIS
-Runs the addon's editor checks in a windowed Godot 4.7 editor.
+Runs the addon's editor checks in a windowed Godot 4.7 or 4.8 editor.
 
 .DESCRIPTION
 Recreates <repo>/.tmp/editor-checks, copies godot/ (without the headless checks in checks/ and compare.ps1's copies), src/
@@ -47,7 +47,7 @@ $PSNativeCommandUseErrorActionPreference = $false
 Import-Module (Join-Path $PSScriptRoot 'Harness.psm1') -Force
 
 $godot = if ($env:GODOT_PATH) { $env:GODOT_PATH } elseif ($env:GODOT_BIN) { $env:GODOT_BIN } else {
-    throw 'editor-checks.ps1: GODOT_PATH or GODOT_BIN must name a Godot 4.7 .NET console binary'
+    throw 'editor-checks.ps1: GODOT_PATH or GODOT_BIN must name a Godot 4.7 or 4.8 .NET console binary'
 }
 
 $project = $PSScriptRoot

@@ -8,16 +8,18 @@ and an import that prints the crash fails the run.
 .DESCRIPTION
 The stub Godot answers --version as a Godot 4.7.2 and exits 0 for --import, printing the crash when the case gives it
 -FatalOnImport. For checks.ps1's scene run it prints CHECK C1 PASS, for compare.ps1's it prints COMPARE stub1 PASS, and
-for export.ps1's pack export it prints STUB export started. Each holds until the test writes its release file, then
+for export.ps1's exports, of a pack or of the templated game, it prints STUB export started. Each holds until the test writes its release file, then
 prints the rest of its run: checks and compare end with a passing verdict, export runs its whole preset list. The test
 waits for that first line on the script's stdout, fails at once if the script exits first, and only then releases the
 stub. The one bound is a hang guard: a passing run never waits it out. Export's exit code is not asserted, because a
 stub that omits the presets' expected errors leaves it exiting 1. A case whose stub Godot prints a Fatal error line
 after its verdicts expects the script to fail on it and to print a FATAL line naming the step and the line. A stub export
 run whose every export prints an "Export .NET Project:" error line expects every EXPORT line to fail naming it and the run
-to exit 1. A stub that prints the crash on its import and exits 0 expects each script to stop at the import with a FATAL
-import line. A stub that ends any scene call carrying --quit-after expects a checks or compare run whose scene call has
-no frame budget.
+to exit 1. Two cases run export.ps1 -Templated: a stub that writes no game expects EXPORT templated to fail naming the
+missing game, and one that writes it but prints an "Export .NET Project:" line expects EXPORT templated to fail naming that
+line and the written game not to be started. A stub that prints the crash on its import and exits 0 expects each script to
+stop at the import with a FATAL import line. A stub that ends any scene call carrying --quit-after expects a checks or
+compare run whose scene call has no frame budget.
 Four cases run compare.ps1 against a stub Godot that answers --version with a given line and runs without holding:
 under a 4.8 line the run prints the set line with the 4.8 pair count and the summary line with every pair passed; a
 line that does not start with major.minor stops the run before its copy; and under a 4.8 line, a 4.8 source without a
@@ -189,8 +191,8 @@ function Complete-GodotRun {
 }
 
 # Records what the case's -Expect names: a clean exit, a run whose Godot printed a Fatal error line (which must fail and
-# name the line), a full export run of seven export calls and one DONE line, or a run whose export printed an
-# "Export .NET Project:" error in every export.
+# name the line), a full export run of seven export calls and one DONE line, a run whose export printed an
+# "Export .NET Project:" error in every export, or a templated export that wrote no game.
 function Add-ExpectationFailures {
     param(
         [Parameter(Mandatory)][string] $Expect,
@@ -208,7 +210,7 @@ function Add-ExpectationFailures {
     $lines = @($Run.Text -split '\r?\n')
     foreach ($absent in $AbsentLines) {
         if ($lines -ccontains $absent) {
-            $Failures.Add("$Script printed '$absent' after the import's Fatal error line, where it must stop at import")
+            $Failures.Add("$Script printed '$absent', which must not run after the failure before it")
         }
     }
     if ($Expect -eq 'CleanExit') {
@@ -220,6 +222,8 @@ function Add-ExpectationFailures {
     } elseif ($Expect -eq 'ExportDotNetFailed') {
         Add-ExportDotNetErrorFailures -Script $Script -Run $Run -Stderr $Stderr -ErrorLine $ExportDotNetLine `
             -Verdicts $ExportDotNetVerdicts -Failures $Failures
+    } elseif ($Expect -eq 'NoGame') {
+        Add-NoGameFailures -Script $Script -Run $Run -Stderr $Stderr -Failures $Failures
     } else {
         Add-FullExportFailures -Script $Script -Run $Run -Failures $Failures
     }
@@ -278,6 +282,28 @@ function Add-ExportDotNetErrorFailures {
         if ($failed -ne 1) {
             $Failures.Add("$Script printed $failed line(s) '$want' where one must be there")
         }
+    }
+}
+
+# Records how a templated export that wrote no game misses the case's expectations: exit status 1, one EXPORT line naming
+# the missing game, and a DONE line that passes none of the export and the nine game checks.
+function Add-NoGameFailures {
+    param(
+        [Parameter(Mandatory)][string] $Script,
+        [Parameter(Mandatory)] $Run,
+        [Parameter(Mandatory)][AllowEmptyString()][string] $Stderr,
+        [Parameter(Mandatory)] $Failures
+    )
+    if ($Run.Exit -ne 1) {
+        $Failures.Add("$Script exited $($Run.Exit) for a stub Godot that wrote no game, where 1 is right: $Stderr")
+    }
+    $lines = @($Run.Text -split '\r?\n')
+    $named = @($lines | Where-Object { $_ -cmatch '^EXPORT templated FAIL no game at .*game\.exe$' }).Count
+    if ($named -ne 1) {
+        $Failures.Add("$Script printed $named line(s) 'EXPORT templated FAIL no game at <path>' where one must be there")
+    }
+    if ($lines -cnotcontains 'DONE 0/10') {
+        $Failures.Add("$Script printed no line 'DONE 0/10' for a templated export that wrote no game")
     }
 }
 
@@ -503,7 +529,8 @@ function Test-LinesReachTheOutputWhileGodotRuns {
         [Parameter(Mandatory)][string] $Script,
         [Parameter(Mandatory)][string] $StubGodot,
         [Parameter(Mandatory)][string] $FirstLine,
-        [Parameter(Mandatory)][ValidateSet('CleanExit', 'FatalExit', 'FullExport', 'ExportDotNetFailed')][string] $Expect,
+        [Parameter(Mandatory)][ValidateSet('CleanExit', 'FatalExit', 'FullExport', 'ExportDotNetFailed', 'NoGame')][string] $Expect,
+        [AllowEmptyCollection()][string[]] $ScriptArguments = @(),
         [AllowEmptyCollection()][string[]] $FatalSteps = @(),
         [int] $PassExports = 0,
         [AllowEmptyCollection()][string[]] $FatalVerdicts = @(),
@@ -545,7 +572,7 @@ function Test-LinesReachTheOutputWhileGodotRuns {
         Set-Content -LiteralPath (Join-Path $stubs 'godot.cmd') -Value $godotCmd -NoNewline
 
         $psi = [System.Diagnostics.ProcessStartInfo]::new('pwsh')
-        foreach ($a in @('-NoProfile', '-File', (Join-Path $copyProject $Script))) { $psi.ArgumentList.Add($a) }
+        foreach ($a in @('-NoProfile', '-File', (Join-Path $copyProject $Script)) + $ScriptArguments) { $psi.ArgumentList.Add($a) }
         $psi.RedirectStandardOutput = $true
         $psi.RedirectStandardError = $true
         $psi.UseShellExecute = $false
@@ -1123,6 +1150,15 @@ $exportDotNetErrorTail = $passingExportTail.Replace(
 $exportDotNetErrorStub = New-StubGodot -FirstLine 'STUB export started' -Tail $exportDotNetErrorTail `
     -Only 'if ($all -notmatch ''--export-pack'' -and $all -notmatch ''res://probe.gd'') { exit 0 }'
 
+# A templated export that writes no game, and one that writes it while reporting an "Export .NET Project:" error, so only
+# that line can fail its verdict. Its console exe is a real program that ends at once, so a script that starts the game
+# after the failed export prints the step instead of stopping on a file Windows cannot run.
+$templatedOnly = 'if ($all -notmatch ''--export-release'') { exit 0 }'
+$noGameStub = New-StubGodot -FirstLine 'STUB export started' -Tail '' -Only $templatedOnly
+$templatedDotNetErrorStub = New-StubGodot -FirstLine 'STUB export started' -Only $templatedOnly `
+    -Tail ("[Console]::Out.WriteLine('$exportDotNetErrorLine')`n$exportTail`n" +
+        'Copy-Item -LiteralPath "$env:SystemRoot/System32/where.exe" -Destination ($args[-1] -replace ''\.exe$'', ''.console.exe'')')
+
 $checksStub = New-StubGodot -FirstLine 'CHECK C1 PASS' -Tail $checksTail
 $compareStub = New-StubGodot -FirstLine 'COMPARE stub1 PASS' -Tail $compareTail
 $exportStub = New-StubGodot -FirstLine 'STUB export started' -Tail $exportTail `
@@ -1191,6 +1227,12 @@ $results = @(
     (Test-LinesReachTheOutputWhileGodotRuns -Case 'ExportDotNetErrorFailsEveryExport' -Repo $repo -Script 'export.ps1' `
         -StubGodot $exportDotNetErrorStub -FirstLine 'STUB export started' -Expect 'ExportDotNetFailed' `
         -ExportDotNetVerdicts $exportVerdicts -ExportDotNetLine $exportDotNetErrorLine)
+    (Test-LinesReachTheOutputWhileGodotRuns -Case 'ExportTemplatedFailsWithoutAGame' -Repo $repo -Script 'export.ps1' `
+        -ScriptArguments '-Templated' -StubGodot $noGameStub -FirstLine 'STUB export started' -Expect 'NoGame')
+    (Test-LinesReachTheOutputWhileGodotRuns -Case 'ExportTemplatedDotNetErrorFailsTheRun' -Repo $repo -Script 'export.ps1' `
+        -ScriptArguments '-Templated' -StubGodot $templatedDotNetErrorStub -FirstLine 'STUB export started' `
+        -Expect 'ExportDotNetFailed' -ExportDotNetVerdicts @('EXPORT templated') -ExportDotNetLine $exportDotNetErrorLine `
+        -AbsentLines 'STEP game')
     (Test-LinesReachTheOutputWhileGodotRuns -Case 'ImportFatalErrorFailsTheChecksRun' -Repo $repo -Script 'checks.ps1' `
         -StubGodot $checksImportFatalStub -FirstLine 'FATAL import Fatal error. 0xC0000005' -Expect 'FatalExit' `
         -FatalSteps 'import' -ChecksCount -AbsentLines @('STEP reimport', 'STEP checks'))

@@ -19,8 +19,9 @@ How to build, test and check godot-xaml on a development machine, from the repo 
 
 | Script | Godot it runs |
 |---|---|
-| `godot/checks.ps1`, `godot/compare.ps1`, `godot/compare-project.ps1`, `godot/test-compare-project.ps1`, `godot/export.ps1`, `godot/editor-checks.ps1` | `$env:GODOT_PATH`, else `$env:GODOT_BIN`; with neither set it stops with `GODOT_PATH or GODOT_BIN must name a Godot 4.7 .NET console binary`, or `4.7 or 4.8` for `checks.ps1` and `compare.ps1`, the two that run under either |
-| `tools/metadata-dump/dump.ps1`, `tools/value-fixtures/generate.ps1`, `tools/scene-fixtures/generate.ps1` | `-Godot`, else `$env:GODOT_BIN`; they never read `GODOT_PATH` |
+| `godot/checks.ps1`, `godot/compare.ps1`, `godot/compare-project.ps1`, `godot/test-compare-project.ps1`, `godot/export.ps1`, `godot/editor-checks.ps1` | `$env:GODOT_PATH`, else `$env:GODOT_BIN`, Godot 4.7 or 4.8; with neither set it stops with `GODOT_PATH or GODOT_BIN must name a Godot 4.7 or 4.8 .NET console binary` |
+| `tools/scene-fixtures/generate.ps1` | `-Godot`, else `$env:GODOT_PATH`, else `$env:GODOT_BIN` |
+| `tools/metadata-dump/dump.ps1`, `tools/value-fixtures/generate.ps1` | `-Godot`, else `$env:GODOT_BIN`; they never read `GODOT_PATH` |
 
 ## run.ps1
 
@@ -59,7 +60,7 @@ To run one test class after a build, go through the gate: `tools/gate.ps1 run` w
 
 Those four and `compare-project.ps1` (which builds the project it dumps, not `godot/`) share `godot/Harness.psm1`: `Invoke-Step` (the `dotnet build` steps), `Invoke-GodotStep` and `Invoke-GodotStreaming`. `Invoke-GodotStreaming` writes each Godot line as it is emitted, prints `STEP <name>` and `STEP <name> exit <code>` around it, and prints `FATAL <name> <line>` for a `Fatal error.` line. `Invoke-GodotStep` runs a Godot step through it and is true only on exit 0 with no such line.
 
-Each import and reimport step is checked this way, and a `Fatal error.` line there stops the script with exit 1 before any later step, even when Godot exited 0. `checks.ps1` and `compare.ps1` fail the run on one in the scene run, and `export.ps1` fails the export or probe whose call printed it.
+Each import and reimport step is checked this way, and a `Fatal error.` line there stops the script with exit 1 before any later step, even when Godot exited 0. `checks.ps1` and `compare.ps1` fail the run on one in the scene run, and `export.ps1` fails the export, probe or exported game whose call printed it.
 
 `editor-checks.ps1` fails an editor run on one too, printing `ENGINE-ERROR editor-<mode> FATAL <line>` beside its `ERROR`, `SCRIPT-ERROR` and `SHADER-ERROR` kinds; `Get-EngineErrorKind` names these line kinds for `Invoke-GodotStreaming`, `editor-checks.ps1` and `Invoke-GodotScript` alike.
 
@@ -69,14 +70,16 @@ The fixture generators (`tools/scene-fixtures/generate.ps1`, `tools/value-fixtur
 
 A Godot run whose arguments carry `--import`, `--export-release`, `--export-debug`, `--export-pack`, `--export-patch`, `-e` or `--editor` can make Godot's C# tooling rewrite the project's top-level `*.csproj` and leave `*.csproj.old*` backups. `Invoke-GodotStreaming` leaves the csproj byte-identical and the backups as found: it writes changed bytes back and prints `RESTORED <file>`, deletes only the backups the run created, and prints `WARNING leftover <file>: ...` for a backup that was already there. This covers `checks.ps1`, `compare.ps1`, `export.ps1`, `editor-checks.ps1` and `compare-project.ps1` on a user's project. A killed run (gate timeout, stall kill) skips the restore, so restore the csproj by hand then.
 
-A proof run of the harness scripts under Godot 4.8 sets `GODOT_PATH` to the 4.8 console binary and runs with the gate's `--local`: a routed run goes to a builder that pins its own Godot 4.7.2, so it would test 4.7.2. Only `checks.ps1` and `compare.ps1` accept a 4.8 binary; `godot/test-checks.ps1`'s stub Godot answers `--version` with 4.7.2.
-
+A proof run under Godot 4.8 passes the gate's `--godot=4.8.0`, which runs it on a builder with that engine; without it a builder uses its pinned Godot 4.7.2 and would test 4.7.2. It covers `checks.ps1`, `compare.ps1`, `export.ps1`, `editor-checks.ps1`, `test-compare-project.ps1` and `tools/scene-fixtures/generate.ps1`. It refuses `--local`, and picks the engine only, not the `Godot.NET.Sdk`.
 ```
-$env:GODOT_PATH = 'F:\Godot\4.8-stable\Godot_v4.8-stable_mono_win64\Godot_v4.8-stable_mono_win64_console.exe'
-pwsh -NoProfile -File tools/gate.ps1 run --no-markers --stall 600 --log .tmp/compare48.log --slot light --timeout 1500 --local --reason "Godot 4.8 compare" -- pwsh -NoProfile -File godot/compare.ps1
+pwsh -NoProfile -File tools/gate.ps1 run --godot=4.8.0 --no-markers --stall 600 --log .tmp/compare48.log --slot light --timeout 1500 -- pwsh -NoProfile -File godot/compare.ps1
 ```
 
-The 4.8 engine is on this PC only, hence `--local` with its `--reason`. `compare.ps1` and `checks.ps1` read the engine's `--version`: under 4.8 or newer the compare prints `COMPARE set 4.7+4.8` and also runs the `tests/fixtures/converted48/` goldens against their `tests/fixtures/tscn48/` sources, otherwise `COMPARE set 4.7`; a version that does not parse stops it. Two headless checks (a save of a scene with its own properties and an embedded scene loads back the same; a scripts-off preview of an embedded scene with a probe script runs no project code) pass without asserting under 4.7.2 and run under 4.8.
+To use the 4.8 engine on this PC instead, set `GODOT_PATH` to its console binary and pass `--local` with its `--reason`. `godot/test-checks.ps1`'s stub Godot answers `--version` with 4.7.2.
+
+`compare.ps1` and `checks.ps1` read the engine's `--version`: under 4.8 or newer the compare prints `COMPARE set 4.7+4.8` and also runs the `tests/fixtures/converted48/` goldens against their `tests/fixtures/tscn48/` sources, otherwise `COMPARE set 4.7`; a version that does not parse stops it.
+
+Two headless checks (a save of a scene with its own properties and an embedded scene loads back the same; a scripts-off preview of an embedded scene with a probe script runs no project code) pass without asserting under 4.7.2 and run under 4.8.
 
 ### Headless addon checks
 
@@ -123,12 +126,21 @@ pwsh -NoProfile -File tools/gate.ps1 run --no-markers --stall 900 --log .tmp/tes
 
 ### Export proof
 
-`godot/export.ps1` exports each preset of `godot/export_presets.cfg` to `.tmp/export/`, then runs `tools/export-probe/`, a GDScript-only project with no addon, against the packs, and prints `EXPORT <id> PASS|FAIL`, `PROBE <id> PASS|FAIL` and `DONE <passed>/<total>`. Godot's headless `--export-pack` exits 0 when an export plugin reports an error, so an `ERROR: godot-xaml:` line is what marks an export as failed.
+`godot/export.ps1` exports each pack preset of `godot/export_presets.cfg` to `.tmp/export/`, then runs `tools/export-probe/`, a GDScript-only project with no addon, against the packs, and prints `EXPORT <id> PASS|FAIL`, `PROBE <id> PASS|FAIL` and `DONE <passed>/<total>`. Godot's headless `--export-pack` exits 0 when an export plugin reports an error, so an `ERROR: godot-xaml:` line is what marks an export as failed.
 
 Godot's .NET export reports its own errors (a failed build, a published assembly it cannot find, a missing solution file) as `Export .NET Project:` lines and still exits 0 with a pack, so such a line fails that export's verdict too.
 
 ```
 pwsh -NoProfile -File tools/gate.ps1 run --no-markers --stall 600 --log .tmp/godot-export.log --slot heavy --timeout 1800 -- pwsh -NoProfile -File godot/export.ps1
+```
+
+`export.ps1 -Templated` exports a real game in place of the packs, with Godot's export templates (preset `Windows Templated`, whose `templated` feature makes `godot/checks/exported/game.xscn` the main scene through `run/main_scene.templated`), and runs it headless. It prints `EXPORT templated`, then the game's own `GAME <id> PASS|FAIL` lines and `DONE`.
+
+It needs the export templates of the engine's own version (Editor > Manage Export Templates), so it runs on this PC, under 4.7.2 or 4.8 according to `GODOT_PATH`. Run it before a release that touches the export path, and on a new Godot version.
+
+```
+$env:GODOT_PATH = 'F:\Godot\4.8-stable\Godot_v4.8-stable_mono_win64\Godot_v4.8-stable_mono_win64_console.exe'
+pwsh -NoProfile -File tools/gate.ps1 run --no-markers --stall 600 --log .tmp/godot-export-templated.log --slot heavy --timeout 1800 --local --reason "templated export needs this PC's export templates" -- pwsh -NoProfile -File godot/export.ps1 -Templated
 ```
 
 ### Editor checks

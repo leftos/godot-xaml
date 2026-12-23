@@ -1,8 +1,8 @@
 #requires -Version 7
 <#
 .SYNOPSIS
-Dumps every scene and resource of a whole Godot project as Godot 4.7 loads them, or compares two such dumps by relative
-path, so a project can be compared as written, converted to .xscn and .xres, and converted back.
+Dumps every scene and resource of a whole Godot project as Godot 4.7 or 4.8 loads them, or compares two such dumps by
+relative path, so a project can be compared as written, converted to .xscn and .xres, and converted back.
 
 .DESCRIPTION
 Dump (-Project <root holding project.godot> -Out <folder>) empties -Out (creating it when missing), then installs the
@@ -216,7 +216,7 @@ if ($PSCmdlet.ParameterSetName -eq 'Diff') {
 }
 
 $godot = if ($env:GODOT_PATH) { $env:GODOT_PATH } elseif ($env:GODOT_BIN) { $env:GODOT_BIN } else {
-    throw 'compare-project.ps1: GODOT_PATH or GODOT_BIN must name a Godot 4.7 .NET console binary'
+    throw 'compare-project.ps1: GODOT_PATH or GODOT_BIN must name a Godot 4.7 or 4.8 .NET console binary'
 }
 
 $projectRoot = [IO.Path]::GetFullPath($Project, $PWD.ProviderPath).TrimEnd('\', '/')

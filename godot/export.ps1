@@ -5,8 +5,8 @@ Exports the godot/ project headless and checks that its .xscn and .xres ship as 
 
 .DESCRIPTION
 Builds the godot/ project as a full rebuild (--no-incremental), imports it headless (which registers the addon's global
-classes and enables its editor plugin), then imports it again, then exports each preset of godot/export_presets.cfg to
-.tmp/export/ and checks it:
+classes and enables its editor plugin), then imports it again, then exports each pack preset of godot/export_presets.cfg
+to .tmp/export/ and checks it:
 
   EXPORT all           "Windows Desktop" (all resources): no godot-xaml error. Then PROBE P1..P8 on its pack.
   EXPORT selected      "Windows Selected" (selected scenes, no include filter): the loader-drop error naming the
@@ -23,6 +23,16 @@ classes and enables its editor plugin), then imports it again, then exports each
 
 The PROBE lines come from tools/export-probe, a GDScript-only project with no addon, run against the pack.
 
+With -Templated the script exports a real game instead of the packs, after the same build and imports:
+
+  EXPORT templated     "Windows Templated" (all resources) with --export-release to .tmp/export/templated/game.exe: no
+                       godot-xaml error. Then GAME P1..P9, printed by the game itself, run headless through its console
+                       exe: it boots into checks/exported/game.xscn and loads the same content as PROBE P1..P8.
+                       When EXPORT templated fails, the game is not run and every GAME line fails.
+
+-Templated needs the export templates of the engine's own version installed (Editor > Manage Export Templates); without
+them Godot exits non-zero and EXPORT templated fails.
+
 A godot-xaml export error is a message, not an exit status: Godot's headless --export-pack exits 0 when an export
 plugin adds an error message (editor/editor_node.cpp, the export_defer branch), so an "ERROR: godot-xaml:" line is what
 marks an export as failed. Godot's .NET export reports its own errors as "Export .NET Project:" lines (a failed build, a
@@ -33,15 +43,22 @@ Godot's lines are printed as Godot writes them, so the gate's stall watchdog see
 command passes --stall 600 because a run starved by outside load can go two minutes without enough CPU to count as
 progress.
 
-Godot is $env:GODOT_PATH, else $env:GODOT_BIN. Prints EXPORT <id> PASS|FAIL <detail> and PROBE <id> PASS|FAIL <detail>
-lines and DONE <passed>/<total>; exits 0 only when every expected line passed.
+Godot is $env:GODOT_PATH, else $env:GODOT_BIN, a Godot 4.7 or 4.8 .NET console binary. Prints EXPORT, PROBE and GAME
+lines, each <id> PASS|FAIL <detail>, and DONE <passed>/<total>; exits 0 only when every expected line passed.
+
+.PARAMETER Templated
+Exports and runs the "Windows Templated" game instead of exporting and probing the packs.
 
 .EXAMPLE
 pwsh -NoProfile -File tools/gate.ps1 run --no-markers --stall 600 --log .tmp/godot-export.log --slot heavy --timeout 1800 `
     -- pwsh -NoProfile -File godot/export.ps1
+
+.EXAMPLE
+pwsh -NoProfile -File tools/gate.ps1 run --no-markers --stall 600 --log .tmp/godot-export-templated.log --slot heavy `
+    --timeout 1800 -- pwsh -NoProfile -File godot/export.ps1 -Templated
 #>
 [CmdletBinding()]
-param()
+param([switch] $Templated)
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -51,13 +68,14 @@ $PSNativeCommandUseErrorActionPreference = $false
 Import-Module (Join-Path $PSScriptRoot 'Harness.psm1') -Force
 
 $godot = if ($env:GODOT_PATH) { $env:GODOT_PATH } elseif ($env:GODOT_BIN) { $env:GODOT_BIN } else {
-    throw 'export.ps1: GODOT_PATH or GODOT_BIN must name a Godot 4.7 .NET console binary'
+    throw 'export.ps1: GODOT_PATH or GODOT_BIN must name a Godot 4.7 or 4.8 .NET console binary'
 }
 
 $project = $PSScriptRoot
 $repo = Split-Path -Parent $project
 $probe = Join-Path $repo 'tools/export-probe'
 $exportDir = Join-Path $repo '.tmp/export'
+$gameDir = Join-Path $exportDir 'templated'
 $sceneUid = (Get-Content -LiteralPath (Join-Path $project 'checks/cases/scene.xscn.uid') -TotalCount 1).Trim()
 $pluginError = 'ERROR: godot-xaml:'
 $exportDotNetError = 'Export .NET Project:'
@@ -74,26 +92,46 @@ function Write-Result {
     [Console]::Out.WriteLine($Line)
 }
 
-# Exports one preset to .tmp/export/<id>.pck; returns the pack path, the godot-xaml error lines, the Fatal error line the
-# call printed if any, the "Export .NET Project:" error lines, and the exit status.
+# Exports one preset to .tmp/export/<id>.pck.
 function Invoke-Export {
     param([Parameter(Mandatory)][string] $Id, [Parameter(Mandatory)][string] $Preset)
     $pack = Join-Path $exportDir "$Id.pck"
     if (Test-Path -LiteralPath $pack) {
         Remove-Item -LiteralPath $pack
     }
-    $run = Invoke-GodotStreaming -Godot $godot -Name "export $Id" -Arguments @(
-        '--headless', '--path', $project, '--export-pack', $Preset, $pack)
+    return Invoke-ExportCall -Id $Id -Kind 'pack' -Output $pack -Arguments @('--export-pack', $Preset, $pack)
+}
+
+# Exports the game with the engine's export templates to .tmp/export/templated/, emptied first so nothing of an earlier
+# run can stand in for a file this one did not write.
+function Invoke-TemplatedExport {
+    New-Item -ItemType Directory -Force -Path $gameDir | Out-Null
+    Get-ChildItem -LiteralPath $gameDir -Force | Remove-Item -Recurse -Force
+    $game = Join-Path $gameDir 'game.exe'
+    return Invoke-ExportCall -Id 'templated' -Kind 'game' -Output $game -Arguments @(
+        '--export-release', 'Windows Templated', $game)
+}
+
+# Runs one export call; returns what it should have written (a pack or a game) and its path, the godot-xaml error lines,
+# the Fatal error line the call printed if any, the "Export .NET Project:" error lines, and the exit status.
+function Invoke-ExportCall {
+    param(
+        [Parameter(Mandatory)][string] $Id,
+        [Parameter(Mandatory)][string] $Kind,
+        [Parameter(Mandatory)][string] $Output,
+        [Parameter(Mandatory)][string[]] $Arguments
+    )
+    $run = Invoke-GodotStreaming -Godot $godot -Name "export $Id" -Arguments (@('--headless', '--path', $project) + $Arguments)
     $errors = @($run.Lines | Where-Object { $_.Contains($pluginError) })
     $exportDotNetErrors = @($run.Lines | Where-Object { $_.Contains($exportDotNetError) })
     return [pscustomobject]@{
-        Id = $Id; Pack = $pack; Errors = $errors; Fatal = $run.Fatal; ExportDotNetErrors = $exportDotNetErrors
-        Exit = $run.Exit
+        Id = $Id; Kind = $Kind; Output = $Output; Errors = $errors; Fatal = $run.Fatal
+        ExportDotNetErrors = $exportDotNetErrors; Exit = $run.Exit; Passed = $false
     }
 }
 
 # An export expected to succeed: no Fatal error line, no "Export .NET Project:" error line, Godot exits 0, prints no
-# godot-xaml error and writes the pack.
+# godot-xaml error and writes its pack or game. Leaves whether it passed in the export's Passed.
 function Test-CleanExport {
     param([Parameter(Mandatory)] $Export)
     $id = "EXPORT $($Export.Id)"
@@ -101,8 +139,9 @@ function Test-CleanExport {
     elseif ($Export.ExportDotNetErrors.Count -gt 0) { "$id FAIL $($Export.ExportDotNetErrors[0])" }
     elseif ($Export.Exit -ne 0) { "$id FAIL godot exited $($Export.Exit)" }
     elseif ($Export.Errors.Count -gt 0) { "$id FAIL $($Export.Errors[0])" }
-    elseif (-not (Test-Path -LiteralPath $Export.Pack)) { "$id FAIL no pack at $($Export.Pack)" }
+    elseif (-not (Test-Path -LiteralPath $Export.Output)) { "$id FAIL no $($Export.Kind) at $($Export.Output)" }
     else { "$id PASS" }
+    $Export.Passed = $line -ceq "$id PASS"
     Write-Result $id $line
 }
 
@@ -124,13 +163,13 @@ function Test-FailedExport {
 # Runs the probe on a pack in one mode and records one line per expected PROBE id.
 function Test-Probe {
     param([Parameter(Mandatory)] $Export, [Parameter(Mandatory)][string] $Mode, [Parameter(Mandatory)][string[]] $Ids)
-    if (-not (Test-Path -LiteralPath $Export.Pack)) {
+    if (-not (Test-Path -LiteralPath $Export.Output)) {
         $Ids | ForEach-Object { Write-Result "PROBE $_" "PROBE $_ FAIL no pack to probe" }
         return
     }
     # The probe also prints "Failed to add a custom resource loader/saver ... does not inherit" errors; they are
     # expected: the pack's global class list names the addon's C# classes, which a GDScript-only project cannot run.
-    $arguments = @('--headless', '--path', $probe, '--script', 'res://probe.gd', '--', $Export.Pack, $Mode, $sceneUid)
+    $arguments = @('--headless', '--path', $probe, '--script', 'res://probe.gd', '--', $Export.Output, $Mode, $sceneUid)
     $run = Invoke-GodotStreaming -Godot $godot -Name "probe $($Export.Id)" -Arguments $arguments
     foreach ($id in $Ids) {
         # A probe that crashed printed no verdict worth reading, so its Fatal error line fails each id.
@@ -138,6 +177,50 @@ function Test-Probe {
         else { $run.Lines | Where-Object { $_ -match "^PROBE $id (PASS|FAIL)" } | Select-Object -First 1 }
         Write-Result "PROBE $id" $(if ($line) { $line } else { "PROBE $id FAIL the probe printed no line for it" })
     }
+}
+
+# Why a game run's own lines cannot be trusted, which fails every id, or $null when they can: a Fatal error line, an exit
+# status the game never gives itself (it exits 0 or 1 by its verdict), or a failing status when every line passed.
+function Get-GameRunFailure {
+    param([Parameter(Mandatory)] $Run, [Parameter(Mandatory)][string[]] $Ids)
+    if ($Run.Fatal) { return $Run.Fatal }
+    if ($Run.Exit -notin @(0, 1)) { return "the game exited $($Run.Exit)" }
+    $unpassed = @($Ids | Where-Object { $Run.Lines -cnotcontains "GAME $_ PASS" })
+    if ($Run.Exit -eq 1 -and $unpassed.Count -eq 0) { return 'the game exited 1 although every check passed' }
+    return $null
+}
+
+# Runs the exported game headless and records one line per expected GAME id. The console exe is run because it waits for
+# the game and passes its output on. After a failed export the game is not started: on Windows a Godot start-up failure
+# opens a modal message box even with --headless, so a game with a missing file would hang instead of failing.
+function Test-Game {
+    param([Parameter(Mandatory)] $Export, [Parameter(Mandatory)][string[]] $Ids)
+    if (-not $Export.Passed) {
+        $Ids | ForEach-Object { Write-Result "GAME $_" "GAME $_ FAIL the export failed, so the game was not run" }
+        return
+    }
+    $console = Join-Path $gameDir 'game.console.exe'
+    if (-not (Test-Path -LiteralPath $console)) {
+        $Ids | ForEach-Object { Write-Result "GAME $_" "GAME $_ FAIL no game to run at $console" }
+        return
+    }
+    # The game quits by itself after its checks. The frame count ends one whose main loop runs and never quits, not one
+    # that fails at start, which draws no frame; the gate's --stall ends that.
+    $arguments = @('--headless', '--quit-after', '100000', '--', $sceneUid)
+    $run = Invoke-GodotStreaming -Godot $console -Name 'game' -Arguments $arguments
+    $failure = Get-GameRunFailure -Run $run -Ids $Ids
+    foreach ($id in $Ids) {
+        $line = if ($failure) { "GAME $id FAIL $failure" }
+        else { $run.Lines | Where-Object { $_ -match "^GAME $id (PASS|FAIL)" } | Select-Object -First 1 }
+        Write-Result "GAME $id" $(if ($line) { $line } else { "GAME $id FAIL the game printed no line for it" })
+    }
+}
+
+# Prints DONE and returns the script's exit status: 0 only when every expected line passed.
+function Complete-Run {
+    $passed = @($results | Where-Object { $_ -match '^(EXPORT|PROBE|GAME) \S+ PASS$' }).Count
+    [Console]::Out.WriteLine("DONE $passed/$($expected.Count)")
+    return $(if ($passed -eq $expected.Count) { 0 } else { 1 })
 }
 
 $built = Invoke-Step 'build' { dotnet build (Join-Path $project 'GodotXaml.Addon.csproj') -c Debug -warnaserror --no-incremental }
@@ -159,6 +242,13 @@ if (-not $reimported) {
 
 New-Item -ItemType Directory -Force -Path $exportDir | Out-Null
 
+if ($Templated) {
+    $game = Invoke-TemplatedExport
+    Test-CleanExport $game
+    Test-Game $game @('P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9')
+    exit (Complete-Run)
+}
+
 $all = Invoke-Export 'all' 'Windows Desktop'
 Test-CleanExport $all
 Test-Probe $all 'main' @('P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8')
@@ -177,6 +267,4 @@ Test-Probe $dependencies 'dependencies' @('D1', 'D2')
 
 Test-FailedExport (Invoke-Export 'customized' 'Windows Customized') @($dropError, $includeAdvice)
 
-$passed = @($results | Where-Object { $_ -match '^(EXPORT|PROBE) \S+ PASS$' }).Count
-[Console]::Out.WriteLine("DONE $passed/$($expected.Count)")
-exit $(if ($passed -eq $expected.Count) { 0 } else { 1 })
+exit (Complete-Run)
