@@ -641,9 +641,13 @@ The checks scene runs with no frame budget: it ends the run itself after its `DO
 
 The owner's ruling: the ports of Godot's readers that list the paths a string could load (shader `#include`, BBCode `[img]`, `[font]` and `[dropcap]`) live in the core, with one variant per Godot version where the versions read differently (`GodotXaml.Core.LoadPaths`).
 
-`GodotShaderIncludes.TryCandidates` takes no version: it returns what the 4.7.2 and the 4.8 tokenizer each read (`servers/rendering/shader_preprocessor.cpp`), so the list covers whichever engine loads the string, and a path only the other version would read is one more to judge, never one missed. `GodotBbcodePaths` has one variant for both (`scene/gui/rich_text_label.cpp`). Nothing calls either yet.
+`GodotShaderIncludes.TryCandidates` takes no version: it returns what the 4.7.2 and the 4.8 tokenizer each read (`servers/rendering/shader_preprocessor.cpp`), so the list covers whichever engine loads the string, and a path only the other version would read is one more to judge, never one missed. `GodotBbcodePaths` has one variant for both (`scene/gui/rich_text_label.cpp`).
 
-Neither speaks for a `VisualShader`: Godot indents, renames, re-quotes and joins its nodes' strings before it reads them, so the list of one such string as written can lack a path that the joined code loads.
+Neither speaks for a `VisualShader`: Godot joins its nodes' strings, replaces port names and only then strips comments, so a comment in one string hides nothing for certain. The core holds a rule of its own for them (`GodotVisualShaderStrings`), listed in [`plans/preview-scripts-off-guard.md`](plans/preview-scripts-off-guard.md), "Invariants and sites".
+
+A container set on a property Godot reads as BBCode or shader code is to be refused rather than read, because Godot joins it into one text and a path can be split over its items.
+
+Nothing calls these finders or the `VisualShader` rule yet.
 
 ## Name
 

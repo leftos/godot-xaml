@@ -68,12 +68,13 @@ Unarmed or off the main thread, `_RecognizePath` returns false after one volatil
 2. Include candidates are judged under every known tokenizer variant (4.7.2 and 4.8), whatever engine runs. This replaces the map's invariant 3: a union needs no version switch and fails closed.
 3. One classifier: the judge and the guard both call `XscnPreviewReferences.Classification` (`:435`) on `PlaceholderPath` (`:347`); the guard never re-enters `ResourceLoader`.
 4. A candidate naming no file, sidecar or remap is safe (map decision 1).
-5. A VisualShader string is never judged as written, since Godot indents, renames, re-quotes and joins its parts first. Containers are judged joined as well as by element. The rule, checked by reading and still to be replayed against what a recorder sees each engine ask for:
-   - A port name or a parameter name is an ASCII identifier.
-   - An enum name holds no double quote, backslash, `#` or newline.
-   - In a `VisualShaderNodeGlobalExpression`, after comments are stripped, a double quote stands only on a line that is exactly `#include "path"`, with no backslash and no `#` in the path, and the text does not end inside a quote or a comment, nor with `/`. Each such path is judged like any other.
-   - Every other string of a `VisualShader` or one of its nodes holds no double quote.
-   - Anything else is refused with GXC0121. The cost: an honest `#include`, or a quoted word in a comment, inside a `VisualShaderNodeExpression` is refused.
+5. A VisualShader's strings are judged by a rule of their own (`GodotVisualShaderStrings`), since Godot joins them, replaces port names, and only then strips comments, so a comment in one string hides nothing for certain:
+   - A port name, a parameter name, or a name inside a property's name is an ASCII identifier. An enum name holds no double quote, backslash, `#`, `*` or line break.
+   - A `VisualShaderNodeGlobalExpression` is judged as written, comments included: a double quote stands only on a line that is blanks, then `#include "path"`, then anything without a double quote. The path is not empty and holds no backslash, `#`, `*` or NUL. Each such path is judged like any other. One whose node has a port is refused, since Godot writes its text again with the port names replaced.
+   - Every other string of a `VisualShader`, a `VisualShaderGroup` or one of their nodes holds no double quote, and a property that takes text has a String or a StringName or is refused: Godot turns any other value into text, and a resource's text starts with its unescaped name. A container that holds a string or an object is refused too.
+   - Anything else is refused with GXC0121. The cost: an `#include` inside a `VisualShaderNodeExpression`, and a quoted word in a comment, are refused.
+
+   On any class, a container set on `text`, `bbcode_text` or `code` is refused: Godot joins it into one text, so a path can be split over its items, a resource's unescaped name included, and Godot never saves one there. No other property hands a container's text to a loader.
 6. The guard is armed only on the scripts-off path, on the main thread, from before `XscnPreviewScene.LoadAndInstantiate` (`:106`) until `host.AddChild(viewport)` (`XscnPreviewServer.cs:780`) returns, and disarmed in `finally`. A canary proves it at both ends.
 
    Open: a scene tile is built later than that, in `TileMapLayer`'s deferred update, so the guard as designed does not see what a tile's text asks for (row "Scene tile" below).
