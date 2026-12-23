@@ -434,6 +434,8 @@ Error. `no x:Godot marker; pass --from with the version it was written with` An 
 
 Warning. `Label.legacy_text is not in Godot 4.7's metadata; kept as a script property with its value text` The version an `upgrade` writes with no longer has a property the file sets, so the property is written as a script property: an attribute under its Godot name holding its Godot value text (`legacy_text='"old"'`). One line per class and property in a file, a property set inside an embedded scene included.
 
+A property the `--to` version's class, or an ancestor, lists dynamically instead of in its metadata (`AnimationNodeBlendSpace2D.triangles` under 4.8) is written the same way without the warning, since that Godot still sets and saves it.
+
 ### GXT0009 Project version not carried
 
 Warning. `Godot 4.9 has no bundled metadata; reading its unmarked files with 4.8` A file with no `x:Godot` marker is read with the Godot version its project's `project.godot` names in `config/features`. When the tool does not carry that version, or the `project.godot` cannot be read, the project's unmarked files are read with the newest version the tool carries. One line is printed per project in a run, naming its `project.godot`. A project that names no version reads with the newest version with no warning.

@@ -23,7 +23,7 @@ It skips what `convert --project` skips, including the project's top-level `addo
 
 - **`GXT0006`**: a file's marker names another version than the `--from` you passed. Fix `--from`, or leave it out.
 - **`GXT0007`**: a file has no marker and you passed no `--from`. Pass `--from` with the version the unmarked files were written with.
-- **`GXT0008`**: a property the `--to` version no longer has. The run keeps it as an attribute under its Godot name holding its value text (`legacy_text='"old"'`), the form a script property has, and warns once per class and property in a file. Read the warnings: each names a property to review or replace by hand.
+- **`GXT0008`**: a property the `--to` version no longer has. The run keeps it as an attribute under its Godot name holding its value text (`legacy_text='"old"'`), the form a script property has, and warns once per class and property in a file. Read the warnings: each names a property to review or replace by hand. A property the newer Godot still sets and saves but no longer registers as a fixed one (`AnimationNodeBlendSpace2D.triangles` in 4.8) is written the same way and not warned about.
 - **`GXT0004`**: a marker names a version the tool does not carry. That file is an error, so nothing is upgraded.
 
 See [the diagnostics](../format/diagnostics.md#gxt0006-marker-disagrees-with---from) for each message.

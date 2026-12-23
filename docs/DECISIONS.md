@@ -66,7 +66,15 @@ This typing depends on the metadata of one Godot minor version, so a new version
 
 An unmarked file takes the version of the Godot that loads it: the addon reads and writes it with the running engine's major.minor, the CLI and the language server with the `config/features` version of the file's `project.godot`, and a file outside any project with the newest bundled version. A version godot-xaml does not carry falls back to the newest it carries, with one warning. A `--metadata` file still wins in the CLI.
 
-The editor follows the engine on save, as Godot resaves a `.tscn` in its own version: a save writes with the running engine's metadata and stamps its marker, so a project moved to a newer Godot upgrades file by file as files are saved. The save follows the running engine in both directions, so a file saved in an older editor is restamped with the older version, as Godot resaves a `.tscn` in its own version. A marker godot-xaml does not carry (written by a newer godot-xaml) still refuses a write. `godot-xaml upgrade` moves a whole project at once. Each Godot release that changes typing is met by that upgrader, which reads a project's files with the metadata their marker names (`--from` for an unmarked file; a marker that disagrees with `--from` is an error) and writes them with `--to`'s. A property the new version lacks is kept as a script property, an attribute under its Godot name with its value text, and warned about. `TypingDiff.Between` lists every property whose typing differs between two metadata versions, and a test runs it on each pair of consecutive bundled versions, so whether a release needs an upgrade step is always known.
+The editor follows the engine on save, as Godot resaves a `.tscn` in its own version: a save writes with the running engine's metadata and stamps its marker, so a project moved to a newer Godot upgrades file by file as files are saved.
+
+The save follows the running engine in both directions, so a file saved in an older editor is restamped with the older version, as Godot resaves a `.tscn` in its own version. A marker godot-xaml does not carry (written by a newer godot-xaml) still refuses a write. `godot-xaml upgrade` moves a whole project at once.
+
+Each Godot release that changes typing is met by that upgrader, which reads a project's files with the metadata their marker names (`--from` for an unmarked file; a marker that disagrees with `--from` is an error) and writes them with `--to`'s. A property the new version lacks is kept as a script property, an attribute under its Godot name with its value text, and warned about.
+
+The exception is a property the new version's class, or an ancestor, lists dynamically (`AnimationNodeBlendSpace2D.triangles` under 4.8): it is written the same way with no `GXT0008`, since that Godot still sets and saves it, so nothing is lost.
+
+`TypingDiff.Between` lists every property whose typing differs between two metadata versions, and a test runs it on each pair of consecutive bundled versions, so whether a release needs an upgrade step is always known.
 
 Booleans are written `True` and `False` (either case is read), and a float has no trailing `.0` (`AnchorRight="1"`), as vector components already have none.
 
@@ -280,6 +288,7 @@ Choices the format rulings above leave to the core, made by the orchestrator whi
 - **`x:Key`** is accepted only on an `x:Resources` entry; a repeated one is `GX0116`.
 - **`x:Groups` and `x:NodePaths`** split on commas, or read as Godot array text when the value starts with `[`.
 - **Comments** attach to the next node, property, connection, uid or resource read. Trailing ones attach to the element, property element or table they end. When the element they precede is not read, they carry over to the next element read.
+- **The `.tscn` reader follows the newer loader.** The reader takes no Godot version, so where 4.7's and 4.8's text loaders differ it takes 4.8's behaviour and error texts (the connection tag's `Missing 'from' field …` and its siblings start with a capital). A `[node]` with no `name` field is refused (`Missing 'name' field from node tag`): 4.7.2 goes on with a name index it never set, and 4.8 calls the file corrupt (`scene/resources/resource_format_text.cpp`, the node tag).
 - **A document with no root** gets a stand-in root and `GX0004`.
 - **Writer entry.** `XscnWriter.Write(document, metadata)` returns the text: LF, a final newline, no XML declaration, 2-space indent. A start tag stays on one line up to 100 columns, else one attribute per line indented 4.
 - **Writer attribute order.** `Name`, `Script`, the rest ordinal, then the `x:` attributes with `x:UniqueId` last. Content order is `x:Uids`, `x:Resources`, property elements and `x:Prop` by name, `x:Connect`, children.

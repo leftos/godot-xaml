@@ -1,5 +1,6 @@
 using System.CommandLine;
 using System.CommandLine.Invocation;
+using GodotXaml.Core.Conversion;
 using GodotXaml.Core.Diagnostics;
 using GodotXaml.Core.Metadata;
 using GodotXaml.Core.Xscn;
@@ -217,19 +218,16 @@ internal static class UpgradeCommand
         }
 
         // Each property of a known class that the file's version has and --to's no longer does, once per class and property.
-        // The writer keeps it as a script property, an attribute under its Godot name holding its Godot value text, since
-        // --to's metadata no longer types it.
+        // The writer writes a name --to's metadata no longer lists and a name --to's class still lists dynamically alike, as
+        // an attribute under the Godot name holding its value text; the dynamically listed one is skipped because --to's
+        // Godot still sets and saves it, so nothing is lost.
         private void WarnRemoved(string path, XscnDocument document, GodotMetadata old)
         {
             GodotMetadata next = Metadata(to);
             var warned = new HashSet<(string, string)>();
             foreach ((GodotClassInfo cls, XscnProperty property) in ClassProperties(document))
             {
-                bool removed =
-                    old.FindProperty(cls, property.GodotName) is not null
-                    && next.FindClass(cls.Name) is { } kept
-                    && next.FindProperty(kept, property.GodotName) is null;
-                if (removed && warned.Add((cls.Name, property.GodotName)))
+                if (IsRemoved(old, next, cls, property) && warned.Add((cls.Name, property.GodotName)))
                 {
                     string message =
                         $"{cls.Name}.{property.GodotName} is not in Godot {to}'s metadata; kept as a script property with its value text";
@@ -238,6 +236,14 @@ internal static class UpgradeCommand
                 }
             }
         }
+
+        // Whether a property the file's version has is one --to's metadata no longer lists, and --to's class does not list it
+        // dynamically either.
+        private static bool IsRemoved(GodotMetadata old, GodotMetadata next, GodotClassInfo cls, XscnProperty property) =>
+            old.FindProperty(cls, property.GodotName) is not null
+            && next.FindClass(cls.Name) is { } kept
+            && next.FindProperty(kept, property.GodotName) is null
+            && !DynamicProperties.Lists(next, kept, property.GodotName);
 
         private string? Write(string path, XscnDocument document)
         {

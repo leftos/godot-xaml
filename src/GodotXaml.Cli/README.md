@@ -190,6 +190,8 @@ Both versions must be ones the tool carries; any other is a usage error naming t
 
 A property the `--to` metadata no longer has is kept as a script property, an attribute under its Godot name holding its Godot value text (`legacy_text='"old"'`), and warned about once per class and property in a file (`GXT0008`). A file that does not read cleanly with its version is printed in `check`'s form.
 
+One the `--to` version's class, or an ancestor, lists dynamically (`AnimationNodeBlendSpace2D.triangles` under 4.8) is written the same way with no warning, since that Godot still sets and saves it.
+
 The run is all or nothing. With an error in any file nothing changes: the errors are printed with the summary, and the exit code is 1. Otherwise each file whose text changes is staged, the originals are backed up beside the project, to `<root's parent>/.godot-xaml-backup/<project name>/<stamp>/` (as `convert --project` does), and the upgraded files moved in; a file whose text does not change is not written:
 
 ```text

@@ -134,6 +134,24 @@ public sealed partial class CliProgramTests
         );
     }
 
+    // Godot 4.8 no longer binds AnimationNodeBlendSpace2D.triangles in ClassDB but still lists it dynamically, so the writer
+    // writes it under its Godot name like a removed property; the run skips the GXT0008 warning because 4.8 still sets and
+    // saves the property, so nothing is lost.
+    [Fact]
+    public void UpgradeDoesNotWarnForAPropertyTheNewerClassListsDynamically()
+    {
+        string file = WriteUpgradeProject("blend.xres", WithMarker("<AnimationNodeBlendSpace2D Triangles=\"PackedInt32Array(0, 1, 2)\" />", "4.7"));
+
+        RunResult run = RunWith(new MetadataVersions(["4.7", "4.8"], GodotMetadata.LoadBundled), ["upgrade", "--to", "4.8", folder]);
+
+        Assert.Equal(0, run.ExitCode);
+        Assert.Equal(
+            [$"{file}: upgraded", "1 of 1 file(s) upgraded, 0 warning(s)"],
+            [.. run.Lines.Where(line => !line.Contains("backed up", StringComparison.Ordinal))]
+        );
+        Assert.Contains("triangles=\"PackedInt32Array(0, 1, 2)\"", File.ReadAllText(file), StringComparison.Ordinal);
+    }
+
     [Fact]
     public void OneBadFileChangesNothing()
     {

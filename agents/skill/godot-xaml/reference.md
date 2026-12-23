@@ -86,4 +86,4 @@ A line break inside a value is `&#10;`.
 | GXP0006 | A path a script builds was not rewritten | Edit the script by hand |
 | GXT0006 | `upgrade`: a file's `x:Godot` marker differs from `--from` | Fix or drop `--from` |
 | GXT0007 | `upgrade`: a file has no marker and no `--from` was given | Pass `--from` with the version it was written with |
-| GXT0008 | `upgrade` (warning): a property the `--to` version lacks, kept as a script property with its value text | Review or replace it by hand |
+| GXT0008 | `upgrade` (warning): a property the `--to` version lacks, kept as a script property with its value text; none for one that version still lists dynamically | Review or replace it by hand |
