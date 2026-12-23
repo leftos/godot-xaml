@@ -437,7 +437,7 @@ Error. `written with Godot 4.8's metadata, which this tool does not carry (it ha
 
 ### GXT0006 Marker disagrees with --from
 
-Error. `x:Godot is 4.6 but --from is 4.7` An `upgrade` reads a marked file with the version its `x:Godot` marker names, so a `--from` that names another version is a mistake about the file. Nothing in the project is upgraded.
+Error. `x:Godot is 4.6 but --from is 4.7` An `upgrade` reads a marked file with the version its `x:Godot` marker names, so a `--from` that names another version is a mistake about the file, unless the marker names the `--to` version: that file is accepted whatever `--from` says and left as it is. Nothing in the project is upgraded.
 
 ### GXT0007 No marker
 

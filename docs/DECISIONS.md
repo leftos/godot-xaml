@@ -70,7 +70,9 @@ The editor follows the engine on save, as Godot resaves a `.tscn` in its own ver
 
 The save follows the running engine in both directions, so a file saved in an older editor is restamped with the older version, as Godot resaves a `.tscn` in its own version. A marker godot-xaml does not carry (written by a newer godot-xaml) still refuses a write. `godot-xaml upgrade` moves a whole project at once.
 
-Each Godot release that changes typing is met by that upgrader, which reads a project's files with the metadata their marker names (`--from` for an unmarked file; a marker that disagrees with `--from` is an error) and writes them with `--to`'s. A property the new version lacks is kept as a script property, an attribute under its Godot name with its value text, and warned about.
+Each Godot release that changes typing is met by that upgrader, which reads a project's files with the metadata their marker names (`--from` for an unmarked file; a marker that names neither `--from`'s version nor `--to`'s is an error) and writes them with `--to`'s. A property the new version lacks is kept as a script property, an attribute under its Godot name with its value text, and warned about.
+
+The owner's ruling: a file already at `--to`'s version is accepted whatever `--from` says, and left alone. It is left byte for byte, and without `--from` too; that part was decided for the owner, because laying a file out is `format`'s job.
 
 The exception is a property the new version's class, or an ancestor, lists dynamically (`AnimationNodeBlendSpace2D.triangles` under 4.8): it is written the same way with no `GXT0008`, since that Godot still sets and saves it, so nothing is lost.
 

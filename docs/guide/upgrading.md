@@ -15,13 +15,13 @@ godot-xaml upgrade --to 4.8 path/to/game
 
 Run `--check` first. It writes nothing, names each file that would change and exits 1 when any would. Commit, or have a clean working tree, before the second run.
 
-The run reads every `.xscn` and `.xres` under the project with the metadata its `x:Godot` marker names, and writes it canonically with the `--to` version's, stamping the new marker. It is all or nothing: with an error in any file nothing changes. Before it moves a file in, it copies the originals to `.godot-xaml-backup/<project name>/<time>/` in the folder above the project, which Git ignores. A file whose text would not change is not written.
+The run reads every `.xscn` and `.xres` under the project with the metadata its `x:Godot` marker names, and writes it canonically with the `--to` version's, stamping the new marker. It is all or nothing: with an error in any file nothing changes. Before it moves a file in, it copies the originals to `.godot-xaml-backup/<project name>/<time>/` in the folder above the project, which Git ignores. A file already marked with the `--to` version, or whose text would not change, is not rewritten.
 
 It skips what `convert --project` skips, including the project's top-level `addons/`. An addon's files keep their marker, and every host still reads them by it.
 
 ## What the diagnostics mean
 
-- **`GXT0006`**: a file's marker names another version than the `--from` you passed. Fix `--from`, or leave it out.
+- **`GXT0006`**: a file's marker names neither the `--from` you passed nor the `--to` version. Fix `--from`, or leave it out.
 - **`GXT0007`**: a file has no marker and you passed no `--from`. Pass `--from` with the version the unmarked files were written with.
 - **`GXT0008`**: a property the `--to` version no longer has. The run keeps it as an attribute under its Godot name holding its value text (`legacy_text='"old"'`), the form a script property has, and warns once per class and property in a file. Read the warnings: each names a property to review or replace by hand. A property the newer Godot still sets and saves but no longer registers as a fixed one (`AnimationNodeBlendSpace2D.triangles` in 4.8) is written the same way and not warned about.
 - **`GXT0004`**: a marker names a version the tool does not carry. That file is an error, so nothing is upgraded.

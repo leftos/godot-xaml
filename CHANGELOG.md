@@ -21,6 +21,7 @@
 - On Godot 4.8, the live preview shows a scene that uses a streamed `.stex` texture.
 - Reading a `.tscn` follows Godot 4.8's loader: a node with no `name` is an error naming its line.
 - `godot-xaml upgrade` no longer warns `GXT0008` for a property the newer Godot lists dynamically, such as `AnimationNodeBlendSpace2D.triangles`.
+- `godot-xaml upgrade` leaves files already at the `--to` version as they are, so a partly upgraded project can be finished.
 - The CLI and language server find the project's Godot version when a setting before it spans several lines.
 - `convert --project` and `upgrade` leave a project's visible `godot/` data folder alone.
 - Converting back to `.tscn`, an animation library file is typed `AnimationLibrary` and an `.escn` file `PackedScene`.

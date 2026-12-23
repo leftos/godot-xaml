@@ -82,6 +82,6 @@ A line break inside a value is `&#10;`.
 | GX0124 | A capitalised name that is no property of the class, on an element with no script (warning) | Fix the name, or set `Script` if a script declares it |
 | GXC0102 | `{Key}` names no `x:Resources` entry; shown on a Godot load, not by `check` | Add the entry or fix the key |
 | GXP0006 | A path a script builds was not rewritten | Edit the script by hand |
-| GXT0006 | `upgrade`: a file's `x:Godot` marker differs from `--from` | Fix or drop `--from` |
+| GXT0006 | `upgrade`: a file's `x:Godot` marker names neither `--from`'s version nor `--to`'s | Fix or drop `--from` |
 | GXT0007 | `upgrade`: a file has no marker and no `--from` was given | Pass `--from` with the version it was written with |
 | GXT0008 | `upgrade` (warning): a property the `--to` version lacks, kept as a script property with its value text; none for one that version still lists dynamically | Review or replace it by hand |

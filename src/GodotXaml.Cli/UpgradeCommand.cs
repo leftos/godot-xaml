@@ -10,9 +10,9 @@ namespace GodotXaml.Cli;
 /// <summary>
 /// The <c>upgrade</c> command: reads every <c>.xscn</c> and <c>.xres</c> of a project with the metadata of the Godot version it
 /// was written with (its <c>x:Godot</c> marker, else <c>--from</c>) and writes it with <c>--to</c>'s, stamping the new
-/// marker. All or nothing: an error in any file changes nothing; otherwise every changed file is staged, the originals
-/// backed up and the outputs moved in, as <c>convert --project</c> does. With <c>--check</c> it names each file that would
-/// change and writes nothing.
+/// marker; a file already marked with <c>--to</c>'s version is left as it is. All or nothing: an error in any file changes
+/// nothing; otherwise every changed file is staged, the originals backed up and the outputs moved in, as
+/// <c>convert --project</c> does. With <c>--check</c> it names each file that would change and writes nothing.
 /// </summary>
 internal static class UpgradeCommand
 {
@@ -30,13 +30,13 @@ internal static class UpgradeCommand
             new Argument<string>("project") { Description = "A Godot project's root folder, the one holding project.godot." },
             new Option<string>("--to")
             {
-                Description = "The Godot version whose metadata every file is written with.",
+                Description = "The Godot version whose metadata every file is written with; a file already marked with it is left as it is.",
                 HelpName = "version",
                 Required = true,
             },
             new Option<string>("--from")
             {
-                Description = "The Godot version a file with no x:Godot marker was written with; a marked file must agree with it.",
+                Description = "The Godot version a file with no x:Godot marker was written with; a marked file must name it or --to's version.",
                 HelpName = "version",
             },
             new Option<bool>("--check") { Description = "Changes nothing; names each file that would change, and exits 1 when any would." }
@@ -173,7 +173,8 @@ internal static class UpgradeCommand
 
         public int Warnings { get; private set; }
 
-        // The file's text written with --to's metadata, or null when it has an error, every problem printed.
+        // The file's text written with --to's metadata, or its own text when it is already marked with --to's version and left
+        // as it is; null when it has an error, every problem printed.
         public string? Upgrade(InputFile<XscnDocumentKind> file, string text)
         {
             string? version = VersionOf(file.Path, text);
@@ -193,11 +194,17 @@ internal static class UpgradeCommand
             {
                 return null;
             }
+            // A file already at --to's version is left as it is, its layout included; format lays a file out.
+            if (XscnMarker.Read(text) == to)
+            {
+                return text;
+            }
             WarnRemoved(file.Path, result.Document, Metadata(version));
             return Write(file.Path, result.Document);
         }
 
-        // The version the file is read with: its marker, which must be carried and agree with --from, else --from.
+        // The version the file is read with: its marker, which must be carried and be --from's or --to's version when --from
+        // is given, else --from.
         private string? VersionOf(string path, string text)
         {
             string? marker = XscnMarker.Read(text);
@@ -207,7 +214,7 @@ internal static class UpgradeCommand
                 null => null,
                 _ when !versions.Carried.Contains(marker, StringComparer.Ordinal) =>
                     $"{CliCodes.MarkerNotCarried}: written with Godot {marker}'s metadata, which this tool does not carry; not upgraded",
-                _ when from is not null && from != marker => $"{CliCodes.MarkerDisagrees}: x:Godot is {marker} but --from is {from}",
+                _ when from is not null && from != marker && marker != to => $"{CliCodes.MarkerDisagrees}: x:Godot is {marker} but --from is {from}",
                 _ => null,
             };
             if (message is not null)

@@ -182,10 +182,12 @@ A file with an error is printed in `check`'s form and left as it is. The exit co
 godot-xaml upgrade --to <version> [--from <version>] [--check] <project>
 ```
 
-The project is a folder holding `project.godot`. Every `.xscn` and `.xres` under it, found by the walk `convert --project` makes, is read with the metadata of the Godot version it was written with and written canonically with `--to`'s, stamping `x:Godot="<to>"`. The walk leaves `addons/` out, as `convert --project` does: an addon's files keep their marker, and every host still reads them by it.
+The project is a folder holding `project.godot`. Every `.xscn` and `.xres` under it, found by the walk `convert --project` makes, is read with the metadata of the Godot version it was written with and written canonically with `--to`'s, stamping `x:Godot="<to>"`.
 
-- `--to <version>` (required): the version every file is written with.
-- `--from <version>`: the version a file with no `x:Godot` marker was written with. A marked file is read with its marker's version; a marker that names another version than `--from` is an error (`GXT0006`), and an unmarked file with no `--from` is an error (`GXT0007`). A marker naming a version the tool does not carry is an error (`GXT0004`).
+A file already marked with `--to`'s version is read, so an error in it still counts, but is left byte for byte, layout included, with or without `--from`; [`format`](#format) lays a file out. The walk leaves `addons/` out, as `convert --project` does: an addon's files keep their marker, and every host still reads them by it.
+
+- `--to <version>` (required): the version the files are moved to.
+- `--from <version>`: the version a file with no `x:Godot` marker was written with. A marked file is read with its marker's version; a marker that names neither `--from`'s version nor `--to`'s is an error (`GXT0006`), and an unmarked file with no `--from` is an error (`GXT0007`). A marker naming a version the tool does not carry is an error (`GXT0004`).
 - `--check`: changes nothing; names each file that would change and exits 1 when any would.
 
 Both versions must be ones the tool carries; any other is a usage error naming the carried versions: `--to 4.9: this tool carries no metadata for Godot 4.9; it carries 4.7, 4.8`.

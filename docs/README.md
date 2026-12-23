@@ -91,7 +91,7 @@
 - **Tolerant parse**: a parse that always returns a document with its diagnostics and never throws on bad text (`XscnParser.Parse`).
 - **Typing**: how the metadata types an attribute's value: its type, enum, hint, and whether its C# name is unambiguous across classes.
 - **Typing diff**: the list of properties whose typing differs between two Godot versions' metadata (`TypingDiff.Between`), the base for telling whether a release needs an upgrade step.
-- **Upgrade**: `godot-xaml upgrade`, the one way a project's files move to another Godot version's metadata: it reads each file by its marker (or `--from`), writes it with `--to`'s and stamps the new marker, all or nothing, with a backup.
+- **Upgrade**: `godot-xaml upgrade`, the one way a project's files move to another Godot version's metadata: it reads each file by its marker (or `--from`), writes it with `--to`'s and stamps the new marker, all or nothing, with a backup; a file already marked `--to`'s is left as it is.
 - **Value grammar**: Godot's text syntax for a property value, such as `Vector2(0, 0)`, shared by `.tscn`, `.tres` and the metadata defaults.
 - **`x:Connect`**: the element on an emitter for a signal connection that is not the common case (another receiver, flags, binds or unbinds).
 - **`x:Instance`**: the element instancing a scene by its `res://` path, used where no scene namespace tag reads back as the same file; at the root, the scene inherits that one.

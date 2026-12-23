@@ -84,6 +84,76 @@ public sealed partial class CliProgramTests
     }
 
     [Fact]
+    public void AFileAlreadyAtToIsLeftAloneWhenFromReadsTheUnmarkedOnes()
+    {
+        string unmarked = WriteUpgradeProject("old.xscn", SkipScene);
+        string saved = Write("saved.xscn", WithMarker(IgnoreScene, UpgradeTo));
+        byte[] before = File.ReadAllBytes(saved);
+
+        RunResult run = RunUpgrade("--from", UpgradeFrom, "--to", UpgradeTo, folder);
+
+        Assert.Equal(0, run.ExitCode);
+        Assert.Equal([$"{unmarked}: upgraded", "1 of 2 file(s) upgraded, 0 warning(s)"], run.Lines[1..]);
+        Assert.Contains("MouseFilter=\"Ignore\"", File.ReadAllText(unmarked), StringComparison.Ordinal);
+        Assert.Equal(before, File.ReadAllBytes(saved));
+    }
+
+    [Fact]
+    public void AFileAlreadyAtToKeepsItsLayoutWithoutFrom()
+    {
+        string saved = WriteUpgradeProject("saved.xscn", WithMarker(IgnoreScene, UpgradeTo));
+        byte[] before = File.ReadAllBytes(saved);
+
+        RunResult run = RunUpgrade("--to", UpgradeTo, folder);
+
+        Assert.Equal(0, run.ExitCode);
+        Assert.Equal(["0 of 1 file(s) upgraded, 0 warning(s)"], run.Lines);
+        Assert.Equal(before, File.ReadAllBytes(saved));
+    }
+
+    [Fact]
+    public void TheSameUpgradeTwiceFindsNothingToDo()
+    {
+        string file = WriteUpgradeProject("main.xscn", SkipScene);
+        Assert.Equal(0, RunUpgrade("--from", UpgradeFrom, "--to", UpgradeTo, folder).ExitCode);
+        byte[] before = File.ReadAllBytes(file);
+
+        RunResult again = RunUpgrade("--from", UpgradeFrom, "--to", UpgradeTo, folder);
+
+        Assert.Equal(0, again.ExitCode);
+        Assert.Equal(["0 of 1 file(s) upgraded, 0 warning(s)"], again.Lines);
+        Assert.Equal(before, File.ReadAllBytes(file));
+    }
+
+    [Fact]
+    public void AnUnmarkedFileIsStampedWhenFromEqualsTo()
+    {
+        string file = WriteUpgradeProject("main.xscn", IgnoreScene);
+
+        RunResult run = RunUpgrade("--from", UpgradeTo, "--to", UpgradeTo, folder);
+
+        Assert.Equal(0, run.ExitCode);
+        Assert.Equal("1 of 1 file(s) upgraded, 0 warning(s)", run.Lines[^1]);
+        Assert.Contains($"x:Godot=\"{UpgradeTo}\"", File.ReadAllText(file), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AnErrorInAFileAlreadyAtToStopsTheRun()
+    {
+        string old = WriteUpgradeProject("old.xscn", WithMarker(SkipScene, UpgradeFrom));
+        string broken = Write("broken.xscn", WithMarker("<Control Name=\"Root\">\n  <Label />\n</Control>", UpgradeTo));
+        byte[] beforeOld = File.ReadAllBytes(old);
+        byte[] beforeBroken = File.ReadAllBytes(broken);
+
+        RunResult run = RunUpgrade("--to", UpgradeTo, folder);
+
+        Assert.Equal(1, run.ExitCode);
+        Assert.Equal("0 of 2 file(s) upgraded, 0 warning(s)", run.Lines[^1]);
+        Assert.Equal(beforeOld, File.ReadAllBytes(old));
+        Assert.Equal(beforeBroken, File.ReadAllBytes(broken));
+    }
+
+    [Fact]
     public void ARemovedPropertyIsKeptWithItsValueTextAndAWarning()
     {
         string file = WriteUpgradeProject("main.xscn", WithMarker("<Label Name=\"Root\" LegacyText=\"old\" />", UpgradeFrom));
