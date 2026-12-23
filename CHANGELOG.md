@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.1 - 2026-12-22
+
+### Fixed
+
+- On Godot 4.8 stable, a scene holding a built-in scene loads again; before, it saved with no error and then failed to load.
+- `convert --back` for Godot 4.8 writes a `.tscn` holding a built-in scene in the form 4.8 stable loads.
+- Godot 4.8 projects get 4.8 stable's classes, property typing and hover docs, so `Line3D`, which only the betas had, warns `GX0107`.
+
 ## 0.6.0 - 2026-11-22
 
 ### Added
