@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
@@ -11,6 +12,8 @@ namespace GodotXaml.Addon;
 /// </summary>
 internal static class SubResourceOrigins
 {
+    private const string InstanceAliveExpression = "is_instance_id_valid(id)";
+
     // Keyed by instance id, not by the C# wrapper: the load route disposes wrappers, and a freed object's id is never valid
     // again. Loads may run on loader threads, so every access holds the lock.
     private static readonly Dictionary<ulong, (string File, string Id)> Origins = [];
@@ -32,7 +35,14 @@ internal static class SubResourceOrigins
 
         lock (Gate)
         {
-            foreach (ulong freed in Origins.Keys.Where(key => !GodotObject.IsInstanceIdValid(key)).ToList())
+            using var question = new Expression();
+            Error parsed = question.Parse(InstanceAliveExpression, ["id"]);
+            if (parsed != Error.Ok)
+            {
+                throw new InvalidOperationException($"parsing \"{InstanceAliveExpression}\" returned {parsed}: {question.GetErrorText()}");
+            }
+
+            foreach (ulong freed in Origins.Keys.Where(key => !IsInstanceAlive(question, key)).ToList())
             {
                 Origins.Remove(freed);
             }
@@ -44,6 +54,17 @@ internal static class SubResourceOrigins
         }
     }
 
+    // Asks Godot's own is_instance_id_valid rather than GodotObject.IsInstanceIdValid: that fetches the object's C# wrapper
+    // with no reference held, so the finalizer thread can free the object inside the call and Godot dies. The expression
+    // looks the id up under ObjectDB's lock and makes no wrapper.
+    private static bool IsInstanceAlive(Expression question, ulong instanceId)
+    {
+        using var id = Variant.From(instanceId);
+        using var inputs = new Godot.Collections.Array { id };
+        using Variant answer = question.Execute(inputs);
+        return answer.VariantType != Variant.Type.Bool || answer.AsBool();
+    }
+
     /// <summary>The file the sub-resource was loaded from and the id it had there, if a load recorded one.</summary>
     /// <param name="resource">The live sub-resource.</param>
     /// <param name="origin">The recorded file, in localized <c>res://</c> form, and id.</param>
@@ -53,7 +74,7 @@ internal static class SubResourceOrigins
         ulong instanceId = resource.GetInstanceId();
         lock (Gate)
         {
-            return Origins.TryGetValue(instanceId, out origin) && GodotObject.IsInstanceIdValid(instanceId);
+            return Origins.TryGetValue(instanceId, out origin);
         }
     }
 }

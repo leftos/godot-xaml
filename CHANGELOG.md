@@ -17,6 +17,7 @@
 
 ### Fixed
 
+- The editor no longer dies at random while a scene loads.
 - With scripts off, the live preview refuses a scene whose built-in scenes or odd text could hide a scene or script it would load.
 - With scripts off, the live preview keeps no signal connections and plays no animations, which could run project code or change the project.
 - With scripts off, the live preview refuses editor classes, native-extension classes, `CameraTexture` and `Object(...)` values, which could crash the editor or act on it.

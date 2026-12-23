@@ -436,6 +436,7 @@ public partial class Checks : Node
             ("C52", EditingAKeyedResourceKeepsItsKey),
             ("C54", ForeignSubResourceDoesNotTakeAKey),
             ("C55", ForeignSubResourceDoesNotTakeAnEditedKey),
+            ("C264", PruningOriginsMakesNoWrapper),
             ("C56", OneForeignUserKeepsTheOwnComment),
             ("C58", NonCanonicalPathKeepsTheKey),
             ("C59", ScriptedResourceKeepsItsWrapper),
@@ -2169,6 +2170,81 @@ public partial class Checks : Node
     // As C54 with B's own box edited before the save, so its value no longer matches its entry and only the id pairs it.
     private static string ForeignSubResourceDoesNotTakeAnEditedKey() =>
         ForeignBoxFailure("foreign-edited", ["F1", "F2"], new Color(0, 1, 0), (text, _) => OwnBoxFailure(text, "0, 1, 0, 1"));
+
+    // C264: a load asks whether each recorded sub-resource is alive without fetching its C# wrapper: a fetch by id holds
+    // no reference, so the finalizer thread can free the object inside it and Godot dies.
+    private static string PruningOriginsMakesNoWrapper()
+    {
+        if (RecordedObjectWrappers() is not { } wrappers)
+        {
+            return "Godot.DisposablesTracker.GodotObjectInstances is missing or has another type";
+        }
+
+        if (RecordedOrigins() is not { } origins)
+        {
+            return "SubResourceOrigins.Origins is missing or has another type";
+        }
+
+        using var next = new Gradient();
+        ulong nextId = next.GetInstanceId();
+        ulong held;
+        using (var holder = new GradientTexture1D())
+        {
+            held = HoldGradient(holder);
+            if (HasObjectWrapper(wrappers, held))
+            {
+                return "setup: the held gradient still has a wrapper";
+            }
+
+            string failure = RecordOriginsAsLoaded(wrappers, origins, held, nextId);
+            if (failure.Length > 0)
+            {
+                return failure;
+            }
+        }
+
+        SubResourceOrigins.RecordAll("res://gc-b.xscn", [(nextId, "b")]);
+        return origins.ContainsKey(held) ? "a load kept the origin of a freed sub-resource" : "";
+    }
+
+    private static ConcurrentDictionary<WeakReference<Godot.GodotObject>, byte>? RecordedObjectWrappers() =>
+        typeof(Godot.GodotObject)
+            .Assembly.GetType("Godot.DisposablesTracker")
+            ?.GetProperty("GodotObjectInstances", BindingFlags.NonPublic | BindingFlags.Static)
+            ?.GetValue(null) as ConcurrentDictionary<WeakReference<Godot.GodotObject>, byte>;
+
+    private static Dictionary<ulong, (string File, string Id)>? RecordedOrigins() =>
+        typeof(SubResourceOrigins).GetField("Origins", BindingFlags.NonPublic | BindingFlags.Static)?.GetValue(null)
+        as Dictionary<ulong, (string File, string Id)>;
+
+    // Only the texture holds the gradient once its wrapper is disposed.
+    private static ulong HoldGradient(GradientTexture1D holder)
+    {
+        using var gradient = new Gradient();
+        ulong held = gradient.GetInstanceId();
+        holder.Gradient = gradient;
+        return held;
+    }
+
+    private static string RecordOriginsAsLoaded(
+        ConcurrentDictionary<WeakReference<Godot.GodotObject>, byte> wrappers,
+        Dictionary<ulong, (string File, string Id)> origins,
+        ulong held,
+        ulong nextId
+    )
+    {
+        SubResourceOrigins.RecordAll("res://gc-a.xscn", [(held, "a")]);
+        SubResourceOrigins.RecordAll("res://gc-b.xscn", [(nextId, "b")]);
+        if (!origins.ContainsKey(held))
+        {
+            return "a load dropped the origin of a live sub-resource";
+        }
+
+        return HasObjectWrapper(wrappers, held) ? "a load made a C# wrapper of a recorded sub-resource to see whether it is alive" : "";
+    }
+
+    private static bool HasObjectWrapper(ConcurrentDictionary<WeakReference<Godot.GodotObject>, byte> wrappers, ulong id) =>
+        wrappers.Keys.Any(w => w.TryGetTarget(out Godot.GodotObject? o) && Godot.GodotObject.IsInstanceValid(o) && o.GetInstanceId() == id);
 
     // A's box on F1 alone goes inline, and an inline resource with an entry's id drops the entry's key; A's box is not B's
     // own, so B's entry keeps its key and its comment, and nothing is dropped.

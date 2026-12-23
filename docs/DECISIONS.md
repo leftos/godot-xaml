@@ -421,6 +421,10 @@ Every `Variant`, `StringName`, `NodePath` and Godot `Array` or `Dictionary` the 
 
 Godot fact (4.7.2): GodotSharp registers each of these in `DisposablesTracker.OtherInstances` under a weak reference and disposes at shutdown only what is still reachable (`modules/mono/glue/GodotSharp/GodotSharp/Core/DisposablesTracker.cs`, `OnGodotShuttingDown`). One a GC has found unreachable is left to its finalizer, and nothing drains the finalizers before `Main::cleanup` (`main/main.cpp`) tears the engine down, so a finalizer that runs late calls into a freed engine and can crash the process, with a native access violation or a `Fatal error.` line and a `*.Finalize()` stack.
 
+Godot fact (4.7.2): C#'s `GodotObject.InstanceFromId`, and `IsInstanceIdValid` through it, build the object's wrapper from a raw pointer with no reference held (`modules/mono/glue/runtime_interop.cpp`, `godotsharp_instance_from_id`). On a ref-counted object the caller does not hold, the finalizer thread can free it inside the call and Godot dies.
+
+So to ask whether such an id is alive, the addon calls Godot's own `is_instance_id_valid` through an `Expression` (`core/variant/variant_utility.cpp`), which makes no wrapper (`SubResourceOrigins`).
+
 Rejected: a shutdown hook that forces a GC and waits for the finalizers. It would add a full GC to every game's exit. Godot's generated dispatch leaves one `StringName` per C# loader per engine `_HandlesType` call, which is Godot's own code and outside the addon's reach; the check `LoadLeavesNothingToTheFinalizer` therefore calls each loader's `_HandlesType` directly.
 
 ## The editor checks fail on engine errors, not warnings
