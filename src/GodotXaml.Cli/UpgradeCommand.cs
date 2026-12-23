@@ -21,9 +21,10 @@ internal static class UpgradeCommand
     private static readonly string[] Extensions = [".xscn", ".xres"];
 
     /// <summary>The command, its project argument and its options.</summary>
+    /// <param name="workingDirectory">The full path of the folder a relative project path is resolved against.</param>
     /// <param name="versions">The Godot versions this run carries, and how it loads one's metadata.</param>
     /// <returns>The command.</returns>
-    internal static Command Create(MetadataVersions versions)
+    internal static Command Create(string workingDirectory, MetadataVersions versions)
     {
         var options = new UpgradeOptions(
             new Argument<string>("project") { Description = "A Godot project's root folder, the one holding project.godot." },
@@ -45,18 +46,18 @@ internal static class UpgradeCommand
         command.Options.Add(options.To);
         command.Options.Add(options.From);
         command.Options.Add(options.Check);
-        command.SetAction(parseResult => Run(parseResult, options, versions));
+        command.SetAction(parseResult => Run(parseResult, options, workingDirectory, versions));
         return command;
     }
 
     // Exit 2 is everything that stops the run before a file is judged: a version the run does not carry, a folder with no
     // project.godot, and a folder or file that cannot be read.
-    private static int Run(ParseResult parseResult, UpgradeOptions options, MetadataVersions versions)
+    private static int Run(ParseResult parseResult, UpgradeOptions options, string workingDirectory, MetadataVersions versions)
     {
         InvocationConfiguration invocation = parseResult.InvocationConfiguration;
         string to = parseResult.GetValue(options.To)!;
         string? from = parseResult.GetValue(options.From);
-        string root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(parseResult.GetValue(options.Project)!));
+        string root = FilePath.ResolveRoot(parseResult.GetValue(options.Project)!, workingDirectory);
         string? usage = UsageError(to, from, versions) ?? ProjectError(root);
         if (usage is not null)
         {
@@ -112,7 +113,7 @@ internal static class UpgradeCommand
         {
             if (Accepted.TryGetKind(path, out XscnDocumentKind kind))
             {
-                files.Add(new InputFile<XscnDocumentKind>(path, kind));
+                files.Add(new InputFile<XscnDocumentKind>(FilePath.OfFull(path), kind));
             }
         }
         return InputFiles.ReadAll(files, error);

@@ -6,7 +6,10 @@ namespace GodotXaml.Cli;
 
 /// <summary>The parts of a run a caller can replace: the folder enumeration, the working directory and the metadata versions.</summary>
 /// <param name="Enumerate">The files directly in a folder.</param>
-/// <param name="WorkingDirectory">The folder the search for <c>godot-xaml.json</c> starts from.</param>
+/// <param name="WorkingDirectory">
+/// The full path of the folder every relative path on the command line is resolved against, and the search for
+/// <c>godot-xaml.json</c> starts from.
+/// </param>
 /// <param name="Versions">The Godot versions the run carries, and how it loads one's metadata.</param>
 internal sealed record CliSeams(Func<string, IEnumerable<string>> Enumerate, string WorkingDirectory, MetadataVersions Versions)
 {
@@ -117,7 +120,7 @@ public static class CliProgram
         root.Subcommands.Add(CheckCommand.Create(seams.Enumerate, seams.WorkingDirectory, seams.Versions));
         root.Subcommands.Add(ConvertCommand.Create(seams.Enumerate, seams.WorkingDirectory, seams.Versions));
         root.Subcommands.Add(FormatCommand.Create(seams.Enumerate, seams.WorkingDirectory, seams.Versions));
-        root.Subcommands.Add(UpgradeCommand.Create(seams.Versions));
+        root.Subcommands.Add(UpgradeCommand.Create(seams.WorkingDirectory, seams.Versions));
         return root;
     }
 }

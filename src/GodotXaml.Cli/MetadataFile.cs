@@ -22,7 +22,6 @@ internal sealed class MetadataChoice
 {
     private readonly MetadataVersions versions;
     private readonly GodotMetadata? given;
-    private readonly string workingDirectory;
     private readonly TextWriter output;
     private readonly Dictionary<string, GodotMetadata> loaded = new(StringComparer.Ordinal);
     private readonly HashSet<string> warned = new(StringComparer.Ordinal);
@@ -31,18 +30,17 @@ internal sealed class MetadataChoice
     private readonly HashSet<string> warnedProjects = new(InputFiles.PathComparer);
     private GodotMetadata? newest;
 
-    private MetadataChoice(MetadataVersions versions, GodotMetadata? given, string workingDirectory, TextWriter output)
+    private MetadataChoice(MetadataVersions versions, GodotMetadata? given, TextWriter output)
     {
         this.versions = versions;
         this.given = given;
-        this.workingDirectory = workingDirectory;
         this.output = output;
     }
 
     /// <summary>The choice a run makes: the given metadata file, else the versions the run carries.</summary>
     /// <param name="givenPath">The <c>--metadata</c> file, or null to choose each file's metadata by its marker.</param>
     /// <param name="versions">The versions the run carries, and their loader.</param>
-    /// <param name="workingDirectory">The folder a relative path is resolved against before its project is found.</param>
+    /// <param name="workingDirectory">The full path of the folder a relative <paramref name="givenPath"/> is resolved against.</param>
     /// <param name="error">Where a metadata file that cannot be loaded is reported, naming the path and the reason.</param>
     /// <param name="output">Where a choice's warning and a write's refusal go.</param>
     /// <returns>The choice, or null when the given metadata file could not be loaded.</returns>
@@ -50,10 +48,10 @@ internal sealed class MetadataChoice
     {
         if (givenPath is null)
         {
-            return new MetadataChoice(versions, null, workingDirectory, output);
+            return new MetadataChoice(versions, null, output);
         }
-        GodotMetadata? given = ReadFile(givenPath, error);
-        return given is null ? null : new MetadataChoice(versions, given, workingDirectory, output);
+        GodotMetadata? given = ReadFile(FilePath.Resolve(givenPath, workingDirectory), error);
+        return given is null ? null : new MetadataChoice(versions, given, output);
     }
 
     /// <summary>The newest version a set of carried versions names, by <see cref="System.Version"/>.</summary>
@@ -65,10 +63,10 @@ internal sealed class MetadataChoice
             : GodotMetadata.NewestVersion(carriedVersions);
 
     /// <summary>The metadata a file's text is read with.</summary>
-    /// <param name="path">The path the output prints.</param>
+    /// <param name="path">The file, whose project is looked up by its full path.</param>
     /// <param name="text">The file's text.</param>
     /// <returns>The metadata, and the number of warning lines the choice printed for this file.</returns>
-    internal (GodotMetadata Metadata, int Warnings) Of(string path, string text)
+    internal (GodotMetadata Metadata, int Warnings) Of(FilePath path, string text)
     {
         if (given is not null)
         {
@@ -88,7 +86,7 @@ internal sealed class MetadataChoice
         {
             return (used, projectWarnings);
         }
-        output.WriteLine($"{path}: warning {CliCodes.MarkerNotCarried}: {XscnMarker.NotCarried(marker, used.Version)}");
+        output.WriteLine($"{path.Printed}: warning {CliCodes.MarkerNotCarried}: {XscnMarker.NotCarried(marker, used.Version)}");
         return (used, projectWarnings + 1);
     }
 
@@ -97,15 +95,15 @@ internal sealed class MetadataChoice
     /// version its project names when the run carries it, else the newest version the run carries. Nothing is read from the
     /// text, so a <c>.tscn</c> or <c>.tres</c> source is not parsed as XML to find a marker it cannot have.
     /// </summary>
-    /// <param name="path">The path whose project decides the version, and which the output prints.</param>
+    /// <param name="path">The file whose project decides the version.</param>
     /// <returns>The metadata, and the number of warning lines the choice printed for this file.</returns>
-    internal (GodotMetadata Metadata, int Warnings) Unmarked(string path) => given is not null ? (given, 0) : UnmarkedFor(path);
+    internal (GodotMetadata Metadata, int Warnings) Unmarked(FilePath path) => given is not null ? (given, 0) : UnmarkedFor(path);
 
     /// <summary>Whether a file's text may be written: not when its marker names a version the run does not carry.</summary>
-    /// <param name="path">The path the output prints.</param>
+    /// <param name="path">The file, whose project is looked up by its full path.</param>
     /// <param name="text">The file's text.</param>
     /// <returns>Whether the file may be written; when it may not, the refusal is printed.</returns>
-    internal bool CanWrite(string path, string text)
+    internal bool CanWrite(FilePath path, string text)
     {
         if (given is not null)
         {
@@ -117,16 +115,16 @@ internal sealed class MetadataChoice
             return true;
         }
         string used = UnmarkedFor(path).Metadata.Version;
-        output.WriteLine($"{path}: error {CliCodes.MarkerNotWritten}: {XscnMarker.NotWritten(marker, used)}");
+        output.WriteLine($"{path.Printed}: error {CliCodes.MarkerNotWritten}: {XscnMarker.NotWritten(marker, used)}");
         return false;
     }
 
     // The metadata an unmarked file is read with, and the number of warning lines this call printed for its project: one
     // warning per project per run, for a project naming a version the run does not carry or whose project.godot cannot be
     // read.
-    private (GodotMetadata Metadata, int Warnings) UnmarkedFor(string path)
+    private (GodotMetadata Metadata, int Warnings) UnmarkedFor(FilePath path)
     {
-        if (ProjectRootOf(path) is not { } root)
+        if (ProjectRootOf(path.Full) is not { } root)
         {
             return (NewestMetadata(), 0);
         }
@@ -151,9 +149,8 @@ internal sealed class MetadataChoice
             : $"Godot {project.Named} has no bundled metadata; reading its unmarked files with {newest}";
 
     // The nearest project.godot at or above a file, or null when no folder above it holds one.
-    private string? ProjectRootOf(string path)
+    private string? ProjectRootOf(string fullPath)
     {
-        string fullPath = Path.GetFullPath(path, workingDirectory);
         if (!projectRoots.TryGetValue(fullPath, out string? root))
         {
             root = GodotProject.Find(fullPath);
@@ -208,48 +205,48 @@ internal sealed class MetadataChoice
     }
 
     /// <summary>Loads a metadata file, reporting why it could not be loaded.</summary>
-    /// <param name="path">The metadata file's path.</param>
+    /// <param name="file">The metadata file.</param>
     /// <param name="error">Where a failure is reported, naming the path and the reason.</param>
     /// <returns>The metadata, or null when it could not be loaded.</returns>
-    internal static GodotMetadata? ReadFile(string path, TextWriter error)
+    internal static GodotMetadata? ReadFile(FilePath file, TextWriter error)
     {
-        if (Directory.Exists(path))
+        if (Directory.Exists(file.Full))
         {
-            error.WriteLine($"{path}: is a folder, not a metadata file.");
+            error.WriteLine($"{file.Printed}: is a folder, not a metadata file.");
             return null;
         }
         try
         {
-            return GodotMetadata.Load(path);
+            using FileStream stream = File.OpenRead(file.Full);
+            return GodotMetadata.Load(stream);
         }
         catch (FileNotFoundException)
         {
-            error.WriteLine($"{path}: no such file or folder.");
+            error.WriteLine($"{file.Printed}: no such file or folder.");
         }
         catch (DirectoryNotFoundException)
         {
-            error.WriteLine($"{path}: no such file or folder.");
+            error.WriteLine($"{file.Printed}: no such file or folder.");
         }
         catch (InvalidDataException exception)
         {
-            // The loader's own message already starts with the path.
-            error.WriteLine(exception.Message);
+            error.WriteLine($"{file.Printed}: {exception.Message}");
         }
         catch (IOException)
         {
-            error.WriteLine($"{path}: cannot be read.");
+            error.WriteLine($"{file.Printed}: cannot be read.");
         }
         catch (UnauthorizedAccessException)
         {
-            error.WriteLine($"{path}: access denied.");
+            error.WriteLine($"{file.Printed}: access denied.");
         }
         catch (ArgumentException exception)
         {
-            error.WriteLine($"{path}: {exception.Message}");
+            error.WriteLine($"{file.Printed}: {exception.Message}");
         }
         catch (NotSupportedException exception)
         {
-            error.WriteLine($"{path}: {exception.Message}");
+            error.WriteLine($"{file.Printed}: {exception.Message}");
         }
         return null;
     }

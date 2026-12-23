@@ -465,6 +465,165 @@ public sealed partial class CliProgramTests
     }
 
     [Fact]
+    public void CheckResolvesARelativePathAgainstTheWorkingDirectory()
+    {
+        Write("a.xscn", "<Control Name=\"Root\" />");
+
+        RunResult run = RunIn(folder, "check", "a.xscn");
+
+        Assert.Equal("", run.Error);
+        Assert.Equal(["1 file(s) checked, 0 error(s), 0 warning(s)"], run.Lines);
+        Assert.Equal(0, run.ExitCode);
+    }
+
+    [Fact]
+    public void AProjectIsFoundFromTheFullPathNotThePrintedOne()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Skip("only Windows drops a trailing space from a path");
+        }
+        string project = Write("sub/deep/project.godot", ProjectNaming(Unknown));
+        Write("sub/deep/a.xscn", "<Control Name=\"Root\" />");
+
+        // Windows opens sub for "sub ", while the printed "sub \deep\a.xscn" names a folder that does not exist.
+        RunResult run = RunIn(folder, "check", "sub ");
+
+        Assert.Equal("", run.Error);
+        Assert.Equal(2, run.Lines.Length);
+        Assert.StartsWith($"{project}: warning GXT0009: ", run.Lines[0], StringComparison.Ordinal);
+        Assert.Equal("1 file(s) checked, 0 error(s), 1 warning(s)", run.Lines[1]);
+        Assert.Equal(0, run.ExitCode);
+    }
+
+    [Fact]
+    public void AChildOfABareDriveIsPrintedWithNoSeparator()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Skip("a drive is Windows' own");
+        }
+        var drive = new FilePath("X:", @"X:\work");
+
+        FilePath checks = drive.Child(@"X:\work\checks");
+
+        Assert.Equal(new FilePath("X:checks", @"X:\work\checks"), checks);
+        Assert.Equal(@"X:checks\broken.xscn", checks.Child(@"X:\work\checks\broken.xscn").Printed);
+    }
+
+    [Fact]
+    public void AChildIsPrintedUnderItsFolderAsTyped()
+    {
+        char separator = Path.DirectorySeparatorChar;
+        string full = Path.Combine(folder, "sub");
+        string child = Path.Combine(full, "a.xscn");
+
+        Assert.Equal(new FilePath($"sub{separator}a.xscn", child), new FilePath("sub", full).Child(child));
+        Assert.Equal(new FilePath("sub/a.xscn", child), new FilePath("sub/", full).Child(child));
+        Assert.Equal(new FilePath($".{separator}a.xscn", child), new FilePath(".", full).Child(child));
+        Assert.Equal(new FilePath(child, child), FilePath.OfFull(full).Child(child));
+    }
+
+    [Fact]
+    public void AReadErrorPrintsTheRelativePathAsTyped()
+    {
+        WriteBytes("sub/bad.xscn", [0xFF, 0xFE, 0x3C, 0x00]);
+        string typed = Path.Combine("sub", "bad.xscn");
+
+        RunResult run = RunIn(folder, "check", typed);
+
+        Assert.Equal([$"{typed}: not UTF-8 text."], run.ErrorLines);
+        Assert.Equal("", run.Output);
+        Assert.Equal(2, run.ExitCode);
+    }
+
+    [Fact]
+    public void ConvertResolvesARelativePathAgainstTheWorkingDirectory()
+    {
+        Write("project.godot", "");
+        Write("main.tscn", ButtonScene);
+
+        RunResult run = RunIn(folder, "convert", "main.tscn");
+
+        Assert.Equal("", run.Error);
+        Assert.Equal(["main.tscn -> main.xscn", "1 converted, 0 refused, 0 error(s), 0 warning(s)"], run.Lines);
+        Assert.Equal(0, run.ExitCode);
+        Assert.True(File.Exists(Path.Combine(folder, "main.xscn")));
+    }
+
+    [Fact]
+    public void FormatResolvesARelativeFolderAgainstTheWorkingDirectory()
+    {
+        string file = Write("sub/a.xscn", "<Control   Name=\"Root\"/>");
+        string before = File.ReadAllText(file);
+
+        RunResult run = RunIn(folder, "format", "sub");
+
+        Assert.Equal("", run.Error);
+        Assert.Equal([$"formatted {Path.Combine("sub", "a.xscn")}", "1 of 1 file(s) changed"], run.Lines);
+        Assert.Equal(0, run.ExitCode);
+        Assert.NotEqual(before, File.ReadAllText(file));
+    }
+
+    [Fact]
+    public void ProjectRootResolvesAgainstTheWorkingDirectory()
+    {
+        Write("project/project.godot", "");
+        Write("project/main.tscn", ButtonScene);
+
+        RunResult run = RunIn(folder, "convert", "--project", "project");
+
+        Assert.Equal("", run.Error);
+        Assert.Equal(0, run.ExitCode);
+        Assert.True(File.Exists(Path.Combine(folder, "project", "main.xscn")));
+    }
+
+    [Fact]
+    public void UpgradeResolvesARelativeProjectAgainstTheWorkingDirectory()
+    {
+        Write("project/project.godot", "");
+        string file = Write("project/main.xscn", "<Control Name=\"Root\" />");
+
+        RunResult run = RunIn(folder, "upgrade", "--from", "4.7", "--to", "4.8", "project");
+
+        Assert.Equal("", run.Error);
+        Assert.Equal([$"{file}: upgraded", "1 of 1 file(s) upgraded, 0 warning(s)"], run.Lines[1..]);
+        Assert.Equal(0, run.ExitCode);
+        Assert.Contains("x:Godot=\"4.8\"", File.ReadAllText(file), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ARelativeMetadataFileResolvesAgainstTheWorkingDirectory()
+    {
+        string file = Write("clean.xscn", "<Control Name=\"Root\" />");
+        Write("small.json", "{\"version\": \"4.7\", \"godot\": \"4.7\", \"globalEnums\": {}, \"classes\": {}}");
+
+        RunResult run = RunIn(folder, "check", file, "--metadata", "small.json");
+
+        Assert.Equal("", run.Error);
+        Assert.Equal(2, run.Lines.Length);
+        Assert.Contains("warning GX0107", run.Lines[0], StringComparison.Ordinal);
+        Assert.Equal(0, run.ExitCode);
+    }
+
+    [Fact]
+    public void BackWithNoProjectSeedsFromTheResolvedOutput()
+    {
+        Write("godot-xaml.json", "{}");
+        string xresText = XresOf(GradientTexture);
+        string tres = Path.ChangeExtension(Write("grad.xres", xresText), ".tres");
+
+        RunResult run = RunIn(folder, "convert", "grad.xres");
+
+        Assert.Equal("", run.Error);
+        Assert.Equal(0, run.ExitCode);
+        Assert.Equal(
+            TresOf(xresText, new ConversionOptions { Seed = ConvertCommand.SeedOf(Path.GetFullPath(tres)) }, XscnDocumentKind.Resource),
+            File.ReadAllText(tres)
+        );
+    }
+
+    [Fact]
     public void SeedOfHashesTheKeyAsGiven()
     {
         // FNV-1a 64 over the UTF-8 of the key, worked out by hand; the key is not resolved against the disk.

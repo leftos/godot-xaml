@@ -13,7 +13,7 @@ internal static class FormatCommand
 
     /// <summary>The command, its paths argument and its options.</summary>
     /// <param name="enumerate">The files directly in a folder.</param>
-    /// <param name="workingDirectory">The folder a relative path is resolved against before its project is found.</param>
+    /// <param name="workingDirectory">The full path of the folder a relative path, <c>--metadata</c>'s included, is resolved against.</param>
     /// <param name="versions">The Godot versions this run carries, and how it loads one's metadata.</param>
     /// <returns>The command.</returns>
     internal static Command Create(Func<string, IEnumerable<string>> enumerate, string workingDirectory, MetadataVersions versions)
@@ -28,7 +28,13 @@ internal static class FormatCommand
         command.SetAction(parseResult =>
         {
             InvocationConfiguration invocation = parseResult.InvocationConfiguration;
-            List<InputFile<XscnDocumentKind>>? files = InputFiles.Collect(parseResult.GetValue(paths) ?? [], Accepted, invocation.Error, enumerate);
+            List<InputFile<XscnDocumentKind>>? files = InputFiles.Collect(
+                parseResult.GetValue(paths) ?? [],
+                Accepted,
+                invocation.Error,
+                enumerate,
+                workingDirectory
+            );
             if (files is null)
             {
                 return 2;
@@ -96,7 +102,7 @@ internal static class FormatCommand
             invocation.Output.WriteLine($"{file.Path}: not canonical");
             return FileOutcome.Changed;
         }
-        if (!InputFiles.TryWrite(file.Path, canonical, invocation.Error))
+        if (!InputFiles.TryWrite(file.Location, canonical, invocation.Error))
         {
             return FileOutcome.WriteFailed;
         }
@@ -108,14 +114,14 @@ internal static class FormatCommand
     // every problem is printed.
     private static string? CanonicalOf(InputFile<XscnDocumentKind> file, string text, MetadataChoice choice, TextWriter output)
     {
-        GodotMetadata metadata = choice.Of(file.Path, text).Metadata;
+        GodotMetadata metadata = choice.Of(file.Location, text).Metadata;
         XscnParseResult result = XscnParser.Parse(text, file.Kind, metadata);
         LineMap map = new(text);
         foreach (XscnDiagnostic diagnostic in result.Diagnostics)
         {
             output.WriteLine(CheckCommand.Format(file.Path, map, diagnostic));
         }
-        if (result.HasErrors || !choice.CanWrite(file.Path, text))
+        if (result.HasErrors || !choice.CanWrite(file.Location, text))
         {
             return null;
         }

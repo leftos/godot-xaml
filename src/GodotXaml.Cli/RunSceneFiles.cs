@@ -20,26 +20,26 @@ internal sealed class RunSceneFiles : ISceneFiles
     private readonly Dictionary<string, SceneFile?> disk = new(InputFiles.PathComparer);
 
     /// <summary>Makes the reader over a run's sources, none of them yet standing in for its output.</summary>
-    /// <param name="sources">Each source's path and its text.</param>
+    /// <param name="sources">Each source's full path and its text.</param>
     public RunSceneFiles(IEnumerable<(string Path, string Text)> sources)
     {
         foreach ((string path, string text) in sources)
         {
-            var file = new SceneFile(Path.GetFullPath(path), text);
+            var file = new SceneFile(path, text);
             bySource.TryAdd(file.Key, file);
         }
     }
 
     /// <summary>Sets the sources whose outputs the run writes, each of which then stands in for its output.</summary>
-    /// <param name="converted">Each such source's path and the path of its output.</param>
+    /// <param name="converted">Each such source's full path and the full path of its output.</param>
     public void Converting(IEnumerable<(string Path, string Output)> converted)
     {
         byOutput.Clear();
         foreach ((string path, string output) in converted)
         {
-            if (bySource.TryGetValue(Path.GetFullPath(path), out SceneFile? file))
+            if (bySource.TryGetValue(path, out SceneFile? file))
             {
-                byOutput.TryAdd(Path.GetFullPath(output), file);
+                byOutput.TryAdd(output, file);
             }
         }
     }

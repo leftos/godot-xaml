@@ -5,11 +5,73 @@ using GodotXaml.Core.Xscn;
 
 namespace GodotXaml.Cli;
 
-/// <summary>A file a command works on: the path the output prints, and what its extension tells the command.</summary>
+/// <summary>A path in the two forms a run needs: as the output prints it, and as the disk is asked for it.</summary>
+/// <param name="Printed">The path the output prints: as typed, or derived from a typed one.</param>
+/// <param name="Full">The full path, which every disk access and every comparison of two files uses.</param>
+internal sealed record FilePath(string Printed, string Full)
+{
+    /// <summary>A path the output prints in full.</summary>
+    /// <param name="full">The full path.</param>
+    /// <returns>The path.</returns>
+    internal static FilePath OfFull(string full) => new(full, full);
+
+    /// <summary>A typed path, resolved against the run's working directory and printed as typed.</summary>
+    /// <param name="path">The path as typed.</param>
+    /// <param name="workingDirectory">The full path a relative one is resolved against.</param>
+    /// <returns>The path.</returns>
+    /// <exception cref="ArgumentException">The path is empty.</exception>
+    internal static FilePath Resolve(string path, string workingDirectory) =>
+        // The two-argument GetFullPath answers the working directory itself for an empty path.
+        IsEmpty(path)
+            ? throw new ArgumentException("The path is empty.", nameof(path))
+            : new FilePath(path, Path.GetFullPath(path, workingDirectory));
+
+    /// <summary>A typed project root as a full path with no trailing separator.</summary>
+    /// <param name="path">The path as typed.</param>
+    /// <param name="workingDirectory">The full path a relative one is resolved against.</param>
+    /// <returns>The root's full path.</returns>
+    internal static string ResolveRoot(string path, string workingDirectory) =>
+        Path.TrimEndingDirectorySeparator(Resolve(path, workingDirectory).Full);
+
+    /// <summary>Whether a typed path names nothing: no text, or on Windows only spaces.</summary>
+    /// <param name="path">The path as typed.</param>
+    /// <returns>Whether it is empty.</returns>
+    internal static bool IsEmpty(string path) => (OperatingSystem.IsWindows() ? path.Trim(' ') : path).Length == 0;
+
+    /// <summary>An entry directly in this folder, printed under the folder as this path prints it.</summary>
+    /// <param name="full">The entry's full path.</param>
+    /// <returns>The entry's path.</returns>
+    internal FilePath Child(string full)
+    {
+        string name = Path.GetFileName(full);
+        // "X:" is the drive's current folder and "X:\" its root, so a separator would name another file.
+        bool isBareDrive = OperatingSystem.IsWindows() && Printed.EndsWith(':');
+        return new FilePath(isBareDrive ? Printed + name : Path.Join(Printed, name), full);
+    }
+
+    /// <summary>The path with another extension.</summary>
+    /// <param name="extension">The extension, with its leading dot.</param>
+    /// <returns>The path.</returns>
+    internal FilePath WithExtension(string extension) => new(Path.ChangeExtension(Printed, extension), Path.ChangeExtension(Full, extension));
+
+    /// <summary>The path with a text added at its end.</summary>
+    /// <param name="suffix">The text.</param>
+    /// <returns>The path.</returns>
+    internal FilePath WithSuffix(string suffix) => new(Printed + suffix, Full + suffix);
+}
+
+/// <summary>A file a command works on: where it is, and what its extension tells the command.</summary>
 /// <typeparam name="T">What the command reads from the extension.</typeparam>
-/// <param name="Path">The path the output prints: the given path, or the path the enumeration found under it.</param>
+/// <param name="Location">The given path, or the path the enumeration found under it.</param>
 /// <param name="Kind">What the extension maps to.</param>
-internal sealed record InputFile<T>(string Path, T Kind);
+internal sealed record InputFile<T>(FilePath Location, T Kind)
+{
+    /// <summary>The path the output prints.</summary>
+    internal string Path => Location.Printed;
+
+    /// <summary>The full path, which disk access and identity use.</summary>
+    internal string FullPath => Location.Full;
+}
 
 /// <summary>The extensions a command accepts, matched case-insensitively, and the refusal printed for any other file.</summary>
 /// <typeparam name="T">What each extension maps to.</typeparam>
@@ -53,19 +115,22 @@ internal static class InputFiles
     /// <param name="accepted">The extensions the command works on.</param>
     /// <param name="error">Where a path that cannot be used is reported.</param>
     /// <param name="enumerate">The files directly in a folder.</param>
+    /// <param name="workingDirectory">The full path of the folder a relative path is resolved against.</param>
     /// <returns>Every file to work on, or null when a path cannot be used.</returns>
     internal static List<InputFile<T>>? Collect<T>(
         string[] givenPaths,
         AcceptedFiles<T> accepted,
         TextWriter error,
-        Func<string, IEnumerable<string>> enumerate
+        Func<string, IEnumerable<string>> enumerate,
+        string workingDirectory
     )
         where T : notnull
     {
+        var search = new Search<T>(accepted, error, enumerate, workingDirectory);
         List<InputFile<T>> files = [];
         foreach (string given in givenPaths)
         {
-            if (!Add(given, accepted, files, error, enumerate))
+            if (!Add(given, search, files))
             {
                 return null;
             }
@@ -83,7 +148,7 @@ internal static class InputFiles
         List<(InputFile<T> File, string Text)> read = [];
         foreach (InputFile<T> file in files)
         {
-            string? text = SourceText.Read(file.Path, error);
+            string? text = SourceText.Read(file.Location, error);
             if (text is null)
             {
                 return null;
@@ -94,46 +159,47 @@ internal static class InputFiles
     }
 
     /// <summary>Writes a file as UTF-8 without a byte order mark, reporting why it could not be written.</summary>
-    /// <param name="path">The path the output prints.</param>
+    /// <param name="path">The file.</param>
     /// <param name="text">The text.</param>
     /// <param name="error">Where a failure is reported.</param>
     /// <returns>Whether the file was written.</returns>
-    internal static bool TryWrite(string path, string text, TextWriter error) =>
+    internal static bool TryWrite(FilePath path, string text, TextWriter error) =>
         TryWrite(path, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false).GetBytes(text), error);
 
     /// <summary>Writes a file's bytes, reporting why it could not be written.</summary>
-    /// <param name="path">The path the output prints.</param>
+    /// <param name="path">The file.</param>
     /// <param name="bytes">The bytes.</param>
     /// <param name="error">Where a failure is reported.</param>
     /// <returns>Whether the file was written.</returns>
-    internal static bool TryWrite(string path, byte[] bytes, TextWriter error)
+    internal static bool TryWrite(FilePath path, byte[] bytes, TextWriter error)
     {
         // The bytes go to a temporary file beside the target first, so a failure never leaves the target half written.
         // A symlink is written through to its final target, so the link stays a link. A hard link is split by the move:
         // .NET has no portable way to detect one.
-        string? temporary = null;
+        FilePath? temporary = null;
         bool moved = false;
         try
         {
             // ResolveLinkTarget throws for a path that does not exist yet, so it is asked only of a link.
-            var info = new FileInfo(path);
-            string target = info.LinkTarget is null ? path : info.ResolveLinkTarget(returnFinalTarget: true)?.FullName ?? path;
-            temporary = $"{target}.godot-xaml-{Guid.NewGuid():N}.tmp";
-            File.WriteAllBytes(temporary, bytes);
-            File.Move(temporary, target, overwrite: true);
+            var info = new FileInfo(path.Full);
+            string? linked = info.LinkTarget is null ? null : info.ResolveLinkTarget(returnFinalTarget: true)?.FullName;
+            FilePath target = linked is null ? path : FilePath.OfFull(linked);
+            temporary = target.WithSuffix($".godot-xaml-{Guid.NewGuid():N}.tmp");
+            File.WriteAllBytes(temporary.Full, bytes);
+            File.Move(temporary.Full, target.Full, overwrite: true);
             moved = true;
         }
         catch (IOException)
         {
-            error.WriteLine($"{path}: cannot be written.");
+            error.WriteLine($"{path.Printed}: cannot be written.");
         }
         catch (UnauthorizedAccessException)
         {
-            error.WriteLine($"{path}: access denied.");
+            error.WriteLine($"{path.Printed}: access denied.");
         }
         finally
         {
-            if (!moved && temporary is not null && File.Exists(temporary))
+            if (!moved && temporary is not null && File.Exists(temporary.Full))
             {
                 TryDelete(temporary, error);
             }
@@ -165,23 +231,23 @@ internal static class InputFiles
     }
 
     /// <summary>Deletes a file, reporting why it could not be deleted.</summary>
-    /// <param name="path">The path the output prints.</param>
+    /// <param name="path">The file.</param>
     /// <param name="error">Where a failure is reported.</param>
     /// <returns>Whether the file is gone.</returns>
-    internal static bool TryDelete(string path, TextWriter error)
+    internal static bool TryDelete(FilePath path, TextWriter error)
     {
         try
         {
-            File.Delete(path);
+            File.Delete(path.Full);
             return true;
         }
         catch (IOException)
         {
-            error.WriteLine($"{path}: cannot be deleted.");
+            error.WriteLine($"{path.Printed}: cannot be deleted.");
         }
         catch (UnauthorizedAccessException)
         {
-            error.WriteLine($"{path}: access denied.");
+            error.WriteLine($"{path.Printed}: access denied.");
         }
         return false;
     }
@@ -196,7 +262,7 @@ internal static class InputFiles
         List<InputFile<T>> distinct = [];
         foreach (InputFile<T> file in files)
         {
-            if (seen.Add(Path.GetFullPath(file.Path)))
+            if (seen.Add(file.FullPath))
             {
                 distinct.Add(file);
             }
@@ -204,60 +270,49 @@ internal static class InputFiles
         return distinct;
     }
 
-    private static bool Add<T>(
-        string given,
-        AcceptedFiles<T> accepted,
-        List<InputFile<T>> files,
-        TextWriter error,
-        Func<string, IEnumerable<string>> enumerate
-    )
+    private static bool Add<T>(string given, Search<T> search, List<InputFile<T>> files)
         where T : notnull
     {
-        if (Directory.Exists(given))
+        FilePath? path = FilePath.IsEmpty(given) ? null : FilePath.Resolve(given, search.WorkingDirectory);
+        if (path is not null && Directory.Exists(path.Full))
         {
-            return TryAddFolder(given, accepted, files, error, enumerate);
+            return TryAddFolder(path, search, files);
         }
-        if (!File.Exists(given))
+        if (path is null || !File.Exists(path.Full))
         {
-            error.WriteLine($"{given}: no such file or folder.");
+            search.Error.WriteLine($"{given}: no such file or folder.");
             return false;
         }
-        if (!accepted.TryGetKind(given, out T? kind))
+        if (!search.Accepted.TryGetKind(given, out T? kind))
         {
-            error.WriteLine($"{given}: {accepted.Refusal}");
+            search.Error.WriteLine($"{given}: {search.Accepted.Refusal}");
             return false;
         }
-        files.Add(new InputFile<T>(given, kind));
+        files.Add(new InputFile<T>(path, kind));
         return true;
     }
 
-    private static bool TryAddFolder<T>(
-        string folder,
-        AcceptedFiles<T> accepted,
-        List<InputFile<T>> files,
-        TextWriter error,
-        Func<string, IEnumerable<string>> enumerate
-    )
+    private static bool TryAddFolder<T>(FilePath folder, Search<T> search, List<InputFile<T>> files)
         where T : notnull
     {
-        List<string> found = [];
-        if (!Walk(folder, found, error, enumerate))
+        List<FilePath> found = [];
+        if (!Walk(folder, found, search.Error, search.Enumerate))
         {
             return false;
         }
-        files.AddRange(Ordered(folder, found, accepted));
+        files.AddRange(Ordered(folder, found, search.Accepted));
         return true;
     }
 
     // One folder at a time, so a failure names the folder it concerns rather than the one the walk started from.
-    private static bool Walk(string folder, List<string> found, TextWriter error, Func<string, IEnumerable<string>> enumerate)
+    private static bool Walk(FilePath folder, List<FilePath> found, TextWriter error, Func<string, IEnumerable<string>> enumerate)
     {
         try
         {
-            found.AddRange(enumerate(folder));
-            foreach (string subfolder in Directory.EnumerateDirectories(folder))
+            found.AddRange(enumerate(folder.Full).Select(folder.Child));
+            foreach (string subfolder in Directory.EnumerateDirectories(folder.Full))
             {
-                if (!Walk(subfolder, found, error, enumerate))
+                if (!Walk(folder.Child(subfolder), found, error, enumerate))
                 {
                     return false;
                 }
@@ -265,31 +320,36 @@ internal static class InputFiles
         }
         catch (UnauthorizedAccessException)
         {
-            error.WriteLine($"{folder}: access denied.");
+            error.WriteLine($"{folder.Printed}: access denied.");
             return false;
         }
         catch (IOException)
         {
-            error.WriteLine($"{folder}: cannot be read.");
+            error.WriteLine($"{folder.Printed}: cannot be read.");
             return false;
         }
         return true;
     }
 
     // The order is the same on every OS: the path under the folder, with '/' as the separator, compared ordinal.
-    private static IEnumerable<InputFile<T>> Ordered<T>(string folder, List<string> found, AcceptedFiles<T> accepted)
+    private static IEnumerable<InputFile<T>> Ordered<T>(FilePath folder, List<FilePath> found, AcceptedFiles<T> accepted)
         where T : notnull
     {
         List<InputFile<T>> candidates = [];
-        foreach (string path in found)
+        foreach (FilePath path in found)
         {
-            if (accepted.TryGetKind(path, out T? kind))
+            if (accepted.TryGetKind(path.Printed, out T? kind))
             {
                 candidates.Add(new InputFile<T>(path, kind));
             }
         }
-        return candidates.OrderBy(candidate => RelativeKey(folder, candidate.Path), StringComparer.Ordinal);
+        return candidates.OrderBy(candidate => RelativeKey(folder.Full, candidate.FullPath), StringComparer.Ordinal);
     }
 
     private static string RelativeKey(string folder, string path) => Path.GetRelativePath(folder, path).Replace('\\', '/');
+
+    // What a run looks for and how: the extensions, where a problem goes, the files directly in a folder, and the folder a
+    // relative path is resolved against.
+    private sealed record Search<T>(AcceptedFiles<T> Accepted, TextWriter Error, Func<string, IEnumerable<string>> Enumerate, string WorkingDirectory)
+        where T : notnull;
 }

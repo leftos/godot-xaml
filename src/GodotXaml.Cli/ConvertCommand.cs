@@ -49,7 +49,9 @@ internal static class ConvertCommand
 
     /// <summary>The command, its paths argument and its options.</summary>
     /// <param name="enumerate">The files directly in a folder.</param>
-    /// <param name="workingDirectory">The folder the search for <c>godot-xaml.json</c> starts from.</param>
+    /// <param name="workingDirectory">
+    /// The full path of the folder a relative path is resolved against and the search for <c>godot-xaml.json</c> starts from.
+    /// </param>
     /// <param name="versions">The Godot versions this run carries, and how it loads one's metadata.</param>
     /// <returns>The command.</returns>
     internal static Command Create(Func<string, IEnumerable<string>> enumerate, string workingDirectory, MetadataVersions versions)
@@ -90,7 +92,9 @@ internal static class ConvertCommand
         InvocationConfiguration invocation = parseResult.InvocationConfiguration;
         string? root = parseResult.GetValue(options.Project);
         string[] paths = parseResult.GetValue(options.Paths) ?? [];
-        string? usage = root is null ? RootlessUsageError(parseResult, options, paths.Length > 0) : ProjectUsageError(root, paths.Length > 0);
+        string? usage = root is null
+            ? RootlessUsageError(parseResult, options, paths.Length > 0)
+            : ProjectUsageError(root, paths.Length > 0, workingDirectory);
         if (usage is not null)
         {
             invocation.Error.WriteLine(usage);
@@ -98,14 +102,16 @@ internal static class ConvertCommand
         }
         ProjectSettings? project = root is null
             ? null
-            : new ProjectSettings(FullRoot(root), parseResult.GetValue(options.NoBackup), parseResult.GetValue(options.Back));
+            : new ProjectSettings(
+                FilePath.ResolveRoot(root, workingDirectory),
+                parseResult.GetValue(options.NoBackup),
+                parseResult.GetValue(options.Back)
+            );
         List<InputFile<ConvertSource>>? files = project is null
-            ? InputFiles.Collect(paths, Accepted, invocation.Error, enumerate)
+            ? InputFiles.Collect(paths, Accepted, invocation.Error, enumerate, workingDirectory)
             : ProjectSources(project.Root, project.Back, invocation.Output, invocation.Error);
         return files is null ? 2 : LoadAndConvert(parseResult, options, files, project, workingDirectory, versions);
     }
-
-    private static string FullRoot(string root) => Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
 
     private static int LoadAndConvert(
         ParseResult parseResult,
@@ -143,13 +149,14 @@ internal static class ConvertCommand
         return parseResult.GetValue(options.NoBackup) ? "--nobackup needs --project." : null;
     }
 
-    private static string? ProjectUsageError(string root, bool hasPaths)
+    private static string? ProjectUsageError(string root, bool hasPaths, string workingDirectory)
     {
         if (hasPaths)
         {
             return "--project takes no paths.";
         }
-        return File.Exists(Path.Combine(root, "project.godot")) ? null : $"{FullRoot(root)}: no project.godot in this folder.";
+        string fullRoot = FilePath.ResolveRoot(root, workingDirectory);
+        return File.Exists(Path.Combine(fullRoot, "project.godot")) ? null : $"{fullRoot}: no project.godot in this folder.";
     }
 
     // Every scene and resource of the direction under the root, addons/ left out with the folders Godot leaves out, and
@@ -167,7 +174,7 @@ internal static class ConvertCommand
         {
             if (Accepted.TryGetKind(path, out ConvertSource? kind))
             {
-                files.Add(new InputFile<ConvertSource>(path, kind));
+                files.Add(new InputFile<ConvertSource>(FilePath.OfFull(path), kind));
             }
         }
         return files;
@@ -216,14 +223,9 @@ internal static class ConvertCommand
 
     // The key an output's new ids are seeded from: the source's res:// path in its on-disk casing with the output's
     // extension, so one project converts to the same ids wherever it is checked out. A source with no project.godot
-    // above it has no res:// path, so its output's full path stands in.
-    private static string SeedKeyOf(string sourcePath, string outputPath)
-    {
-        string? root = GodotProject.Find(sourcePath);
-        return root is null
-            ? Path.GetFullPath(outputPath)
-            : Path.ChangeExtension(GodotProject.ResPath(root, sourcePath), Path.GetExtension(outputPath));
-    }
+    // above it has no res:// path, so its output's full path stands in. Both paths are full.
+    private static string SeedKeyOf(string? root, string sourcePath, string outputPath) =>
+        root is null ? outputPath : Path.ChangeExtension(GodotProject.ResPath(root, sourcePath), Path.GetExtension(outputPath));
 
     // Every source and every .uid sidecar is read before any file is converted. The run then plans before it writes:
     // which sources it converts, the references their documents hold and the project roots those references live in.
@@ -240,15 +242,15 @@ internal static class ConvertCommand
         {
             return 2;
         }
-        var inputs = new HashSet<string>(sources.Select(source => Path.GetFullPath(source.File.Path)), InputFiles.PathComparer);
+        var inputs = new HashSet<string>(sources.Select(source => source.File.FullPath), InputFiles.PathComparer);
         var tally = new Tally
         {
             Overwrite = overwrite,
             Project = project is not null,
-            SceneFiles = new RunSceneFiles(sources.Select(source => (source.File.Path, source.Text))),
+            SceneFiles = new RunSceneFiles(sources.Select(source => (source.File.FullPath, source.Text))),
         };
         List<Planned> planned = Plan(sources, inputs, choice, tally, invocation.Output);
-        tally.SceneFiles.Converting(planned.Select(item => (item.Source.File.Path, item.Output)));
+        tally.SceneFiles.Converting(planned.Select(item => (item.Source.File.FullPath, item.Output.Full)));
         Dictionary<string, Dictionary<string, string>> renames = Renames(planned, tally, invocation.Output);
         Rewrite(planned, renames, tally, invocation.Output);
         if (project is null)
@@ -326,7 +328,7 @@ internal static class ConvertCommand
         }
         foreach (Planned item in planned)
         {
-            item.Staged = run.Staging.PathOf(item.Output);
+            item.Staged = run.Staging.PathOf(item.Output.Full);
             Place(item, run.Tally, run.Invocation);
         }
         return planned.All(item => item.Written);
@@ -382,7 +384,7 @@ internal static class ConvertCommand
     // not UTF-8 is warned and left; a file with nothing to rewrite adds no edit.
     private static bool TryAddEdit(ProjectRun run, string file, IReadOnlyDictionary<string, string> renames, List<ScriptEdit> edits)
     {
-        if (!TryReadBytes(file, run.Invocation.Error, out byte[]? bytes))
+        if (!TryReadBytes(FilePath.OfFull(file), run.Invocation.Error, out byte[]? bytes))
         {
             WriteError(run.Tally);
             return false;
@@ -437,8 +439,10 @@ internal static class ConvertCommand
         List<string> files = [];
         foreach (Planned item in planned)
         {
-            files.Add(item.Source.File.Path);
-            files.AddRange(new[] { item.Source.File.Path + ".uid", item.Output, item.Output + ".uid" }.Where(File.Exists));
+            string source = item.Source.File.FullPath;
+            string target = item.Output.Full;
+            files.Add(source);
+            files.AddRange(new[] { source + ".uid", target, target + ".uid" }.Where(File.Exists));
         }
         List<(string Path, byte[] Bytes)> read = [.. edits.Select(edit => (edit.Path, edit.Original))];
         return run.Staging.TryBackUp(files, read);
@@ -448,11 +452,11 @@ internal static class ConvertCommand
     {
         foreach (Planned item in planned)
         {
-            if (!MoveSidecar(item, run.Invocation.Error) || !ProjectStaging.TryMove(item.Staged!, item.Output, run.Invocation.Error))
+            if (!MoveSidecar(item, run.Invocation.Error) || !ProjectStaging.TryMove(item.Staged!, item.Output.Full, run.Invocation.Error))
             {
                 return false;
             }
-            run.Invocation.Output.WriteLine($"{item.Source.File.Path} -> {item.Output}");
+            run.Invocation.Output.WriteLine($"{item.Source.File.Path} -> {item.Output.Printed}");
             run.Tally.Converted++;
         }
         return true;
@@ -467,19 +471,19 @@ internal static class ConvertCommand
             return true;
         }
         string staged = item.Staged! + ".uid";
-        string target = item.Output + ".uid";
+        FilePath target = item.Output.WithSuffix(".uid");
         if (File.Exists(staged))
         {
-            return ProjectStaging.TryMove(staged, target, error);
+            return ProjectStaging.TryMove(staged, target.Full, error);
         }
-        return !File.Exists(target) || InputFiles.TryDelete(target, error);
+        return !File.Exists(target.Full) || InputFiles.TryDelete(target, error);
     }
 
     private static bool WriteEdits(ProjectRun run, List<ScriptEdit> edits)
     {
         foreach (ScriptEdit edit in edits)
         {
-            if (!InputFiles.TryWrite(edit.Path, edit.Bytes, run.Invocation.Error))
+            if (!InputFiles.TryWrite(FilePath.OfFull(edit.Path), edit.Bytes, run.Invocation.Error))
             {
                 return false;
             }
@@ -492,10 +496,11 @@ internal static class ConvertCommand
     {
         foreach (Planned item in planned)
         {
-            string source = item.Source.File.Path;
+            FilePath source = item.Source.File.Location;
+            FilePath sidecar = source.WithSuffix(".uid");
             bool removed =
                 InputFiles.TryDelete(source, run.Invocation.Error)
-                && (!File.Exists(source + ".uid") || InputFiles.TryDelete(source + ".uid", run.Invocation.Error));
+                && (!File.Exists(sidecar.Full) || InputFiles.TryDelete(sidecar, run.Invocation.Error));
             if (!removed)
             {
                 return false;
@@ -513,13 +518,13 @@ internal static class ConvertCommand
 
     // Where Place writes the output: beside its source, or in the staging folder, whose subfolder is made first; null
     // when that subfolder cannot be made.
-    private static string? WriteTarget(Planned item, TextWriter error)
+    private static FilePath? WriteTarget(Planned item, TextWriter error)
     {
         if (item.Staged is null)
         {
             return item.Output;
         }
-        return TryCreateFolder(Path.GetDirectoryName(item.Staged)!, error) ? item.Staged : null;
+        return TryCreateFolder(Path.GetDirectoryName(item.Staged)!, error) ? FilePath.OfFull(item.Staged) : null;
     }
 
     private static bool TryCreateFolder(string folder, TextWriter error)
@@ -547,14 +552,14 @@ internal static class ConvertCommand
         var outputCounts = new Dictionary<string, int>(InputFiles.PathComparer);
         foreach (Source source in sources)
         {
-            string full = Path.GetFullPath(OutputOf(source));
+            string full = OutputOf(source).Full;
             outputCounts[full] = outputCounts.GetValueOrDefault(full) + 1;
         }
-        List<(Source Source, string Output)> candidates = [];
+        List<(Source Source, FilePath Output)> candidates = [];
         foreach (Source source in sources)
         {
-            string outputPath = OutputOf(source);
-            string? refusal = Refusal(source, outputPath, inputs, outputCounts[Path.GetFullPath(outputPath)] > 1, tally);
+            FilePath outputPath = OutputOf(source);
+            string? refusal = Refusal(source, outputPath, inputs, outputCounts[outputPath.Full] > 1, tally);
             if (refusal is not null)
             {
                 output.WriteLine($"{source.File.Path}: {refusal}");
@@ -564,9 +569,9 @@ internal static class ConvertCommand
             candidates.Add((source, outputPath));
         }
         // The check pass reads the candidates' sources for their outputs; Convert narrows this to the planned items.
-        tally.SceneFiles.Converting(candidates.Select(candidate => (candidate.Source.File.Path, candidate.Output)));
+        tally.SceneFiles.Converting(candidates.Select(candidate => (candidate.Source.File.FullPath, candidate.Output.Full)));
         List<Planned> planned = [];
-        foreach ((Source source, string outputPath) in candidates)
+        foreach ((Source source, FilePath outputPath) in candidates)
         {
             Planned? item = Prepare(source, outputPath, choice, tally, output);
             if (item is not null)
@@ -579,14 +584,17 @@ internal static class ConvertCommand
 
     // Converts one source to its document and the text it writes, which the run keeps; null when the core refused it or
     // reported an error. A .tscn or .tres has no marker, so it takes the unmarked choice; a .xscn or .xres its own.
-    private static Planned? Prepare(Source source, string outputPath, MetadataChoice choice, Tally tally, TextWriter output)
+    private static Planned? Prepare(Source source, FilePath outputPath, MetadataChoice choice, Tally tally, TextWriter output)
     {
         (GodotMetadata Metadata, int Warnings) chosen = source.File.Kind.FromTscn
-            ? choice.Unmarked(source.File.Path)
-            : choice.Of(source.File.Path, source.Text);
+            ? choice.Unmarked(source.File.Location)
+            : choice.Of(source.File.Location, source.Text);
         tally.Warnings += chosen.Warnings;
         GodotMetadata metadata = chosen.Metadata;
-        var options = new ConversionOptions { Seed = SeedOf(SeedKeyOf(source.File.Path, outputPath)), Uid = source.Uid };
+        // Resolved once, so the seed, the class lookup, the rename map and the scan share one walk of the folders above the
+        // source.
+        string? root = GodotProject.Find(source.File.FullPath);
+        var options = new ConversionOptions { Seed = SeedOf(SeedKeyOf(root, source.File.FullPath, outputPath.Full)), Uid = source.Uid };
         (XscnDocument? Document, string? Uid) prepared;
         try
         {
@@ -602,9 +610,7 @@ internal static class ConvertCommand
         {
             return null;
         }
-        var item = new Planned(source, outputPath, prepared.Document, prepared.Uid, metadata);
-        // Resolved once, so the class lookup, the rename map and the scan share one walk of the folders above the source.
-        item.Root = GodotProject.Find(item.Source.File.Path);
+        var item = new Planned(source, outputPath, prepared.Document, prepared.Uid, metadata) { Root = root };
         // The text is produced once with the unrewritten document, so a document the writer refuses or a conversion
         // that reports an error drops the source before the rename map is built from it. It is kept: a document the
         // rewrite leaves as it was is not produced again.
@@ -630,7 +636,7 @@ internal static class ConvertCommand
                 map = new Dictionary<string, string>(StringComparer.Ordinal);
                 roots.Add(root, map);
             }
-            map[GodotProject.ResPath(root, item.Source.File.Path, listings)] = GodotProject.ResPath(root, item.Output, listings);
+            map[GodotProject.ResPath(root, item.Source.File.FullPath, listings)] = GodotProject.ResPath(root, item.Output.Full, listings);
         }
         return roots;
     }
@@ -678,8 +684,8 @@ internal static class ConvertCommand
     private static bool TryReadSidecarUid(InputFile<ConvertSource> file, TextWriter error, out string? uid)
     {
         uid = null;
-        string sidecar = file.Path + ".uid";
-        if (file.Kind.FromTscn || !File.Exists(sidecar))
+        FilePath sidecar = file.Location.WithSuffix(".uid");
+        if (file.Kind.FromTscn || !File.Exists(sidecar.Full))
         {
             return true;
         }
@@ -704,13 +710,13 @@ internal static class ConvertCommand
         {
             return;
         }
-        string? target = WriteTarget(item, invocation.Error);
+        FilePath? target = WriteTarget(item, invocation.Error);
         if (target is null)
         {
             WriteFailed(item, tally);
             return;
         }
-        string? sidecar = item.Source.File.Kind.FromTscn ? target + ".uid" : null;
+        FilePath? sidecar = item.Source.File.Kind.FromTscn ? target.WithSuffix(".uid") : null;
         byte[]? sidecarBefore = null;
         if (sidecar is not null && !TryPlaceSidecar(item, sidecar, converted.SidecarUid, invocation.Error, out sidecarBefore))
         {
@@ -726,7 +732,7 @@ internal static class ConvertCommand
         }
         if (item.Staged is null)
         {
-            invocation.Output.WriteLine($"{item.Source.File.Path} -> {item.Output}");
+            invocation.Output.WriteLine($"{item.Source.File.Path} -> {item.Output.Printed}");
             tally.Converted++;
         }
         item.Written = true;
@@ -744,8 +750,8 @@ internal static class ConvertCommand
         return Text(item, tally, invocation.Output, check: false);
     }
 
-    private static bool TryWriteOutput(Planned item, string target, string text, TextWriter error) =>
-        item.Staged is null ? InputFiles.TryWrite(target, text, error) : InputFiles.TryWriteStaged(target, text, error);
+    private static bool TryWriteOutput(Planned item, FilePath target, string text, TextWriter error) =>
+        item.Staged is null ? InputFiles.TryWrite(target, text, error) : InputFiles.TryWriteStaged(target.Full, text, error);
 
     private static void WriteFailed(Planned item, Tally tally)
     {
@@ -766,11 +772,11 @@ internal static class ConvertCommand
             }
             var options = new ConversionOptions
             {
-                Seed = SeedOf(SeedKeyOf(item.Source.File.Path, item.Output)),
+                Seed = SeedOf(SeedKeyOf(item.Root, item.Source.File.FullPath, item.Output.Full)),
                 Uid = item.Uid,
                 ScriptClassOf = tally.ScriptClassOf(item.Root),
                 SceneFiles = tally.SceneFiles,
-                SourceKey = Path.GetFullPath(item.Source.File.Path),
+                SourceKey = item.Source.File.FullPath,
             };
             ConversionResult<TscnDocument> result = XscnToTscn.Convert(item.Document, item.Metadata, options);
             return Report(item.Source.File.Path, result.Issues, tally, output, errorsOnly: check)
@@ -795,7 +801,7 @@ internal static class ConvertCommand
                 continue;
             }
             string message =
-                $"the source still carries {item.Uid}, which now belongs to {Path.GetFileName(item.Output)}; "
+                $"the source still carries {item.Uid}, which now belongs to {Path.GetFileName(item.Output.Printed)}; "
                 + "remove the source or Godot will give one of them a new uid";
             Warn(output, tally, item.Source.File.Path, CliCodes.SharedUid, message, 1);
         }
@@ -814,15 +820,15 @@ internal static class ConvertCommand
             }
             foreach (Planned failed in planned.Where(item => item.WriteFailed && InputFiles.PathComparer.Equals(item.Root, root)))
             {
-                string failedPath = GodotProject.ResPath(root, failed.Output);
+                string failedPath = GodotProject.ResPath(root, failed.Output.Full);
                 if (!RefersTo(written.Document, failedPath, written.Metadata))
                 {
                     continue;
                 }
-                string oldPath = GodotProject.ResPath(root, failed.Source.File.Path);
+                string oldPath = GodotProject.ResPath(root, failed.Source.File.FullPath);
                 string message = $"refers to {failedPath}, which this run failed to write; {oldPath} still exists";
-                (int Line, int Column)? at = FirstOccurrence(written.WrittenText, ReferenceScan.GrammarOf(written.Output), failedPath);
-                string path = at is { } location ? Location(written.Output, location.Line, location.Column) : written.Output;
+                (int Line, int Column)? at = FirstOccurrence(written.WrittenText, ReferenceScan.GrammarOf(written.Output.Printed), failedPath);
+                string path = at is { } location ? Location(written.Output.Printed, location.Line, location.Column) : written.Output.Printed;
                 Warn(output, tally, path, CliCodes.FailedWrite, message, 1);
             }
         }
@@ -866,14 +872,14 @@ internal static class ConvertCommand
             {
                 continue;
             }
-            skip.Add(Path.GetFullPath(item.Source.File.Path));
-            skip.Add(Path.GetFullPath(item.Output));
+            skip.Add(item.Source.File.FullPath);
+            skip.Add(item.Output.Full);
             if (!roots.TryGetValue(root, out Dictionary<string, string>? map))
             {
                 map = new Dictionary<string, string>(StringComparer.Ordinal);
                 roots.Add(root, map);
             }
-            map[GodotProject.ResPath(root, item.Source.File.Path, listings)] = GodotProject.ResPath(root, item.Output, listings);
+            map[GodotProject.ResPath(root, item.Source.File.FullPath, listings)] = GodotProject.ResPath(root, item.Output.Full, listings);
         }
         foreach ((string root, Dictionary<string, string> map) in roots)
         {
@@ -972,10 +978,10 @@ internal static class ConvertCommand
 
     // A conversion without a uid removes a sidecar left from an earlier one, which would give the output a uid it lacks.
     // The sidecar's bytes before the step are kept, null when there was none, so the step can be undone.
-    private static bool TryPlaceSidecar(Planned item, string sidecar, string? uid, TextWriter error, out byte[]? before)
+    private static bool TryPlaceSidecar(Planned item, FilePath sidecar, string? uid, TextWriter error, out byte[]? before)
     {
         before = null;
-        if (File.Exists(sidecar) && !TryReadBytes(sidecar, error, out before))
+        if (File.Exists(sidecar.Full) && !TryReadBytes(sidecar, error, out before))
         {
             return false;
         }
@@ -986,7 +992,7 @@ internal static class ConvertCommand
         return before is null || InputFiles.TryDelete(sidecar, error);
     }
 
-    private static void RestoreSidecar(string? sidecar, byte[]? before, TextWriter error)
+    private static void RestoreSidecar(FilePath? sidecar, byte[]? before, TextWriter error)
     {
         if (sidecar is null)
         {
@@ -996,71 +1002,73 @@ internal static class ConvertCommand
         {
             InputFiles.TryWrite(sidecar, before, error);
         }
-        else if (File.Exists(sidecar))
+        else if (File.Exists(sidecar.Full))
         {
             InputFiles.TryDelete(sidecar, error);
         }
     }
 
-    private static bool TryReadBytes(string path, TextWriter error, [NotNullWhen(true)] out byte[]? bytes)
+    private static bool TryReadBytes(FilePath path, TextWriter error, [NotNullWhen(true)] out byte[]? bytes)
     {
         bytes = null;
         try
         {
-            bytes = File.ReadAllBytes(path);
+            bytes = File.ReadAllBytes(path.Full);
             return true;
         }
         catch (IOException)
         {
-            error.WriteLine($"{path}: cannot be read.");
+            error.WriteLine($"{path.Printed}: cannot be read.");
         }
         catch (UnauthorizedAccessException)
         {
-            error.WriteLine($"{path}: access denied.");
+            error.WriteLine($"{path.Printed}: access denied.");
         }
         return false;
     }
 
-    private static string OutputOf(Source source) => Path.ChangeExtension(source.File.Path, source.File.Kind.OutputExtension);
+    private static FilePath OutputOf(Source source) => source.File.Location.WithExtension(source.File.Kind.OutputExtension);
 
     // Why a source is not converted, or null. Converting both files of a pair in one run would swap them, and two
     // sources with one output would write over each other, so none of them is converted.
-    private static string? Refusal(Source source, string outputPath, HashSet<string> inputs, bool sharedOutput, Tally tally)
+    private static string? Refusal(Source source, FilePath outputPath, HashSet<string> inputs, bool sharedOutput, Tally tally)
     {
-        if (inputs.Contains(Path.GetFullPath(outputPath)))
+        if (inputs.Contains(outputPath.Full))
         {
-            return $"{outputPath} is also being converted";
+            return $"{outputPath.Printed} is also being converted";
         }
-        return sharedOutput ? $"another source also converts to {outputPath}" : DiskRefusal(source, outputPath, tally);
+        return sharedOutput ? $"another source also converts to {outputPath.Printed}" : DiskRefusal(source, outputPath, tally);
     }
 
     // An existing output is refused without --force. A project run also refuses, even with --force, a folder where the
     // output or its sidecar goes and a read-only or unresolvable file among those it replaces or removes, which it would
     // otherwise find only after outputs had moved in; a plain run reports those as write errors.
-    private static string? DiskRefusal(Source source, string outputPath, Tally tally)
+    private static string? DiskRefusal(Source source, FilePath outputPath, Tally tally)
     {
-        string? sidecar = source.File.Kind.FromTscn ? outputPath + ".uid" : null;
-        string? existing = FirstExisting(outputPath, sidecar);
+        FilePath? sidecar = source.File.Kind.FromTscn ? outputPath.WithSuffix(".uid") : null;
+        FilePath? existing = FirstExisting(outputPath, sidecar);
         if (existing is not null && !tally.Overwrite)
         {
-            return $"{existing} exists (use --force)";
+            return $"{existing.Printed} exists (use --force)";
         }
-        return tally.Project ? ProjectDiskRefusal(source.File.Path, outputPath, sidecar) : null;
+        return tally.Project ? ProjectDiskRefusal(source.File.Location, outputPath, sidecar) : null;
     }
 
-    private static string? ProjectDiskRefusal(string sourcePath, string outputPath, string? sidecar)
+    private static string? ProjectDiskRefusal(FilePath sourcePath, FilePath outputPath, FilePath? sidecar)
     {
-        string? folder = new[] { outputPath, sidecar }.FirstOrDefault(Directory.Exists);
+        FilePath? folder = new[] { outputPath, sidecar }.FirstOrDefault(path => path is not null && Directory.Exists(path.Full));
         if (folder is not null)
         {
-            return $"{folder} is a folder";
+            return $"{folder.Printed} is a folder";
         }
-        return new[] { sourcePath, sourcePath + ".uid", outputPath, sidecar }.Select(EntryRefusal).FirstOrDefault(refusal => refusal is not null);
+        return new[] { sourcePath, sourcePath.WithSuffix(".uid"), outputPath, sidecar }
+            .Select(EntryRefusal)
+            .FirstOrDefault(refusal => refusal is not null);
     }
 
     // Why a file the move or the delete acts on refuses its source, or null. Both act on a link itself, so a link is
     // judged by its own attribute; one that cannot be followed to its final target, a loop among them, is refused too.
-    private static string? EntryRefusal(string? path)
+    private static string? EntryRefusal(FilePath? path)
     {
         if (path is null)
         {
@@ -1068,16 +1076,16 @@ internal static class ConvertCommand
         }
         try
         {
-            var info = new FileInfo(path);
+            var info = new FileInfo(path.Full);
             if (info.LinkTarget is not null)
             {
                 info.ResolveLinkTarget(returnFinalTarget: true);
             }
-            return IsReadOnlyEntry(path) ? $"{path} is read-only" : null;
+            return IsReadOnlyEntry(path.Full) ? $"{path.Printed} is read-only" : null;
         }
         catch (IOException)
         {
-            return $"{path} cannot be resolved";
+            return $"{path.Printed} cannot be resolved";
         }
     }
 
@@ -1100,13 +1108,13 @@ internal static class ConvertCommand
         return target.Exists && target.Attributes.HasFlag(FileAttributes.ReadOnly);
     }
 
-    private static string? FirstExisting(string output, string? sidecar)
+    private static FilePath? FirstExisting(FilePath output, FilePath? sidecar)
     {
-        if (File.Exists(output))
+        if (File.Exists(output.Full))
         {
             return output;
         }
-        return sidecar is not null && File.Exists(sidecar) ? sidecar : null;
+        return sidecar is not null && File.Exists(sidecar.Full) ? sidecar : null;
     }
 
     // The header's uid goes to the output's .uid sidecar, since the .xscn itself holds none.
@@ -1184,11 +1192,11 @@ internal static class ConvertCommand
 
     // A source the run will convert: where its output goes, the document to write, the uid the output carries, the
     // project root its references are rewritten within, whether it was written and the text written for it.
-    private sealed class Planned(Source source, string output, XscnDocument document, string? uid, GodotMetadata metadata)
+    private sealed class Planned(Source source, FilePath output, XscnDocument document, string? uid, GodotMetadata metadata)
     {
         public Source Source { get; } = source;
 
-        public string Output { get; } = output;
+        public FilePath Output { get; } = output;
 
         // The metadata the whole item is planned, converted and written with, chosen from its source's marker.
         public GodotMetadata Metadata { get; } = metadata;
@@ -1197,7 +1205,7 @@ internal static class ConvertCommand
 
         public string? Uid { get; } = uid;
 
-        public string? Root { get; set; }
+        public string? Root { get; init; }
 
         // The text the plan's check produced, while the rewrite has not changed the document.
         public Converted? Checked { get; set; }

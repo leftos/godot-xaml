@@ -13,7 +13,7 @@ internal static class CheckCommand
 
     /// <summary>The command, its paths argument and its metadata option.</summary>
     /// <param name="enumerate">The files of a folder and its subfolders.</param>
-    /// <param name="workingDirectory">The folder a relative path is resolved against before its project is found.</param>
+    /// <param name="workingDirectory">The full path of the folder a relative path, <c>--metadata</c>'s included, is resolved against.</param>
     /// <param name="versions">The Godot versions this run carries, and how it loads one's metadata.</param>
     /// <returns>The command.</returns>
     internal static Command Create(Func<string, IEnumerable<string>> enumerate, string workingDirectory, MetadataVersions versions)
@@ -83,7 +83,13 @@ internal static class CheckCommand
     )
     {
         InvocationConfiguration invocation = parseResult.InvocationConfiguration;
-        List<InputFile<XscnDocumentKind>>? files = InputFiles.Collect(parseResult.GetValue(paths) ?? [], Accepted, invocation.Error, enumerate);
+        List<InputFile<XscnDocumentKind>>? files = InputFiles.Collect(
+            parseResult.GetValue(paths) ?? [],
+            Accepted,
+            invocation.Error,
+            enumerate,
+            workingDirectory
+        );
         if (files is null)
         {
             return 2;
@@ -108,7 +114,7 @@ internal static class CheckCommand
         int warnings = 0;
         foreach ((InputFile<XscnDocumentKind> file, string text) in read)
         {
-            (GodotMetadata Metadata, int Warnings) chosen = choice.Of(file.Path, text);
+            (GodotMetadata Metadata, int Warnings) chosen = choice.Of(file.Location, text);
             warnings += chosen.Warnings;
             XscnParseResult result = XscnParser.Parse(text, file.Kind, chosen.Metadata);
             LineMap map = new(text);

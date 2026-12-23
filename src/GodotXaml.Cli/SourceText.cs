@@ -9,27 +9,33 @@ internal static class SourceText
     private static readonly byte[] Utf8Bom = [0xEF, 0xBB, 0xBF];
 
     /// <summary>Reads a file's text, reporting why it could not be read.</summary>
-    /// <param name="path">The path the output prints.</param>
+    /// <param name="path">The full path, which the output prints too.</param>
     /// <param name="error">Where a failure is reported.</param>
     /// <returns>The text, or null when the file cannot be read or is not UTF-8 text.</returns>
-    internal static string? Read(string path, TextWriter error)
+    internal static string? Read(string path, TextWriter error) => Read(FilePath.OfFull(path), error);
+
+    /// <summary>Reads a file's text, reporting under its printed path why it could not be read.</summary>
+    /// <param name="path">The file.</param>
+    /// <param name="error">Where a failure is reported.</param>
+    /// <returns>The text, or null when the file cannot be read or is not UTF-8 text.</returns>
+    internal static string? Read(FilePath path, TextWriter error)
     {
         byte[] bytes;
         try
         {
-            bytes = File.ReadAllBytes(path);
+            bytes = File.ReadAllBytes(path.Full);
         }
         catch (IOException)
         {
-            error.WriteLine($"{path}: cannot be read.");
+            error.WriteLine($"{path.Printed}: cannot be read.");
             return null;
         }
         catch (UnauthorizedAccessException)
         {
-            error.WriteLine($"{path}: access denied.");
+            error.WriteLine($"{path.Printed}: access denied.");
             return null;
         }
-        return Decode(bytes, path, error);
+        return Decode(bytes, path.Printed, error);
     }
 
     // The strict decoder rejects every UTF-16 and UTF-32 byte order mark, so only a UTF-8 one is stripped here. A NUL is
