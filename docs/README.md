@@ -90,6 +90,7 @@
 - **Takeover**: the addon saver's step on a save with `ReplaceSubresourcePaths` to a `res://` path, giving each built-in sub-resource the id and path `<file>::<id>` the next load mints.
 - **Templated export**: `godot/export.ps1 -Templated`, which exports the `godot/` project as a game with Godot's export templates and runs it to check that it loads its `.xscn` and `.xres` content (`godot/checks/exported/`).
 - **Tolerant parse**: a parse that always returns a document with its diagnostics and never throws on bad text (`XscnParser.Parse`).
+- **Translation domain**: a named set of translations in Godot, which a node looks its text up in; a scripts-off preview turns the main one off while it builds a scene, and every preview viewport has an empty one of its own.
 - **Typing**: how the metadata types an attribute's value: its type, enum, hint, and whether its C# name is unambiguous across classes.
 - **Typing diff**: the list of properties whose typing differs between two Godot versions' metadata (`TypingDiff.Between`), the base for telling whether a release needs an upgrade step.
 - **Upgrade**: `godot-xaml upgrade`, the one way a project's files move to another Godot version's metadata: it reads each file by its marker (or `--from`), writes it with `--to`'s and stamps the new marker, all or nothing, with a backup; a file already marked `--to`'s is left as it is.

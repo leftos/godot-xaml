@@ -52,6 +52,11 @@ internal sealed class XscnPreviewServer(string discoveryFolder, string project, 
 
     private const int MaxQueuedPerConnection = 16;
 
+    // The translation domain of every preview viewport, which nothing ever adds a translation to: the shown scene would
+    // otherwise inherit the host's domain (the editor's), never right for a project's text. Made once, since a StringName
+    // made per call from a literal is left to its finalizer, which can run after the engine has shut down.
+    private static readonly StringName PreviewTranslationDomain = "godot_xaml.preview";
+
     // Layout settles over two process frames: Container sorting is deferred (Container::queue_sort, scene/gui/container.cpp).
     private const ulong FramesToSettle = 2;
 
@@ -774,6 +779,7 @@ internal sealed class XscnPreviewServer(string discoveryFolder, string project, 
             Size2DOverrideStretch = true,
             RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled,
         };
+        viewport.SetTranslationDomain(PreviewTranslationDomain);
         viewport.AddChild(scene.Root);
         var ratio = new Vector2((float)imageSize.X / layoutSize.X, (float)imageSize.Y / layoutSize.Y);
         active = new ActiveRender(render, viewport, scene, scene.Root, scene.Document, Engine.GetProcessFrames(), ratio);

@@ -50,10 +50,23 @@ internal static class XscnPreviewScene
     // The base of AnimationPlayer and AnimationTree, the nodes that play an animation by themselves.
     private const string MixerClass = "AnimationMixer";
 
+    // The base of the one class that turns a translated message into a load (see MayBeLabel).
+    private const string LabelClass = "RichTextLabel";
+
+    // Node's auto_translate_mode property (scene/main/node.h, AutoTranslateMode) and its Disabled value.
+    internal const string AutoTranslateProperty = "auto_translate_mode";
+
+    internal const int DisabledAutoTranslateMode = 2;
+
     // The base of every script class; outside the editor the conversion types a script's ext_resource with it.
     private const string ScriptClass = "Script";
 
     private static readonly GodotTypeRef ObjectType = new("Object");
+
+    // Made once, since a StringName made per call from a literal is left to its finalizer, which can run after the engine
+    // has shut down. The empty name is the main translation domain (TranslationServer::get_or_add_domain,
+    // core/string/translation_server.cpp), where a node outside the tree translates.
+    private static readonly StringName MainTranslationDomain = "";
 
     /// <summary>Parses, converts, loads and instantiates the text as the scene at <paramref name="resPath"/>.</summary>
     /// <param name="text">The <c>.xscn</c> text.</param>
@@ -91,7 +104,12 @@ internal static class XscnPreviewScene
         TscnDocument stripped = instances.Stripped(converted, resPath);
         return instances.Issues.Count > 0
             ? new PreviewScene(null, parsed.Diagnostics, [.. result.Issues, .. instances.Issues], parsed.Document)
-            : new PreviewScene(LoadAndInstantiate(resPath, stripped), parsed.Diagnostics, result.Issues, parsed.Document);
+            : new PreviewScene(
+                WithoutMainTranslations(() => LoadAndInstantiate(resPath, stripped)),
+                parsed.Diagnostics,
+                result.Issues,
+                parsed.Document
+            );
     }
 
     private static bool ScriptsAllowed()
@@ -123,13 +141,33 @@ internal static class XscnPreviewScene
         }
     }
 
+    // Turns the main translation domain off while the build runs and puts back the Enabled value it had, which the editor
+    // normally keeps off already.
+    internal static T WithoutMainTranslations<T>(Func<T> build)
+    {
+        TranslationDomain domain = TranslationServer.GetOrAddDomain(MainTranslationDomain);
+        bool enabled = domain.Enabled;
+        domain.Enabled = false;
+        try
+        {
+            return build();
+        }
+        finally
+        {
+            domain.Enabled = enabled;
+        }
+    }
+
     /// <summary>
     /// The document with no script from its own text: no <c>script</c> property that names a script (an explicit null
     /// stays), no Script-class sub-resource, no ext_resource whose resolved file is a script
     /// (<see cref="XscnPreviewReferences.Classify(TscnExtResource, Func{string, PreviewReferenceKind})"/>) or whose type is a
-    /// Script class, no tag field the model does not hold, no connection, and no animation that plays
-    /// (<see cref="Playback"/>): either would call a method or write a property of the preview's nodes, which can load a
-    /// script. Each <c>_bundled</c> value is stripped so too (<see cref="XscnPreviewBundled"/>), and a resource file's
+    /// Script class, no tag field the model does not hold, no connection, no animation that plays (<see cref="Playback"/>),
+    /// and no translation a RichTextLabel could make: a node that may be a RichTextLabel is written
+    /// <c>auto_translate_mode</c> Disabled first (<see cref="MayBeLabel"/>), and a node whose class another scene says
+    /// keeps only a Disabled mode (<see cref="KeepsTranslation"/>). A connection or an animation calls a method or writes a
+    /// property of the preview's nodes, and a translated message's [img] path loads a file. Each <c>_bundled</c> value is
+    /// stripped so too (<see cref="XscnPreviewBundled"/>), and a resource file's
     /// <c>[resource]</c> properties as a sub-resource's are. Every other property stays: Godot sets each stored node
     /// property with <c>node->set</c> and is silent on one the class lacks
     /// (packed_scene.cpp:372-383), so a script's exported values stay where the class has them. The scenes the document
@@ -259,6 +297,40 @@ internal static class XscnPreviewScene
     // a property any other class ignores.
     private static bool MayBeMixer(string type) => XscnPreviewReferences.Inherits(type, MixerClass) != false;
 
+    // Whether Godot may make a RichTextLabel of the class. One nothing here knows may be an old name that Godot maps to
+    // another class as it loads (ClassDB::add_compatibility_class), and RichTextLabel is the only class that turns a
+    // translated message into a load (scene/gui/rich_text_label.cpp, append_text: an [img] path loads as the text parses).
+    internal static bool MayBeLabel(string? type) => type is not null && XscnPreviewReferences.Inherits(type, LabelClass) != false;
+
+    // Whether a node's translation property, or a node_paths entry where value is null, stays as written. A node that may
+    // be a RichTextLabel gets auto_translate_mode Disabled written first instead, whatever instance, placeholder or base
+    // scene says (rich_text_label.cpp turns a translated message into a load, MayBeLabel). A typed node that cannot be a
+    // label keeps its own writes: Godot 4.8's SpinBox reads the mode for its number format (scene/gui/spin_box.cpp). A
+    // node whose class is another scene's to say (no type, an instance, a placeholder, or the first node of a _bundled
+    // whose base_scene key is present; packed_scene.cpp inherits only from a base scene of 0 or more) keeps
+    // auto_translate_mode only when it is already Disabled: any other value would turn translation on for a RichTextLabel
+    // that scene creates. auto_translate is Control's and Window's old bool for the mode (scene/gui/control.cpp,
+    // scene/main/window.cpp) and stays only on a typed non-label node.
+    internal static bool KeepsTranslation(string? type, bool instanced, string? name, GodotValue? value)
+    {
+        if (name is not ("auto_translate_mode" or "auto_translate"))
+        {
+            return true;
+        }
+
+        if (MayBeLabel(type))
+        {
+            return false;
+        }
+
+        if (type is not null && !instanced)
+        {
+            return true;
+        }
+
+        return name == AutoTranslateProperty && value is GodotInt { Value: DisabledAutoTranslateMode };
+    }
+
     /// <summary>
     /// Whether the property stays under the treatment. <c>playback_active</c> is AnimationPlayer's old name for
     /// <c>active</c>, and any name that starts with <c>playback/play</c> one for <c>current_animation</c>, which no other
@@ -281,16 +353,37 @@ internal static class XscnPreviewScene
             }
         );
 
-    // The node with nothing that plays an animation. A name in node_paths makes Godot set the property to a node instead of
-    // the value written (packed_scene.cpp, SceneState::instantiate), so active leaves that list too.
+    // The node with nothing that plays an animation and with translation Disabled when it may be a RichTextLabel, whatever
+    // instance, placeholder or base scene says, written first because properties are set in order and text parses as it is
+    // set. A name in node_paths makes Godot set the property to a node instead of the value written (packed_scene.cpp,
+    // SceneState::instantiate), so active and every property Keeps or KeepsTranslation drops leave that list too.
     private static TscnNode Stilled(TscnNode node)
     {
-        Playback playback = PlaybackOf(node.Type, node.Instance is not null || node.InstancePlaceholder is not null);
-        IEnumerable<TscnProperty> kept = node.Properties.Where(property => Keeps(playback, property.Name, property.Value));
+        bool instanced = node.Instance is not null || node.InstancePlaceholder is not null;
+        Playback playback = PlaybackOf(node.Type, instanced);
+        ImmutableArray<TscnProperty> kept =
+        [
+            .. node.Properties.Where(property =>
+                Keeps(playback, property.Name, property.Value) && KeepsTranslation(node.Type, instanced, property.Name, property.Value)
+            ),
+        ];
+        if (playback == Playback.Stopped)
+        {
+            kept = kept.Add(new TscnProperty(ActiveProperty, new GodotBool(false)));
+        }
+
+        if (MayBeLabel(node.Type))
+        {
+            kept = kept.Insert(0, new TscnProperty(AutoTranslateProperty, new GodotInt(DisabledAutoTranslateMode)));
+        }
+
         return node with
         {
-            Properties = playback == Playback.Stopped ? [.. kept, new TscnProperty(ActiveProperty, new GodotBool(false))] : [.. kept],
-            NodePaths = [.. node.NodePaths.Where(name => Keeps(playback, name, value: null))],
+            Properties = kept,
+            NodePaths =
+            [
+                .. node.NodePaths.Where(name => Keeps(playback, name, value: null) && KeepsTranslation(node.Type, instanced, name, value: null)),
+            ],
         };
     }
 

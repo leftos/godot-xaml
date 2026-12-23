@@ -39,6 +39,10 @@ internal static class XscnPreviewBundled
     // packed_scene.h, FLAG_PROP_NAME_MASK: a property name's index without the flag that its value is a node's path.
     private const int PropertyNameMask = (1 << 30) - 1;
 
+    // packed_scene.h, FLAG_PATH_PROPERTY_IS_NODE: a property name's index carries it when Godot sets the property to the
+    // node its value's path names, or to null when there is none (scene/resources/packed_scene.cpp:376-389, :639).
+    private const int PathPropertyFlag = 1 << 30;
+
     private enum Verdict
     {
         Harmless,
@@ -117,7 +121,8 @@ internal static class XscnPreviewBundled
         return properties.Where((property, index) => index == last || !IsBundled(property.Name));
     }
 
-    // The _bundled with no connection, and no node that plays an animation.
+    // The _bundled with no connection, no node that plays an animation, and each node that may be a RichTextLabel written
+    // translation Disabled first, as the document's own nodes are.
     private static GodotValue Stilled(GodotValue bundled)
     {
         if (Read(bundled) is not { Complete: true } scene)
@@ -126,34 +131,21 @@ internal static class XscnPreviewBundled
         }
 
         ImmutableArray<int>.Builder nodes = ImmutableArray.CreateBuilder<int>();
-        var active = new NodeProperty(scene.Names.Length, scene.Variants.Length);
-        bool stopped = false;
+        var names = scene.Names.ToBuilder();
+        var variants = scene.Variants.ToBuilder();
+        var appends = new Appends(names, variants);
         for (int index = 0; index < scene.Nodes.Length; index++)
         {
-            BundledNode node = scene.Nodes[index];
-            XscnPreviewScene.Playback playback = PlaybackOf(scene, index);
-            IEnumerable<NodeProperty> kept = node.Properties.Where(property =>
-                XscnPreviewScene.Keeps(playback, scene.Name(property.Name & PropertyNameMask), scene.Variant(property.Value))
-            );
-            if (playback == XscnPreviewScene.Playback.Stopped)
-            {
-                kept = kept.Append(active);
-                stopped = true;
-            }
-
-            AddNode(nodes, node, [.. kept]);
+            AddNode(nodes, scene.Nodes[index], [.. StilledProperties(scene, index, appends)]);
         }
 
-        // Appended, so no index a node already holds moves.
-        ImmutableArray<string> names = stopped ? scene.Names.Add(XscnPreviewScene.ActiveProperty) : scene.Names;
-        ImmutableArray<GodotValue> variants = stopped ? scene.Variants.Add(new GodotBool(false)) : scene.Variants;
         return With(
             scene.Dictionary,
             key =>
                 key switch
                 {
-                    "names" => new GodotPackedStrings(names),
-                    "variants" => new GodotArray(variants, elementType: null),
+                    "names" => new GodotPackedStrings(names.ToImmutable()),
+                    "variants" => new GodotArray(variants.ToImmutable(), elementType: null),
                     "nodes" => new GodotPackedInts(nodes.ToImmutable()),
                     "conn_count" => new GodotInt(0),
                     "conns" => new GodotPackedInts([]),
@@ -162,13 +154,76 @@ internal static class XscnPreviewBundled
         );
     }
 
-    // The node's treatment. The first node of a scene that names a base scene is that scene's root, as an instance's is.
-    private static XscnPreviewScene.Playback PlaybackOf(BundledScene scene, int index)
+    // The node's properties after the strip: the animation stopped and translation Disabled first when the node may be a
+    // RichTextLabel, each appended name and value after the scene's own so no index a node already holds moves.
+    private static IEnumerable<NodeProperty> StilledProperties(BundledScene scene, int index, Appends appends)
     {
         BundledNode node = scene.Nodes[index];
-        bool instanced = node.Instance >= 0 || (index == 0 && Entry(scene.Dictionary, "base_scene") is not null);
-        return XscnPreviewScene.PlaybackOf(node.Type == NoType ? null : scene.Name(node.Type), instanced);
+        XscnPreviewScene.Playback playback = PlaybackOf(scene, index);
+        string? type = TypeOf(scene, index);
+        bool instanced = Instanced(scene, index);
+        IEnumerable<NodeProperty> kept = node.Properties.Where(property =>
+        {
+            string? name = scene.Name(property.Name & PropertyNameMask);
+            // A flagged property becomes a node, or null when none is found, whatever its variant names, so it is judged
+            // as no value, as a name in node_paths is.
+            GodotValue? value = (property.Name & PathPropertyFlag) != 0 ? null : scene.Variant(property.Value);
+            return XscnPreviewScene.Keeps(playback, name, value) && XscnPreviewScene.KeepsTranslation(type, instanced, name, value);
+        });
+        if (playback == XscnPreviewScene.Playback.Stopped)
+        {
+            kept = kept.Append(appends.Active());
+        }
+
+        if (LabelOf(scene, index))
+        {
+            kept = kept.Prepend(appends.Translated());
+        }
+
+        return kept;
     }
+
+    // Hands out the indexes of the names and values the strip appends, each added to the scene's lists on first use after
+    // the scene's own entries, so no index a node already holds moves.
+    private sealed class Appends(ImmutableArray<string>.Builder names, ImmutableArray<GodotValue>.Builder variants)
+    {
+        private int activeName = -1;
+        private int activeValue = -1;
+        private int translateName = -1;
+        private int translateValue = -1;
+
+        internal NodeProperty Active() =>
+            new(Index(names, XscnPreviewScene.ActiveProperty, ref activeName), Index(variants, new GodotBool(false), ref activeValue));
+
+        internal NodeProperty Translated() =>
+            new(
+                Index(names, XscnPreviewScene.AutoTranslateProperty, ref translateName),
+                Index(variants, new GodotInt(XscnPreviewScene.DisabledAutoTranslateMode), ref translateValue)
+            );
+
+        private static int Index<T>(ImmutableArray<T>.Builder items, T item, ref int at)
+        {
+            if (at < 0)
+            {
+                at = items.Count;
+                items.Add(item);
+            }
+
+            return at;
+        }
+    }
+
+    // The node's treatment. The first node of a scene that names a base scene is that scene's root, as an instance's is.
+    private static XscnPreviewScene.Playback PlaybackOf(BundledScene scene, int index) =>
+        XscnPreviewScene.PlaybackOf(TypeOf(scene, index), Instanced(scene, index));
+
+    // Whether the strip writes the Disabled mode on the node.
+    private static bool LabelOf(BundledScene scene, int index) => XscnPreviewScene.MayBeLabel(TypeOf(scene, index));
+
+    private static string? TypeOf(BundledScene scene, int index) => scene.Nodes[index].Type == NoType ? null : scene.Name(scene.Nodes[index].Type);
+
+    private static bool Instanced(BundledScene scene, int index) =>
+        scene.Nodes[index].Instance >= 0 || (index == 0 && Entry(scene.Dictionary, "base_scene") is not null);
 
     private static void AddNode(ImmutableArray<int>.Builder nodes, BundledNode node, ImmutableArray<NodeProperty> properties)
     {

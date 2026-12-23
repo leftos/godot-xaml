@@ -20,6 +20,7 @@
 - With scripts off, the live preview refuses a scene whose built-in scenes or odd text could hide a scene or script it would load.
 - With scripts off, the live preview keeps no signal connections and plays no animations, which could run project code or change the project.
 - With scripts off, the live preview refuses editor classes, native-extension classes, `CameraTexture` and `Object(...)` values, which could crash the editor or act on it.
+- With scripts off, the live preview shows a label's translation key, since a translated text could load a project script while the editor's **Preview Translation** was on.
 - On Godot 4.8, the live preview shows a scene that uses a streamed `.stex` texture.
 - Reading a `.tscn` follows Godot 4.8's loader: a node with no `name` is an error naming its line.
 - `godot-xaml upgrade` no longer warns `GXT0008` for a property the newer Godot lists dynamically, such as `AnimationNodeBlendSpace2D.triangles`.

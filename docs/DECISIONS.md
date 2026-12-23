@@ -459,14 +459,22 @@ Headless Godot cannot produce an image: the dummy renderer's `render_target_get_
 
 **Scripts.** Scripts are stripped from the previewed scene, with the exported property values kept where the node class has them, unless the request asks for scripts and the project setting allows it; the default is off.
 
-Stripping (`XscnPreviewScene.WithoutScripts`, on the converted text before the load) removes every `script` property that names a script (an explicit `Script="{x:Null}"` stays), every Script-class sub_resource and ext_resource (built-in scripts included) and anything a removed `script` pointed to, and sets every reference to a removed resource to null; apart from the playback below, every other property stays, which is how the exported values survive.
+Stripping (`XscnPreviewScene.WithoutScripts`, on the converted text before the load) removes every `script` property that names a script (an explicit `Script="{x:Null}"` stays), every Script-class sub_resource and ext_resource (built-in scripts included) and anything a removed `script` pointed to, and sets every reference to a removed resource to null; apart from the playback and translation below, every other property stays, which is how the exported values survive.
 
 The owner's rulings: with scripts off every connection is dropped, and playback is stopped rather than the scene refused. Either would call a method or write a property of the preview's nodes, which can load a script (`Node::_duplicate`, `scene/main/node.cpp`). This covers the main scene, instances and each built-in scene's `_bundled`.
 
 An `AnimationPlayer` or `AnimationTree` is written `active = false` and loses `current_animation`, `autoplay`, `playback_active` and `playback/play`, so the scene shows as its nodes are saved.
 A node that is an instance, or names no class, loses those properties too, keeping an `active` or `playback_active` only when it is false (`XscnPreviewScene.PlaybackOf` and `Keeps`).
 
-The allowing setting is `godot_xaml/preview_server/allow_scripts`. With scripts off, the strip covers the text's own scripts, every scene and text resource file the text or its files reference at any depth, and the script types of typed containers, and leaves no connection and no animation that plays. A file path inside a plain string is not judged yet (GXAML-301).
+**Translation.** With scripts off, no RichTextLabel of a preview translates: a project translation can hold a BBCode `[img]` path, which loads a project resource, script included. RichTextLabel is the only Godot class that turns translated text into a load (`append_text`, `scene/gui/rich_text_label.cpp`). So a preview shows translation keys, not translated text. Three layers hold this:
+
+- The strip writes `auto_translate_mode` Disabled as the first property of every node that may be a RichTextLabel, in the text and in every `_bundled`, and drops that node's own writes of it and of the old `auto_translate`. A node whose class another scene decides keeps only Disabled; any other node keeps its mode, which can change its picture (4.8's SpinBox reads it for its number format). It is needed because TileMapLayer builds scene tiles later, outside the tree.
+- The main translation domain is off while the scene is built, since a node outside the tree translates there (`XscnPreviewScene.WithoutMainTranslations`).
+- The preview viewport has a private, empty translation domain, with scripts on or off (`XscnPreviewServer.Begin`), so the shown scene does not inherit the editor's.
+
+An accepted case: a TextMesh, being a resource, still has its text looked up in the project's translations when the editor's View > Preview Translation is on. Nothing is loaded from it.
+
+The allowing setting is `godot_xaml/preview_server/allow_scripts`. With scripts off, the strip covers the text's own scripts, every scene and text resource file the text or its files reference at any depth, and the script types of typed containers, and leaves no connection, no animation that plays and no translating RichTextLabel. A file path inside a plain string is not judged yet (GXAML-301).
 
 A socket that hands text to an in-editor instantiate would otherwise run any `[Tool]` script class of the project, with the text choosing which and with which properties (a C# class without `[Tool]` is a placeholder in the editor; `modules/mono/csharp_script.h`, `is_tool`).
 

@@ -54,7 +54,7 @@ A client such as the coming Visual Studio preview pane can send the text of an `
 
 - **Turning it on:** set the project setting `godot_xaml/preview_server/enabled`. It is off by default, so no editor listens until you ask. It is in Project Settings once the addon is enabled. Turning it off or on takes effect at once, and the server starts again on its own after a C# rebuild, with a new port.
 - **Who can reach it:** only programs on your machine. One server runs per editor. While it runs, the editor writes a discovery file in your user's local data folder (`%LOCALAPPDATA%\godot-xaml\editors\` on Windows, the platform's equivalent elsewhere) and removes it when the server stops. The first request on a connection must carry the token from that file.
-- **Scripts:** by default scripts are stripped, with the exported values kept, no signal is connected and no AnimationPlayer or AnimationTree plays, so the scene shows as its nodes are saved.
+- **Scripts:** by default scripts are stripped, with the exported values kept, no signal is connected and no AnimationPlayer or AnimationTree plays, so the scene shows as its nodes are saved. A Control's text shows as its translation key, not its translation.
 
   Also by default, a file that cannot be proven free of scripts, that uses a class outside Godot's own runtime or that holds an `Object(...)` value is refused with `GXC0121` (the cases are in [the diagnostics reference](../format/diagnostics.md)). To preview with scripts, add the project setting `godot_xaml/preview_server/allow_scripts` as `true` by hand; the addon does not list it.
 - **Waiting:** a render waits while the editor scans or imports files.

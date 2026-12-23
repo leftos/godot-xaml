@@ -195,6 +195,28 @@ public partial class Checks : Node
         + "  </Control.script>\n"
         + "</Control>\n";
 
+    // C240 and C241's text: an always-translated RichTextLabel whose text is a key, mapped by the checks' translation to
+    // a fresh copy of PreviewTranslatedResource, whose built-in script's static initializer marks the engine.
+    private const string PreviewTranslatedMeta = "gx_preview_translated";
+
+    private const string PreviewTranslatedKey = "GX_PREVIEW_TRANSLATED";
+
+    // The .tres a translation's [img] path names: a Resource with a built-in @tool script whose static initializer marks
+    // the engine. Each translation scope writes its own copy, since Godot keeps a built-in script cached after its first
+    // load and does not run its _static_init again.
+    private const string PreviewTranslatedResource =
+        "[gd_resource type=\"Resource\" format=3]\n\n[sub_resource type=\"GDScript\" id=\"GDScript_m\"]\n"
+        + "script/source = \"@tool\nextends Resource\n\n\nstatic func _static_init():\n\tEngine.set_meta(\\\""
+        + PreviewTranslatedMeta
+        + "\\\", true)\n\"\n\n[resource]\nscript = SubResource(\"GDScript_m\")\n";
+
+    private const string PreviewTranslatedScene =
+        "<Control xmlns:x=\"https://github.com/leftos/godot-xaml/format/1\" Name=\"Root\">\n"
+        + "  <RichTextLabel Name=\"Label\" Text=\""
+        + PreviewTranslatedKey
+        + "\" BbcodeEnabled=\"True\" AutoTranslateMode=\"Always\" />\n"
+        + "</Control>\n";
+
     // C81's text: a scripted emitter connected by its script's signal to an unscripted node, and an unscripted Button
     // connected to the scripted root's method.
     private const string PreviewSignalsScene =
@@ -369,6 +391,10 @@ public partial class Checks : Node
             ("C237", APreviewKeepsTheClassesOfGodotsRuntime),
             ("C238", AnAllowedPreviewKeepsAnObjectValue),
             ("C239", APreviewRefusesACameraTexture),
+            // With scripts off, no translated text is looked up in the project's translations while the preview is built.
+            ("C240", ATranslatedTextRunsNoScriptWhileAPreviewIsBuilt),
+            // The strip writes a possible RichTextLabel's auto_translate_mode Disabled first, and drops every other write.
+            ("C242", AStrippedLabelKeepsItsTextUntranslated),
             ("C28", ExtensionsSplitByType),
             ("C29", ReportsDependencies),
             ("C30", RenamesDependencies),
@@ -534,6 +560,8 @@ public partial class Checks : Node
             ("C141", PreviewServerRefusesMalformedFrames),
             ("C142", PreviewServerRendersRects),
             ("C143", PreviewServerKeepsTheLatestRender),
+            // With scripts off, no translated text of a shown preview is looked up in the project's translations.
+            ("C241", ATranslatedTextRunsNoScriptWhileAPreviewIsShown),
         ];
         DeleteFolder(SavesFolder);
         int total = checks.Length + frameChecks.Length + 2;
@@ -2890,6 +2918,100 @@ public partial class Checks : Node
         }
     }
 
+    // C240: a translated text whose message holds an [img] path runs no script in a preview built with scripts off,
+    // whichever way the main domain starts, and the main domain keeps the Enabled it had; the control proves the rig.
+    private static string ATranslatedTextRunsNoScriptWhileAPreviewIsBuilt()
+    {
+        using var previous = new PreviewSettingScope();
+        try
+        {
+            string rig = TranslatedPreviewAllowedFailure();
+            return rig.Length > 0
+                ? $"the scripts-allowed control failed: {rig}"
+                : Failures(
+                    TranslatedPreviewStrippedFailure(mainDomainOn: true),
+                    TranslatedPreviewStrippedFailure(mainDomainOn: false),
+                    WithoutMainTranslationsFailure()
+                );
+        }
+        finally
+        {
+            Engine.Singleton.RemoveMeta(PreviewTranslatedMeta);
+        }
+    }
+
+    // C240's control: with scripts allowed and the main domain on, the translated text's [img] resource runs its script.
+    private static string TranslatedPreviewAllowedFailure()
+    {
+        Godot.GodotObject engine = Engine.Singleton;
+        engine.RemoveMeta(PreviewTranslatedMeta);
+        try
+        {
+            using var translation = new MainTranslationScope(enabled: true);
+            ProjectSettings.SetSetting(PreviewScriptsSetting, true);
+            string failure = WithPreview(PreviewTranslatedScene, PreviewPath, scriptsRequested: true, _ => "");
+            return Failures(
+                failure,
+                engine.HasMeta(PreviewTranslatedMeta) ? "" : "the translated text's [img] resource ran no script with scripts allowed"
+            );
+        }
+        finally
+        {
+            engine.RemoveMeta(PreviewTranslatedMeta);
+        }
+    }
+
+    // C240's scripts-off rows: the scene has a root, its translated text's [img] resource runs no script, and the main
+    // domain keeps the Enabled it was given.
+    private static string TranslatedPreviewStrippedFailure(bool mainDomainOn)
+    {
+        Godot.GodotObject engine = Engine.Singleton;
+        engine.RemoveMeta(PreviewTranslatedMeta);
+        try
+        {
+            using var translation = new MainTranslationScope(enabled: mainDomainOn);
+            ProjectSettings.SetSetting(PreviewScriptsSetting, false);
+            string failure = WithPreview(PreviewTranslatedScene, PreviewPath, scriptsRequested: true, _ => "");
+            bool enabled = TranslationServer.GetOrAddDomain("").Enabled;
+            return Failures(
+                failure,
+                engine.HasMeta(PreviewTranslatedMeta) ? "the translated text's [img] resource ran its script in a stripped preview" : "",
+                enabled == mainDomainOn ? "" : $"the main domain's Enabled was left {enabled} after a scripts-off preview with it {mainDomainOn}"
+            );
+        }
+        finally
+        {
+            engine.RemoveMeta(PreviewTranslatedMeta);
+        }
+    }
+
+    // C240's throwing build: Enabled is off inside the build, the exception reaches the caller, and Enabled is on again.
+    private static string WithoutMainTranslationsFailure()
+    {
+        TranslationDomain domain = TranslationServer.GetOrAddDomain("");
+        using var translation = new MainTranslationScope(enabled: true);
+        bool enabledInside = true;
+        bool reached = false;
+        try
+        {
+            XscnPreviewScene.WithoutMainTranslations<int>(() =>
+            {
+                enabledInside = domain.Enabled;
+                throw new InvalidOperationException("the build threw");
+            });
+        }
+        catch (InvalidOperationException)
+        {
+            reached = true;
+        }
+
+        return Failures(
+            reached ? "" : "the build's exception did not reach the caller",
+            enabledInside ? "the main domain was still on inside the build" : "",
+            domain.Enabled ? "" : "the main domain was left off after the build threw"
+        );
+    }
+
     // A connection from a stripped node's script signal, and one to a stripped node's script method, are dropped with the
     // scripts, and kept when scripts are allowed.
     private static string PreviewDropsConnectionsOfStrippedNodes()
@@ -5184,6 +5306,40 @@ public partial class Checks : Node
         {
             ProjectSettings.SetSetting(setting, previous);
             previous.Dispose();
+        }
+    }
+
+    // Adds a Translation of the checks' translated key to the main domain, mapping it to the [img] path of a fresh .tres,
+    // and sets the domain's Enabled to a given value; on dispose it removes the translation, puts back the Enabled it
+    // found and deletes the .tres. Each scope writes its own .tres because Godot keeps a built-in script cached by
+    // "<file>::<id>" after its first load and does not run its _static_init again.
+    private sealed class MainTranslationScope : IDisposable
+    {
+        private static int copies;
+
+        private readonly TranslationDomain domain = TranslationServer.GetOrAddDomain("");
+        private readonly bool previous;
+        private readonly Translation translation = new() { Locale = TranslationServer.GetLocale() };
+        private readonly string file;
+
+        internal MainTranslationScope(bool enabled)
+        {
+            previous = domain.Enabled;
+            string path = OutFolder + $"translated_{++copies}.tres";
+            file = ProjectSettings.GlobalizePath(path);
+            Directory.CreateDirectory(ProjectSettings.GlobalizePath(OutFolder));
+            File.WriteAllText(file, PreviewTranslatedResource);
+            translation.AddMessage(PreviewTranslatedKey, $"[img]{path}[/img]", "");
+            domain.AddTranslation(translation);
+            domain.Enabled = enabled;
+        }
+
+        public void Dispose()
+        {
+            domain.RemoveTranslation(translation);
+            domain.Enabled = previous;
+            translation.Dispose();
+            File.Delete(file);
         }
     }
 
@@ -8169,6 +8325,92 @@ public partial class Checks : Node
         );
     }
 
+    // C241: a translated text's [img] resource runs no script in a preview with scripts off once the scene is shown, for
+    // the document itself and for scene tiles that TileMapLayer instances after the viewport enters the tree; a preview
+    // viewport would translate its text in its host's domain without one of its own.
+    private async Task<string> ATranslatedTextRunsNoScriptWhileAPreviewIsShown() =>
+        Failures(
+            await TranslatedShownFailure("the document's own text", PreviewPath, PreviewTranslatedScene),
+            await TranslatedTileFailure("a bundled tile scene", "translated_tile.tscn", TileScene(BundledTranslatedLabel(oldBool: false))),
+            await TranslatedTileFailure(
+                "a bundled tile scene with the old bool",
+                "translated_tile_bool.tscn",
+                TileScene(BundledTranslatedLabel(oldBool: true))
+            ),
+            await TranslatedTileFailure(
+                "a file tile scene",
+                "translated_tile_file.tscn",
+                TileSetScene(SceneExt("PackedScene", "translated_label.tscn"), "ExtResource(\"1_i\")"),
+                ("translated_label.tscn", TranslatedLabelScene)
+            ),
+            await TranslatedTileFailure(
+                "a base scene tile",
+                "translated_base_tile.tscn",
+                TileScene(BundledTranslatedLabel(oldBool: false).Replace("\"version\"", "\"base_scene\": -1, \"version\"", StringComparison.Ordinal))
+            ),
+            await TranslatedTileFailure(
+                "a base scene tile with a node-path mode",
+                "translated_base_override.tscn",
+                TileSceneOver("translated_base_label.tscn", BundledBaseOverride(nodePath: true)),
+                ("translated_base_label.tscn", TranslatedLabelScene)
+            )
+        );
+
+    // One C241 row: the document rendered with scripts off and the main domain on, with a translation scope of its own and
+    // a server of its own; the render loads and the [img] resource's script does not run.
+    private async Task<string> TranslatedShownFailure(string what, string document, string text)
+    {
+        string project = Globalized("res://");
+        Godot.GodotObject engine = Engine.Singleton;
+        engine.RemoveMeta(PreviewTranslatedMeta);
+        using var translation = new MainTranslationScope(enabled: true);
+        try
+        {
+            return await WithPreviewServer(
+                async (server, driver) =>
+                {
+                    using PreviewClient client = await OpenPreviewClientAsync(server, project).ConfigureAwait(false);
+                    await client.SendAsync(PreviewRenderJson(1, document, text, 64, 64)).ConfigureAwait(false);
+                    Dictionary<string, JsonElement> replies = await client.ReceiveThroughAsync([1]).ConfigureAwait(false);
+                    return PreviewLoadedFailure(replies, 1, what);
+                },
+                _ =>
+                    engine.HasMeta(PreviewTranslatedMeta)
+                        ? $"the translated text's [img] resource ran its script in a preview with scripts off ({what})"
+                        : ""
+            );
+        }
+        finally
+        {
+            engine.RemoveMeta(PreviewTranslatedMeta);
+        }
+    }
+
+    // A C241 row whose document instances a scene file written under the out folder, beside any files that scene names.
+    private async Task<string> TranslatedTileFailure(string what, string name, string scene, params (string Name, string Text)[] others)
+    {
+        string scenePath = OutFolder + name;
+        Directory.CreateDirectory(ProjectSettings.GlobalizePath(OutFolder));
+        try
+        {
+            foreach ((string other, string text) in others)
+            {
+                File.WriteAllText(ProjectSettings.GlobalizePath(OutFolder + other), text);
+            }
+
+            File.WriteAllText(ProjectSettings.GlobalizePath(scenePath), scene);
+            return await TranslatedShownFailure(what, PreviewPath, InstancingScene(scenePath));
+        }
+        finally
+        {
+            File.Delete(ProjectSettings.GlobalizePath(scenePath));
+            foreach ((string other, string _) in others)
+            {
+                File.Delete(ProjectSettings.GlobalizePath(OutFolder + other));
+            }
+        }
+    }
+
     // A file holding an element only the 4.8 betas read loads as nothing, and the log says which format it is in.
     private static string AFileInTheBetaSceneFormatIsRefused() =>
         Failures(
@@ -8309,6 +8551,177 @@ public partial class Checks : Node
     private const string SignalsSceneStripped =
         "[gd_scene format=3]\n\n[node name=\"Root\" type=\"Control\"]\n\n[node name=\"Emitter\" type=\"Control\" parent=\".\"]\n\n"
         + "[node name=\"Plain\" type=\"Control\" parent=\".\"]\n\n[node name=\"Ok\" type=\"Button\" parent=\".\"]\n";
+
+    // C242: the strip writes auto_translate_mode = 2 first on a node that may be a RichTextLabel and drops its own writes
+    // of the mode and of the old auto_translate bool; a typed node that cannot be a label keeps its own writes and
+    // node_paths; a node whose class is another scene's to say keeps only a Disabled mode; node_paths follows the rule.
+    private static string AStrippedLabelKeepsItsTextUntranslated() =>
+        Failures(StrippedLabelTranslationFailure(), StrippedOtherTranslationFailure(), StrippedBundledTranslationFailure());
+
+    // C242's rows in a _bundled: a property whose name carries FLAG_PATH_PROPERTY_IS_NODE is set to a node (or null) by
+    // Godot, so it is dropped; an unflagged Disabled mode stays.
+    private static string StrippedBundledTranslationFailure()
+    {
+        const string subResource = "[sub_resource type=\"PackedScene\" id=\"PackedScene_b\"]\n_bundled = ";
+        string header = "[gd_scene format=3]\n\n" + SceneExt("PackedScene", "translated_base_label.tscn");
+        const string node = "\n\n[node name=\"Root\" type=\"Control\"]\n";
+        return Failures(
+            StrippedBundledNodesFailure(
+                "a _bundled property flagged as a node's path",
+                header + subResource + BundledBaseOverride(nodePath: true) + node,
+                [-1, -1, 2147483647, 0, -1, 0, 0]
+            ),
+            StrippedBundledNodesFailure(
+                "a _bundled unflagged Disabled mode",
+                header + subResource + BundledBaseOverride(nodePath: false) + node,
+                [-1, -1, 2147483647, 0, -1, 1, 1, 1, 0]
+            )
+        );
+    }
+
+    // The nodes array of the one PackedScene sub-resource's _bundled value in the text the strip writes from the scene.
+    private static string StrippedBundledNodesFailure(string what, string text, int[] expected)
+    {
+        string written = TscnWriter.Write(XscnPreviewScene.WithoutScripts(TscnReader.Read(text)));
+        GodotValue? bundled = TscnReader
+            .Read(written)
+            .SubResources.SelectMany(sub => sub.Properties)
+            .FirstOrDefault(property => property.Name == "_bundled")
+            ?.Value;
+        GodotValue? nodes = bundled is GodotDictionary dictionary
+            ? dictionary.Entries.FirstOrDefault(entry => entry.Key is GodotString { Value: "nodes" })?.Value
+            : null;
+        return nodes is GodotPackedInts { Items: var items } && items.SequenceEqual(expected)
+            ? ""
+            : $"{what}: the stripped _bundled has nodes {nodes}, not [{string.Join(", ", expected)}]: \"{Escaped(written)}\"";
+    }
+
+    // C242's rows for a node that may be a RichTextLabel: auto_translate_mode = 2 first, and no other write of the mode or
+    // of the old auto_translate bool.
+    private static string StrippedLabelTranslationFailure()
+    {
+        const string header = "[gd_scene format=3]\n\n[node name=\"Root\" type=\"Control\"]\n\n";
+        const string withPaths =
+            "[gd_scene format=3]\n\n[node name=\"Root\" type=\"Control\"]\n\n"
+            + "[node name=\"Label\" type=\"RichTextLabel\" parent=\".\" node_paths=PackedStringArray(\"auto_translate_mode\")]\n"
+            + "auto_translate_mode = 1\n";
+        return Failures(
+            StrippedPropertiesFailure(
+                "a label with the mode and the old bool",
+                header
+                    + "[node name=\"Label\" type=\"RichTextLabel\" parent=\".\"]\nauto_translate_mode = 1\nauto_translate = true\ntext = \"saved\"\n",
+                "Label",
+                new TscnProperty("auto_translate_mode", new GodotInt(2)),
+                new TscnProperty("text", new GodotString("saved"))
+            ),
+            StrippedPropertiesFailure(
+                "a label with neither",
+                header + "[node name=\"Label\" type=\"RichTextLabel\" parent=\".\"]\ntext = \"saved\"\n",
+                "Label",
+                new TscnProperty("auto_translate_mode", new GodotInt(2)),
+                new TscnProperty("text", new GodotString("saved"))
+            ),
+            Failures(
+                StrippedPropertiesFailure(
+                    "a label with node_paths naming the mode",
+                    withPaths,
+                    "Label",
+                    new TscnProperty("auto_translate_mode", new GodotInt(2))
+                ),
+                StrippedPathsFailure("a label with node_paths naming the mode", withPaths, "Label")
+            )
+        );
+    }
+
+    // C242's rows for a node that cannot be a label: a typed node keeps its own writes and node_paths, and a node whose
+    // class another scene says keeps only auto_translate_mode = 2 and never auto_translate.
+    private static string StrippedOtherTranslationFailure()
+    {
+        const string header = "[gd_scene format=3]\n\n[node name=\"Root\" type=\"Control\"]\n\n";
+        const string instance =
+            "[gd_scene format=3]\n\n[ext_resource type=\"PackedScene\" path=\""
+            + CasesPath
+            + "preview_inst_builtin.xscn\" id=\"1_i\"]\n\n[node name=\"Root\" type=\"Control\"]\n\n";
+        const string buttonPaths =
+            header
+            + "[node name=\"Button\" type=\"Button\" parent=\".\" node_paths=PackedStringArray(\"auto_translate_mode\")]\n"
+            + "auto_translate_mode = 1\n";
+        return Failures(
+            StrippedPropertiesFailure(
+                "a Button with the mode",
+                header + "[node name=\"Button\" type=\"Button\" parent=\".\"]\nauto_translate_mode = 1\ntext = \"hi\"\n",
+                "Button",
+                new TscnProperty("auto_translate_mode", new GodotInt(1)),
+                new TscnProperty("text", new GodotString("hi"))
+            ),
+            Failures(
+                StrippedPropertiesFailure(
+                    "a Button with node_paths naming the mode",
+                    buttonPaths,
+                    "Button",
+                    new TscnProperty("auto_translate_mode", new GodotInt(1))
+                ),
+                StrippedPathsFailure("a Button with node_paths naming the mode", buttonPaths, "Button", "auto_translate_mode")
+            ),
+            StrippedPropertiesFailure(
+                "an untyped override with the mode",
+                instance
+                    + "[node name=\"Held\" parent=\".\" instance=ExtResource(\"1_i\")]\n\n"
+                    + "[node name=\"Label\" parent=\"Held\"]\nauto_translate_mode = 1\n",
+                "Label"
+            ),
+            StrippedPropertiesFailure(
+                "an untyped override with the old bool",
+                instance
+                    + "[node name=\"Held\" parent=\".\" instance=ExtResource(\"1_i\")]\n\n"
+                    + "[node name=\"Label\" parent=\"Held\"]\nauto_translate = true\n",
+                "Label"
+            ),
+            StrippedPropertiesFailure(
+                "an instance root with the mode Disabled",
+                instance + "[node name=\"Held\" parent=\".\" instance=ExtResource(\"1_i\")]\nauto_translate_mode = 2\n",
+                "Held",
+                new TscnProperty("auto_translate_mode", new GodotInt(2))
+            ),
+            StrippedPropertiesFailure(
+                "an instance root with the mode Always",
+                instance + "[node name=\"Held\" parent=\".\" instance=ExtResource(\"1_i\")]\nauto_translate_mode = 1\n",
+                "Held"
+            )
+        );
+    }
+
+    // The properties of a named node in the text the strip writes from the scene, in order.
+    private static string StrippedPropertiesFailure(string what, string text, string nodeName, params TscnProperty[] expected)
+    {
+        string written = TscnWriter.Write(XscnPreviewScene.WithoutScripts(TscnReader.Read(text)));
+        TscnNode? node = TscnReader.Read(written).Nodes.FirstOrDefault(candidate => candidate.Name == nodeName);
+        if (node is null)
+        {
+            return $"{what}: the strip wrote no node {nodeName}: \"{Escaped(written)}\"";
+        }
+
+        return node.Properties.SequenceEqual(expected)
+            ? ""
+            : $"{what}: {nodeName} has [{PropertiesText(node.Properties)}], not [{PropertiesText(expected)}]: \"{Escaped(written)}\"";
+    }
+
+    // The node_paths of a named node in the text the strip writes, compared with the expected ones in order.
+    private static string StrippedPathsFailure(string what, string text, string nodeName, params string[] expected)
+    {
+        string written = TscnWriter.Write(XscnPreviewScene.WithoutScripts(TscnReader.Read(text)));
+        TscnNode? node = TscnReader.Read(written).Nodes.FirstOrDefault(candidate => candidate.Name == nodeName);
+        return node switch
+        {
+            null => $"{what}: the strip wrote no node {nodeName}: \"{Escaped(written)}\"",
+            _ when node.NodePaths.SequenceEqual(expected, StringComparer.Ordinal) => "",
+            _ => $"{what}: {nodeName} has node_paths [{string.Join(", ", node.NodePaths)}], not [{string.Join(", ", expected)}]: "
+                + $"\"{Escaped(written)}\"",
+        };
+    }
+
+    private static string PropertiesText(IEnumerable<TscnProperty> properties) =>
+        string.Join(", ", properties.Select(property => $"{property.Name}={property.Value}"));
 
     // The location the preview checks give a document they build in code, which no file holds.
     private const string BuiltPreviewPath = "res://checks/preview.xscn";
@@ -9052,6 +9465,36 @@ public partial class Checks : Node
     // The same, its variants naming the scene file under the out folder as ExtResource("1_i").
     private static string TileSceneOver(string name, string bundled) =>
         TileSetScene(SceneExt("PackedScene", name) + $"[sub_resource type=\"PackedScene\" id=\"P\"]\n_bundled = {bundled}\n\n", "SubResource(\"P\")");
+
+    // A _bundled scene of one RichTextLabel that is always translated, its text the key the checks' translation maps to an
+    // [img] path; the old auto_translate bool follows the mode when asked.
+    private static string BundledTranslatedLabel(bool oldBool)
+    {
+        string names = oldBool
+            ? "\"Label\", \"RichTextLabel\", \"bbcode_enabled\", \"auto_translate_mode\", \"auto_translate\", \"text\""
+            : "\"Label\", \"RichTextLabel\", \"bbcode_enabled\", \"auto_translate_mode\", \"text\"";
+        string variants = oldBool ? $"true, 1, true, \"{PreviewTranslatedKey}\"" : $"true, 1, \"{PreviewTranslatedKey}\"";
+        string nodes = oldBool ? "-1, -1, 1, 0, -1, 4, 2, 0, 3, 1, 4, 2, 5, 3, 0" : "-1, -1, 1, 0, -1, 3, 2, 0, 3, 1, 4, 2, 0";
+        return Bundled(names, variants, 1, nodes);
+    }
+
+    // A _bundled whose base scene is variant 0 and whose untyped root writes auto_translate_mode as property name index
+    // 1, flagged as a node's path when asked, with value variant index 1 (the int 2).
+    private static string BundledBaseOverride(bool nodePath) =>
+        Bundled(
+                "\"Root\", \"auto_translate_mode\"",
+                "ExtResource(\"1_i\"), 2",
+                1,
+                $"-1, -1, 2147483647, 0, -1, 1, {(nodePath ? 1073741824 : 0) + 1}, 1, 0"
+            )
+            .Replace("\"version\"", "\"base_scene\": 0, \"version\"", StringComparison.Ordinal);
+
+    // A .tscn scene whose root is that same always-translated label, for a scene tile that names a file.
+    private const string TranslatedLabelScene =
+        "[gd_scene format=3]\n\n[node name=\"Root\" type=\"RichTextLabel\"]\n"
+        + "bbcode_enabled = true\nauto_translate_mode = 1\ntext = \""
+        + PreviewTranslatedKey
+        + "\"\n";
 
     // A _bundled with no connection.
     private static string Bundled(string names, string variants, int count, string nodes) =>
