@@ -161,6 +161,10 @@ pwsh -NoProfile -File tools/gate.ps1 run --no-markers --log .tmp/editor-checks.l
 
 The script opens editor windows, so the gate routes it to a builder's hidden desktop. `.gate/desktop.toml` holds the hidden-desktop pattern, and the same exact pattern must be under `repos` and `desktop` in this PC's gate `remote.json` (`gate remote add`), or the run is not routed. A routed run makes `.tmp/editor-checks/` on the builder.
 
+A probe can run in the real editor without a route of its own: an untracked module initializer under `godot/` that takes over `editor-checks.ps1`'s import step. Such an initializer must send a child editor's output to a file: a reader callback runs on a pool thread, which waits for the initializer, and the child hangs on a full pipe.
+
+The editor loads the scripts of files present at its scan, so a `_static_init` marker is only valid for a file written after the scan. The engine notices a rebuilt assembly by whole-second file times, so two reloads within one second are seen as one. An `RID allocations ... were leaked at exit` line can appear in an editor that quits soon after an import, without any addon fault.
+
 ## The metadata file
 
 `metadata/godot-<major>.<minor>.json` is regenerated on each new Godot minor version, with that version's console binary; a patch release keeps the API, so the file for its minor version stays. The format and what the dump reads are in [`../tools/metadata-dump/README.md`](../tools/metadata-dump/README.md).

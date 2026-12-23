@@ -1,33 +1,42 @@
 # Preview with scripts off: the guard for paths in strings, classes and the editor around it
 
-Design for GXAML-301 (a shader `#include` can load a project script with scripts off), GXAML-302 (RichTextLabel BBCode can load a scripted resource), GXAML-306 (refuse editor-only and extension classes) and GXAML-307 (keep a scripts-off document out of the editor around it). It comes from a design review over the measurements in GXAML-301's comments ("the map" below: the case table, the grammars, the include bases). Nothing here is built; the engine behaviour is read from source, and the probes at the end say what a run must confirm first.
+Design for GXAML-301 (a shader `#include` can load a project script with scripts off), GXAML-302 (RichTextLabel BBCode can load a scripted resource), GXAML-306 (refuse editor-only and extension classes) and GXAML-307 (keep a scripts-off document out of the editor around it). It comes from a design review over the measurements in GXAML-301's comments ("the map" below: the case table, the grammars, the include bases).
+
+Nothing here is built. The engine behaviour is read from source, and [Probes](#probes) records what runs on 4.7.2 and 4.8 showed.
 
 Owner ruling: with scripts off, the preview refuses a shader include or a BBCode path that names a file that could run code, with `GXC0121` naming the path. Includes of `.gdshaderinc` files, images, and resources that hold no script still preview. A scene that uses a native-extension class is refused, naming the class.
 
 Orchestrator decisions, open to the owner:
 
-- The three-part design below is taken as recommended: the text judge decides, the load guard backs it up, containment closes the moments neither covers. If probe 4 shows a cost or a crash, the judge ships alone and the recorder stays in the checks.
+- The three-part design below is taken as recommended: the text judge decides, the load guard backs it up, containment closes the moments neither covers.
+- The judge and the guard both ship, on one condition: a canary load proves the guard at arming and at disarming, and an unanswered canary refuses the preview. The check at disarming has not been run.
 - The ports of Godot's comment stripper, tokenizer and BBCode path scan are pure functions with no Godot reference. They live in the addon, in files of their own that the core test project compiles by link, so xUnit reaches them and the core's public surface does not grow.
 - A `.gd` or `.tscn` named by BBCode is refused too, although the type hint stops it today. An imported font is refused until GXAML-204 (preview a scene that uses a compressed imported font).
 
 Owner ruling on the order: GXAML-306 and GXAML-307 come first in the next release, right after GXAML-294.
 
-Order of work: GXAML-306 (it removes every string home inside an `Object()` value); GXAML-307; the probes; the judge with GXAML-301 and GXAML-302; the guard. One at a time, since all four edit the same addon files and `godot/checks/Checks.cs`, and after the second landing of GXAML-294 (remove the 4.8 betas' scene format), which edits them too.
+Order of work: GXAML-306 (it removes every string home inside an `Object()` value); GXAML-307; the judge with GXAML-301 and GXAML-302; the guard. One at a time, since all of them edit the same addon files and `godot/checks/Checks.cs`, and after the second landing of GXAML-294 (remove the 4.8 betas' scene format), which edits them too.
+
+## Open today: Preview Translation runs a project script
+
+With the editor's View > Preview Translation on, a translated string holding an `[img]` path runs a project script through the real preview server, with scripts off. `PackedScene.Instantiate` sets `text` while the node is outside the tree, and such a node translates in the main domain (`node.cpp:1387`), so the preview viewport's own domain cannot cover the build.
+
+Switching the main domain off for the build closes it, whichever way the rest of this design goes. The editor keeps that domain off unless Preview Translation is on, and remembers the choice per project.
 
 ## Recommendation
 
-A mix in three parts: **A decides, B backstops, containment removes the moments neither covers.** Everything below is read from source (4.8 line numbers), not run; the probes at the end list what a run must confirm. By diff, 4.7.2's `_load`, `_load_start` and `exists` are identical to 4.8's.
+A mix in three parts: **A decides, B backstops, containment removes the moments neither covers.** Line numbers are 4.8's. What was not run under [Probes](#probes) is read from source; by diff, 4.7.2's `_load`, `_load_start` and `exists` are identical to 4.8's.
 
 1. **Judge (A)**: the map's exact ports, run before anything is built. It is the only part that refuses in a correct build, and the only one that can point at the string.
-2. **Guard (B)**: one front loader, armed only for the synchronous build on the main thread. It classifies each path Godot really asks for with the same classifier and answers an unsafe one with a throwaway object; the preview is then refused with GXC0121 naming that path.
-3. **Containment**: a private translation domain on the preview viewport, deferred shader work forced inside the build, the scene freed as today.
+2. **Guard (B)**: one front loader, armed on the main thread from the synchronous build until the preview viewport has entered the tree, and proved by a canary. It classifies each path Godot really asks for with the same classifier and answers an unsafe one with a throwaway object; the preview is then refused with GXC0121 naming that path.
+3. **Containment**: the main translation domain off for the build, a private one on the preview viewport while it is shown, and the scene freed as today.
 
 **A alone fails open on drift.** It reimplements two engine parsers, the two engines already differ, and users run a new Godot before our fuzz does.
 
 **B alone has holes an attacker who knows the project would pick:**
-- A cache hit returns before any loader is asked (`resource_loader.cpp:799`). A `@tool` Texture2D subclass held by an open scene has `_draw` and `_get_width` virtuals (`texture.cpp:142-150`), so `[img]` to it would draw it in the preview (probe 5).
-- An in-flight load of the same path is attached to (`:768`); the editor's thumbnail thread loads project files (`editor_resource_preview.cpp:72`).
-- Loads after the build are unguarded. The loader is global, so arming it while the scene is shown would answer the editor's own main-thread loads with a stand-in; a scene opened in that frame would lose its scripts and could be saved that way.
+- A cache hit returns before any loader is asked (`resource_loader.cpp:799`). A `@tool` Texture2D subclass held by an open scene has `_draw_rect` and `_get_width` virtuals (`texture.cpp:142-150`), so `[img]` to it runs `_get_width` during the build and `_draw_rect` when the picture is drawn (probe 5).
+- An in-flight load of the same path is attached to (`:768`, probe 1); the editor's thumbnail thread loads project files (`editor_resource_preview.cpp:72`).
+- Loads after the preview enters the tree are unguarded. The loader is global, so arming it while the scene is shown would answer the editor's own main-thread loads with a stand-in; a scene opened in that frame would lose its scripts and could be saved that way.
 - A built-in script in a `.tres` makes no load call, so the guard must classify file content anyway.
 - It cannot veto: a null or error result falls through to the next loader (`:284-294`, the GXAML-203 behaviour). It cannot make `exists` false (`:1247`), and need not.
 
@@ -40,7 +49,15 @@ What B sees well: the remapped path (translation remap, uid, `.remap`), the type
 
 **Reporting.** The picture is refused whole in both cases, as the ruling says. The judge's issue sits at the string; the guard's says the path "was asked for while the preview was built", which marks a judge bug.
 
-**Registration.** Add the guard once at plugin enable. Adding and removing per render shifts the static `loader[]` with no lock (`:1270-1283`) while worker threads iterate it. Unarmed or off the main thread, `_RecognizePath` returns false after one volatile read. Custom loaders are appended (`:1672`), so the addon's own loaders sit behind it.
+**Registration.** Add the guard at plugin enable, and **prove it at every arming**. The engine drops every scripted loader on each script class update (`editor_file_system.cpp:2190, 2195`, `resource_loader.cpp:1699-1702`), which a first scan and every C# assembly reload cause, and nothing is printed. So before a build, load a canary path with the guard armed. If the stand-in does not come back, add the guard at the front again and repeat.
+
+Repeat the canary when disarming; this check has not been run. If either canary still goes unanswered, refuse the preview. The front position was proved by loading real `.tres` files; a canary path that does not exist was not tried for it.
+
+Never add the guard from inside `script_classes_updated`, or in `OnAfterDeserialize` alone: the engine removes it right after both. Never make it a `[GlobalClass]`: the engine would add a second one at the back.
+
+Do not add and remove it per render, which shifts the static `loader[]` with no lock (`:1270-1283`) while worker threads iterate it. Adding it again happens at most once per script class update, after the engine has itself shifted the same array the same way.
+
+Unarmed or off the main thread, `_RecognizePath` returns false after one volatile read. The engine also asks the guard for resource types, script classes and uids. Override `_GetResourceUid` to return -1, or the engine tries to open a `.uid` file for it on each uid query. Custom loaders are appended (`:1672`), so the addon's own loaders sit behind it.
 
 ## Invariants and sites
 
@@ -49,10 +66,12 @@ What B sees well: the remapped path (translation remap, uid, `.remap`), the type
 3. One classifier: the judge and the guard both call `XscnPreviewReferences.Classification` (`:435`) on `PlaceholderPath` (`:347`); the guard never re-enters `ResourceLoader`.
 4. A candidate naming no file, sidecar or remap is safe (map decision 1).
 5. A VisualShader string is self-contained: refuse one where the comment stripper or tokenizer ends inside a quote or comment (map decision 2), and judge containers joined as well as by element.
-6. The guard is armed only inside `XscnPreviewScene.LoadAndInstantiate` (`:106`) on the scripts-off path, on the main thread, and disarmed in `finally`.
-7. A guard record refuses the preview and frees the root: `Instantiate` (`:65`).
+6. The guard is armed only on the scripts-off path, on the main thread, from before `XscnPreviewScene.LoadAndInstantiate` (`:106`) until `host.AddChild(viewport)` (`XscnPreviewServer.cs:780`) returns, and disarmed in `finally`. A canary proves it at both ends.
+7. A guard record or an unanswered canary refuses the preview and frees the root: `Instantiate` (`:65`).
 8. The stand-in is plain, path-preset and unreferenced after the call.
-9. The preview viewport has a private, empty translation domain: `XscnPreviewServer` (`:770-780`). `translation_domain` is a bound method, not a property (`object.cpp:1985`), so no document can override it. This replaces judging messages (map decision 4).
+9. Translation is contained in two scopes, which together replace judging messages (map decision 4):
+   - **Build scope**: the main domain's `Enabled` is false for the synchronous build and restored in `finally`, because a node outside the tree translates in the main domain. What this does to other threads that translate at that moment was not measured.
+   - **Show scope**: the preview viewport has a private, empty domain, set before the root is added (`XscnPreviewServer`, `:770-780`). `translation_domain` is a bound method, not a property (`object.cpp:1985`), so no document can override it.
 10. In tests, every path the recorder saw was predicted by the judge.
 
 ## Actors and moments
@@ -60,8 +79,8 @@ What B sees well: the remapped path (translation remap, uid, `.remap`), the type
 | Moment and source | Covered by |
 |---|---|
 | Build, synchronous, main thread: each `text`, `bbcode_enabled` or `scroll_active` set re-parses (`rich_text_label.cpp:7572, 7606, 5561`); `Shader::set_code`; `ShaderMaterial::set_shader` forcing `get_rid` (`material.cpp:402`) | judge and guard |
-| First flush after the build: a VisualShader no material forced (`visual_shader.cpp:2320`) | judge; guard only if the build calls `GetCode()` on it |
-| Enter tree: `set_text` returns early (`:7560`; 4.7.2 `:2706`) | no load |
+| A VisualShader nothing compiled: its update is never queued (`modules/visual_shader/visual_shader.cpp:2314`) | no load on either engine; the judge still refuses its string |
+| Enter tree: `NOTIFICATION_POST_ENTER_TREE` sends `TRANSLATION_CHANGED` (`node.cpp:188`), which parses the text again (`rich_text_label.cpp:2781`), so each path is asked for again | judge; guard, still armed through `host.AddChild(viewport)` |
 | While shown: TRANSLATION_CHANGED or layout direction re-parses (`:2780`); an include's `changed` recompiles (`shader.cpp:64`) | judge only: same strings, same paths, given invariant 9 |
 | Other threads: thumbnail, import and scan; RichTextLabel's `threaded` only shapes (`:4041`) | not the preview's; the guard ignores them |
 
@@ -73,8 +92,9 @@ All the map's case-table rows, plus one per gap:
 |---|---|
 | `[img]` to a `@tool` scripted texture already loaded and held | refused by the judge; with the judge bypassed, the recorder shows no ask |
 | Same path with `LoadThreadedRequest` outstanding | refused, whatever the timing |
-| VisualShader with a global-expression include, not assigned to a material | refused; with the judge bypassed, the ask lands inside the build scope |
-| Text is a key whose project translation holds `[img]evil.tres` | previews the key, nothing asked |
+| VisualShader with a global-expression include, not assigned to a material | refused; with the judge bypassed, nothing is asked |
+| The same shader assigned to a material | refused; with the judge bypassed, the ask lands inside the build scope |
+| Main translation domain switched on first; text is a key whose project translation holds `[img]evil.tres` | previews the key, nothing asked |
 | `[img]` to a `.tres` with a built-in script | refused by content |
 | `[img]res://p/icon.png` under the guard (asks for the `.godot/imported` file) | previews |
 | `[img]icon.png` with a translation remap to `evil.tres` | refused, naming the target |
@@ -83,10 +103,14 @@ All the map's case-table rows, plus one per gap:
 | `resource_access_flags = 31` with an OS path (4.8) | refused |
 | After a guard refusal | `HasCached(path)` is false; a normal load returns the real type |
 | Guard registered but unarmed; guard armed with a worker-thread load | the real resource both times |
+| First scan of a project with no `.godot`, then a build | the guard answers the canary |
+| A `class_name` script added, then a build | the guard answers the canary |
+| An assembly reload, then a build | the guard answers the canary |
+| A build whose canary goes unanswered | refused |
 | `[b]hello[/b]`; a Label whose text is `#include "x.gd"` naming no file; `safe.gdshaderinc` | preview |
 
 - **Where the ports live.** They are pure string functions; put them where xUnit reaches them and replay an engine-recorded corpus per Godot version (string to asked paths). Whether that is the core is the owner's call, since it touches the core's boundary. The fuzz with the recorder stays as a Godot-side check.
-- **Fixtures.** The map's rig ran `--scene`, which is game mode. In the editor only `@tool` scripts run on load (`gdscript.cpp:853, 889`), so editor-check fixtures need `@tool`; the rule stays "holds a script".
+- **Fixtures.** The map's rig ran `--scene`, which is game mode. In the editor only `@tool` scripts run on load (`gdscript.cpp:853, 889`), so editor-check fixtures need `@tool`; the rule stays "holds a script". A draw marker goes in `_draw_rect`, which is what RichTextLabel's drawing reaches.
 
 ## Upkeep per Godot version
 
@@ -97,14 +121,16 @@ All the map's case-table rows, plus one per gap:
 ## Siblings: one structure
 
 - **Judges**: an ordered list run by `Judged` over one document walk: text Godot reads differently, references, classes and `Object()` values (GXAML-306), then strings (GXAML-301, GXAML-302). GXAML-306 goes before strings, because refusing every `Object()` removes the inline-Object include base and every string home inside an `Object()` value.
-- **Build scope** around `LoadAndInstantiate`: arms the guard. GXAML-307's `resource_path` registration belongs here; it asks the same thing, what the build left in the editor's cache.
-- **Show scope** in the server: the translation domain, and GXAML-307's windows and 3D world.
+- **Build scope**: switches the main translation domain off around `LoadAndInstantiate`, and arms the guard from there until `host.AddChild(viewport)` returns, with a canary at both ends. GXAML-307's `resource_path` registration belongs here; it asks the same thing, what the build left in the editor's cache.
+- **Show scope** in the server: the private translation domain, and GXAML-307's windows and 3D world.
 
 No abstraction beyond that list and two scope types.
 
 ## Leave out
 
-- Arming the guard while the scene is shown.
+- Arming the guard while the scene is shown, once `host.AddChild(viewport)` has returned.
+- A guard without the canary.
+- Forcing deferred shader work inside the build: calling `GetCode()` would cause the only load there is.
 - Right-typed stand-ins, and drawing without the image.
 - Adding and removing the loader per render.
 - Judging translation messages, a version switch, and enumerating the cache.
@@ -113,16 +139,22 @@ No abstraction beyond that list and two scope types.
 
 ## Strongest argument against
 
-The guard could be test-only, as the rig's recorder was. The fuzz says the ports miss nothing, so in the product the guard adds a global hook that crosses into C# on every loader query in the editor, with assembly-reload and thread risks, and it is blind exactly where a careful attacker aims. My answer is that it is what makes an engine version we have not fuzzed fail closed. If probe 4 shows a cost or a crash, ship the judge alone and keep the recorder in checks.
+The guard could be test-only, as the rig's recorder was. The fuzz says the ports miss nothing, so in the product the guard adds a global hook that crosses into C# on loader queries across the editor, with assembly-reload and thread risks, it is silently removed on every script class update, and it is blind exactly where a careful attacker aims. My answer is that it is what makes an engine version we have not fuzzed fail closed.
+
+The probes showed no crash and little cost, so the judge and the guard both ship, on the condition that a canary proves the guard at arming and at disarming and an unanswered canary refuses the preview. The check at disarming has not been run. Without the canary the judge ships alone, since a guard registered once would give confidence without protection. The judge stays the only cover for the warm cache and for a load already in flight.
+
+The limits of that evidence: one Windows machine and a small number of large-project runs, which a rare race would not show in. A worker thread querying loaders across a reload logs `Handle is not initialized` errors; the addon's own loaders already have this race, and the guard adds to it.
 
 ## Probes
 
-1. Stand-in with `SetPathCache` preset: is `HasCached` false after a guarded load, on both engines?
-2. Which translation domain does the scene root get under the preview host (the editor root is `godot.editor`, `main.cpp:4651`; the edited scene root is the main one, `editor_node.cpp:9121`), and does a private domain return the key under `auto_translate_mode = Always`?
-3. Does an unassigned VisualShader's update ask after `Instantiate` returns?
-4. Guard registered through a first scan and import of a large project: calls, time, no crash.
-5. The warm-cache hole in the editor with the judge bypassed: no ask, marker written on draw.
-6. An assembly reload with the guard registered: one live instance at the front afterwards.
+Each ran on 4.7.2 and 4.8 in a windowed editor, and both engines gave the same answers.
+
+1. **Stand-in with a preset path**: `HasCached` is false after a guarded load, by path and by `uid://`, and the next normal load returns the real type. A load of a path with a `LoadThreadedRequest` outstanding is not asked, and its script runs.
+2. **Translation domains**: the preview's scene root inherits `godot.editor` from the host plugin. A private viewport domain does not cover the build; with Preview Translation on, only switching the main domain off keeps a translated `[img]` from running a project script.
+3. **Unassigned VisualShader**: it never asks by itself, in the build or in later frames. Calling `GetCode()` makes it ask.
+4. **First scan and import of a large project**: a guard registered once is gone before the scan ends. Kept registered, it showed no crash and a small fraction of a second of thread time inside C#.
+5. **Warm cache**: a held `@tool` texture is not asked, and runs `_get_width` in the build and `_draw_rect` when shown. A cold one answered with the stand-in runs nothing, and entering the tree asks for it again.
+6. **Assembly reload**: no live guard is left at the front, nor after a `class_name` script is added. Adding it again when a canary goes unanswered puts one back.
 
 ## The editor around the preview, measured (GXAML-306, GXAML-307)
 
@@ -136,7 +168,7 @@ Measured in a real editor on Godot 4.7.2 and 4.8 through the preview server; tab
 
 What the preview must do:
 
-- **Classes**: a node type is an instantiable core-API class that is a Node, a resource type one that is a Resource, and neither is a Script. Core API alone is not enough, since `ProjectSettings` and `AudioServer` are core. Every `Object(...)` value is refused; Godot does save one for metadata holding a plain object, so the message names the property and the class.
+- **Classes**: a node type is an instantiable core-API class that is a Node, a resource type one that is a Resource, and neither is a Script. Core API alone is not enough, since `ProjectSettings` and `AudioServer` are core. Every `Object(...)` value is refused; Godot does save one for metadata holding a plain object, so the message names the property and the class. With scripts off a `CameraTexture` is refused by name (owner's ruling), since its constructor turns on the computer's cameras.
 - **Dropped in every home** (instances, referenced resources and `_bundled` too): `resource_path`, `force_native`, `use_native_dialog` and the other native-window flags, `world_scale`, audio `autoplay` and `playing`, `ShaderGlobalsOverride` values. A window is drawn in the picture with `exclusive = false`, and a `StatusIndicator` is hidden.
 - **Own world**: the preview viewport gets its own World3D and embeds sub-windows.
 - **NodePaths** that leave their own scene are emptied; the preview still draws.
