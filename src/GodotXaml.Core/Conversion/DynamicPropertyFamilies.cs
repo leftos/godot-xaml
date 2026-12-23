@@ -9,10 +9,11 @@ namespace GodotXaml.Core.Conversion;
 /// The names each Godot class adds in its <c>_get_property_list</c> (or through a <c>PropertyListHelper</c>), which ClassDB
 /// does not list and the metadata dump cannot see, since an instance shows only the names that exist at that moment. Each
 /// class's families are in the order its function adds them, so the way back can place such a name in its declaring
-/// class's slot of Godot's list. Read from the Godot 4.7.2 source; a row may name a property an older version's ClassDB
-/// lists, where the class list ranks it first. Editor-only classes, the Missing* and script classes, <c>InstancePlaceholder</c>
-/// and the theme overrides of Control and Window are left out, and so is
-/// <c>OpenXRCompositionLayer</c>, which adds any slash name a GDExtension supplies (the engine ships none). Every row states
+/// class's slot of Godot's list. Read from the Godot 4.7.2 and 4.8 sources; a row or key may exist in 4.8 alone, since a 4.7
+/// file never holds it, and a row may name a property an older version's ClassDB lists, where the class list ranks it first.
+/// Editor-only classes, the Missing* and script classes, <c>InstancePlaceholder</c> and the theme overrides of Control and
+/// Window are left out, and so is <c>OpenXRCompositionLayer</c>, which adds any slash name a GDExtension supplies (the engine
+/// ships none). Every row states
 /// how Godot creates its entries on load (<see cref="EntryCreation"/>): in any order; sized first by a count property ranked
 /// before the family, named on the row; listed by number in a fixed key order; or in any order but listed in a key order a
 /// sibling property's value chooses (a VisualShader's flags/ by its mode); or in any order but placed by the row's own ranker
@@ -52,6 +53,7 @@ internal static class DynamicPropertyFamilies
         "position",
         "rotation",
         "scale",
+        "skin_scale",
         "bone_meta",
         "pose",
         "bound_children",
@@ -65,8 +67,13 @@ internal static class DynamicPropertyFamilies
     private static readonly string[] TransitionInputKeys = ["name", "auto_advance", "break_loop_at_end", "reset"];
 
     // modules/visual_shader/visual_shader.cpp, VisualShader::_get_property_list; VisualShader::_set creates a node only on its
-    // node, and casts the node unchecked for size, input_ports, output_ports and expression.
+    // node, and casts the node unchecked for size, input_ports, output_ports and expression. Godot 4.8 lists the same keys from
+    // modules/visual_shader/shader_graph.cpp, ShaderGraph::get_graph_property_list, for a VisualShaderGroup too.
     private static readonly string[] VisualShaderNodeKeys = ["node", "position", "size", "input_ports", "output_ports", "expression"];
+
+    // modules/visual_shader/visual_shader_group.cpp, VisualShaderGroup::_bind_methods (PropertyListHelper registrations, Godot
+    // 4.8): one input or output port's keys.
+    private static readonly string[] GroupPortKeys = ["name", "type"];
 
     // modules/visual_shader/visual_shader.cpp, VisualShader::_get_property_list lists modes/ in the order
     // servers/rendering/shader_types.cpp, ShaderTypes::ShaderTypes registers the render modes with options; no shader mode
@@ -221,6 +228,7 @@ internal static class DynamicPropertyFamilies
         "limitation/right_axis",
         "limitation/right_axis_vector",
         "limitation/rotation_offset",
+        "use_rest_for_limitation",
     ];
 
     // scene/3d/two_bone_ik_3d.cpp, TwoBoneIK3D::_get_property_list: one setting's keys.
@@ -363,7 +371,7 @@ internal static class DynamicPropertyFamilies
     private static readonly string[] AimKeys = ["forward_axis", "use_euler", "primary_rotation_axis", "use_secondary_rotation", "relative"];
 
     // scene/3d/copy_transform_modifier_3d.cpp, CopyTransformModifier3D::_get_property_list: one setting's own keys.
-    private static readonly string[] CopyKeys = ["copy", "axes", "invert", "relative", "additive"];
+    private static readonly string[] CopyKeys = ["copy", "axes", "invert", "global", "relative", "additive"];
 
     // scene/3d/convert_transform_modifier_3d.cpp, ConvertTransformModifier3D::_get_property_list: one setting's own keys.
     private static readonly string[] ConvertKeys =
@@ -376,9 +384,13 @@ internal static class DynamicPropertyFamilies
         "reference/axis",
         "reference/range_min",
         "reference/range_max",
+        "global",
         "relative",
         "additive",
     ];
+
+    // scene/3d/bone_space_adjuster_3d.cpp, BoneSpaceAdjuster3D::_get_property_list (Godot 4.8): one setting's keys.
+    private static readonly string[] SpaceAdjusterKeys = ["bone_name", "bone", "use_bone_skin_scale", "bone_scale"];
 
     // scene/3d/bone_twist_disperser_3d.cpp, BoneTwistDisperser3D::_get_property_list: one setting's keys, its joints after
     // joint_count.
@@ -425,7 +437,7 @@ internal static class DynamicPropertyFamilies
 
     // scene/gui/popup_menu.cpp and scene/gui/menu_button.cpp, PopupMenu::_bind_methods and MenuButton::_bind_methods
     // (PropertyListHelper registrations): one item's keys, the same order in both classes.
-    private static readonly string[] PopupItemKeys = ["text", "icon", "checkable", "checked", "id", "disabled", "separator"];
+    private static readonly string[] PopupItemKeys = ["text", "icon", "checkable", "checked", "indeterminate", "id", "disabled", "separator"];
 
     // scene/gui/item_list.cpp, ItemList::_bind_methods (PropertyListHelper registration): one item's keys.
     private static readonly string[] ListItemKeys = ["text", "icon", "selectable", "disabled"];
@@ -461,6 +473,7 @@ internal static class DynamicPropertyFamilies
     private static readonly string[] MeshLibraryItemKeys =
     [
         "name",
+        "category",
         "mesh",
         "mesh_transform",
         "mesh_cast_shadow",
@@ -554,6 +567,9 @@ internal static class DynamicPropertyFamilies
         .. BoneConstraintRows("AimModifier3D", AimKeys),
         .. BoneConstraintRows("CopyTransformModifier3D", CopyKeys),
         .. BoneConstraintRows("ConvertTransformModifier3D", ConvertKeys),
+        // scene/3d/bone_space_adjuster_3d.cpp, BoneSpaceAdjuster3D::_get_property_list (Godot 4.8); BoneSpaceAdjuster3D::_set
+        // refuses an index past setting_size.
+        Row.SizedFirst("BoneSpaceAdjuster3D", @"^settings/(?<index>[0-9]+)/(?<key>.*)", "setting_size", SpaceAdjusterKeys, []),
         // scene/3d/limit_angular_velocity_modifier_3d.cpp, LimitAngularVelocityModifier3D::_get_property_list
         Row.SizedFirst("LimitAngularVelocityModifier3D", @"^chains/(?<index>[0-9]+)/(?<key>.*)", "chain_count", LimitChainKeys, []),
         Row.SizedFirst("LimitAngularVelocityModifier3D", @"^joints/[0-9]+/", "joint_count"),
@@ -597,7 +613,7 @@ internal static class DynamicPropertyFamilies
         Row.AnyOrder("GridMap", @"^baked_meshes\z"),
         Row.AnyOrder("GridMap", @"^data\z"),
         // scene/resources/theme.cpp, Theme::_get_property_list (one list, sorted by name)
-        Row.AnyOrder("Theme", @"^[^/]+/(?:base_type$|(?:icons|styles|fonts|font_sizes|colors|constants)/)"),
+        Row.AnyOrder("Theme", @"^[^/]+/(?:base_type$|(?:icons|styles|fonts|font_sizes|colors|constants|sounds)/)"),
         // scene/resources/2d/tile_set.cpp, TileSet::_get_property_list
         // Each layer kind's layers in numeric order, each layer's keys in a fixed order; TileSet::_set adds layers up to the
         // index on any key, so any order loads.
@@ -681,6 +697,13 @@ internal static class DynamicPropertyFamilies
         // A graph type the list does not name (VisualShader::_set reads it as vertex) still needs its node first.
         Row.OnKey("VisualShader", @"^nodes/[^/]+/(?<index>[0-9]+)/(?<key>[^/]*)", VisualShaderNodeKeys),
         Row.AnyOrder("VisualShader", @"^nodes/"),
+        // modules/visual_shader/visual_shader_group.cpp, VisualShaderGroup::_get_property_list (Godot 4.8): the ports, which the
+        // group's input and output nodes take theirs from, then its graph's nodes by id with node first, then the connections,
+        // which need the nodes and their ports.
+        Row.SizedFirst("VisualShaderGroup", @"^input_port_(?<index>[0-9]+)/(?<key>.*)\z", "input_port_count", GroupPortKeys, []),
+        Row.SizedFirst("VisualShaderGroup", @"^output_port_(?<index>[0-9]+)/(?<key>.*)\z", "output_port_count", GroupPortKeys, []),
+        Row.OnKey("VisualShaderGroup", @"^nodes/(?<index>[0-9]+)/(?<key>[^/]*)", VisualShaderNodeKeys),
+        Row.AnyOrder("VisualShaderGroup", @"^nodes/connections\z"),
         // modules/multiplayer/scene_replication_config.cpp, SceneReplicationConfig::_get_property_list
         Row.OnKey("SceneReplicationConfig", @"^properties/(?<index>[0-9]+)/(?<key>[^/]*)", ReplicationPropertyKeys),
         // scene/animation/animation_blend_tree.cpp, AnimationNodeBlendTree::_get_property_list

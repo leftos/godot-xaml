@@ -63,21 +63,25 @@ public sealed class ResourceForwardTests
         Assert.Equal(golden, XscnWriter.Write(parsed.Document, Metadata));
     }
 
-    [Fact]
-    public void ConvertsAFourEightSceneHolderToItsGoldenXres()
+    public static TheoryData<string> Resources48 => new("scene_holder", "theme_sounds", "mesh_library_category", "visual_shader_group");
+
+    [Theory]
+    [MemberData(nameof(Resources48))]
+    public void ConvertsAFourEightResourceToItsGoldenXres(string name)
     {
-        TscnDocument source = TscnReader.Read(ReadFixture("tscn48", "scene_holder.tres"));
+        TscnDocument source = TscnReader.Read(ReadFixture("tscn48", name + ".tres"));
 
         ConversionResult<XscnDocument> result = TscnToXscn.Convert(source, Metadata48, Options);
 
         Assert.Empty(result.Issues);
-        Assert.Equal(ReadFixture("converted48", "scene_holder.xres"), XscnWriter.Write(result.Document, Metadata48));
+        Assert.Equal(ReadFixture("converted48", name + ".xres"), XscnWriter.Write(result.Document, Metadata48));
     }
 
-    [Fact]
-    public void AFourEightGoldenXresIsCanonical()
+    [Theory]
+    [MemberData(nameof(Resources48))]
+    public void AFourEightGoldenXresIsCanonical(string name)
     {
-        string golden = ReadFixture("converted48", "scene_holder.xres");
+        string golden = ReadFixture("converted48", name + ".xres");
 
         XscnParseResult parsed = XscnParser.Parse(golden, XscnDocumentKind.Resource, Metadata48);
 

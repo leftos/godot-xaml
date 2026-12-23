@@ -5,11 +5,17 @@ using static GodotXaml.Core.Conversion.DynamicPropertyFamilies;
 
 namespace GodotXaml.Core.Tests.Conversion;
 
-// Every row of the dynamic-family table is exercised by a fixture under tests/fixtures/scenes, or carries a reviewed reason
-// no fixture can hold it; a reason whose row is gone or now covered fails too, so the list never outlives its rows.
+// Every row of the dynamic-family table is exercised by a fixture under tests/fixtures/scenes or tests/fixtures/tscn48, or
+// carries a reviewed reason no fixture can hold it; a reason whose row is gone or now covered fails too, so the list never
+// outlives its rows.
 public sealed class DynamicFamilyCoverageTests
 {
-    private static readonly GodotMetadata Metadata = GodotMetadata.Load(RepoFiles.PathOf("metadata", "godot-4.7.json"));
+    // Each fixture folder with the metadata of the Godot version that saved its files.
+    private static readonly (string Folder, GodotMetadata Metadata)[] Sources =
+    [
+        ("scenes", GodotMetadata.LoadBundled("4.7")),
+        ("tscn48", GodotMetadata.LoadBundled("4.8")),
+    ];
 
     // Rows no fixture can hold, keyed by class and the pattern as the table writes it, so a pattern edit forces a review; each
     // reason is read in the Godot source it names.
@@ -58,10 +64,6 @@ public sealed class DynamicFamilyCoverageTests
             "Unlisted graph type: VisualShader::_get_property_list writes only the type_string types, each with its own row.",
         [("VisualShader", @"^nodes/")] =
             "Unlisted graph name: every nodes/ name VisualShader::_get_property_list writes ranks by a per-type row above.",
-
-        // Listed dynamically only from 4.8, where no fixture is read: the fixtures pair with 4.7 metadata, which lists it in the class.
-        [("AnimationNodeBlendSpace2D", @"^triangles\z")] =
-            "Godot 4.8 lists triangles from _get_property_list; the fixtures are read with 4.7 metadata, where it is a class-list name.",
     };
 
     [Fact]
@@ -98,23 +100,29 @@ public sealed class DynamicFamilyCoverageTests
     private static HashSet<(string Class, string Pattern)> CoveredRows()
     {
         HashSet<(string Class, string Pattern)> covered = [];
-        string folder = RepoFiles.PathOf("tests", "fixtures", "scenes");
-        IEnumerable<string> files = Directory
-            .EnumerateFiles(folder, "*.tscn")
-            .Concat(Directory.EnumerateFiles(folder, "*.tres"))
-            .Order(StringComparer.Ordinal);
-        foreach (string file in files)
+        foreach ((string folder, GodotMetadata metadata) in Sources)
         {
-            foreach ((string? type, IEnumerable<TscnProperty> properties) in SectionsOf(TscnReader.Read(File.ReadAllText(file))))
+            foreach (string file in FixtureFiles(RepoFiles.PathOf("tests", "fixtures", folder)))
             {
-                if (type is not null && Metadata.FindClass(type) is { } cls)
-                {
-                    AddCovered(covered, cls, properties);
-                }
+                AddCovered(covered, metadata, TscnReader.Read(File.ReadAllText(file)));
             }
         }
 
         return covered;
+    }
+
+    private static IEnumerable<string> FixtureFiles(string folder) =>
+        Directory.EnumerateFiles(folder, "*.tscn").Concat(Directory.EnumerateFiles(folder, "*.tres")).Order(StringComparer.Ordinal);
+
+    private static void AddCovered(HashSet<(string Class, string Pattern)> covered, GodotMetadata metadata, TscnDocument document)
+    {
+        foreach ((string? type, IEnumerable<TscnProperty> properties) in SectionsOf(document))
+        {
+            if (type is not null && metadata.FindClass(type) is { } cls)
+            {
+                AddCovered(covered, [.. metadata.ChainOf(cls).Reverse()], properties);
+            }
+        }
     }
 
     private static IEnumerable<(string? Type, IEnumerable<TscnProperty> Properties)> SectionsOf(TscnDocument document) =>
@@ -124,9 +132,8 @@ public sealed class DynamicFamilyCoverageTests
             .. document.Nodes.Select(node => (node.Type, (IEnumerable<TscnProperty>)node.Properties)),
         ];
 
-    private static void AddCovered(HashSet<(string Class, string Pattern)> covered, GodotClassInfo cls, IEnumerable<TscnProperty> properties)
+    private static void AddCovered(HashSet<(string Class, string Pattern)> covered, List<GodotClassInfo> chain, IEnumerable<TscnProperty> properties)
     {
-        List<GodotClassInfo> chain = [.. Metadata.ChainOf(cls).Reverse()];
         List<(string Class, DynamicFamily Family)> families =
         [
             .. chain.SelectMany(declaring => Of(declaring.Name).Select(family => (declaring.Name, family))),

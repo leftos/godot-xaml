@@ -1,0 +1,49 @@
+[gd_resource type="Theme" format=3]
+
+[sub_resource type="Gradient" id="Gradient_1c0ns"]
+colors = PackedColorArray(1, 0, 0, 1, 0, 0, 1, 1)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_1c0ns"]
+gradient = SubResource("Gradient_1c0ns")
+width = 16
+height = 16
+
+[sub_resource type="AudioStreamOggVorbis" id="AudioStreamOggVorbis_5tr30"]
+
+[resource]
+Type0/colors/font_color = Color(0, 0.5, 0.25, 1)
+Type0/icons/icon = SubResource("GradientTexture2D_1c0ns")
+Type0/sounds/click = SubResource("AudioStreamOggVorbis_5tr30")
+Type1/colors/font_color = Color(0.08, 0.5, 0.25, 1)
+Type1/icons/icon = SubResource("GradientTexture2D_1c0ns")
+Type1/sounds/click = SubResource("AudioStreamOggVorbis_5tr30")
+Type10/colors/font_color = Color(0.8, 0.5, 0.25, 1)
+Type10/icons/icon = SubResource("GradientTexture2D_1c0ns")
+Type10/sounds/click = SubResource("AudioStreamOggVorbis_5tr30")
+Type11/colors/font_color = Color(0.88, 0.5, 0.25, 1)
+Type11/icons/icon = SubResource("GradientTexture2D_1c0ns")
+Type11/sounds/click = SubResource("AudioStreamOggVorbis_5tr30")
+Type2/colors/font_color = Color(0.16, 0.5, 0.25, 1)
+Type2/icons/icon = SubResource("GradientTexture2D_1c0ns")
+Type2/sounds/click = SubResource("AudioStreamOggVorbis_5tr30")
+Type3/colors/font_color = Color(0.24, 0.5, 0.25, 1)
+Type3/icons/icon = SubResource("GradientTexture2D_1c0ns")
+Type3/sounds/click = SubResource("AudioStreamOggVorbis_5tr30")
+Type4/colors/font_color = Color(0.32, 0.5, 0.25, 1)
+Type4/icons/icon = SubResource("GradientTexture2D_1c0ns")
+Type4/sounds/click = SubResource("AudioStreamOggVorbis_5tr30")
+Type5/colors/font_color = Color(0.4, 0.5, 0.25, 1)
+Type5/icons/icon = SubResource("GradientTexture2D_1c0ns")
+Type5/sounds/click = SubResource("AudioStreamOggVorbis_5tr30")
+Type6/colors/font_color = Color(0.48, 0.5, 0.25, 1)
+Type6/icons/icon = SubResource("GradientTexture2D_1c0ns")
+Type6/sounds/click = SubResource("AudioStreamOggVorbis_5tr30")
+Type7/colors/font_color = Color(0.56, 0.5, 0.25, 1)
+Type7/icons/icon = SubResource("GradientTexture2D_1c0ns")
+Type7/sounds/click = SubResource("AudioStreamOggVorbis_5tr30")
+Type8/colors/font_color = Color(0.64, 0.5, 0.25, 1)
+Type8/icons/icon = SubResource("GradientTexture2D_1c0ns")
+Type8/sounds/click = SubResource("AudioStreamOggVorbis_5tr30")
+Type9/colors/font_color = Color(0.72, 0.5, 0.25, 1)
+Type9/icons/icon = SubResource("GradientTexture2D_1c0ns")
+Type9/sounds/click = SubResource("AudioStreamOggVorbis_5tr30")

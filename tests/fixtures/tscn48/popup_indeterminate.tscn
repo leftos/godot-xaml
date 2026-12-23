@@ -1,0 +1,115 @@
+[gd_scene format=3]
+
+[sub_resource type="Gradient" id="Gradient_1c0ns"]
+colors = PackedColorArray(1, 0, 0, 1, 0, 0, 1, 1)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_1c0ns"]
+gradient = SubResource("Gradient_1c0ns")
+width = 16
+height = 16
+
+[node name="Root" type="Control" unique_id=491066055]
+layout_mode = 3
+anchors_preset = 0
+
+[node name="PopupMenu" type="PopupMenu" parent="." unique_id=1930829779]
+item_count = 12
+item_0/text = "Item 0"
+item_0/icon = SubResource("GradientTexture2D_1c0ns")
+item_0/checked = true
+item_0/id = 100
+item_0/disabled = true
+item_1/text = "Check 1"
+item_1/checkable = 1
+item_1/indeterminate = true
+item_1/id = 101
+item_2/text = "Radio 2"
+item_2/checkable = 2
+item_2/indeterminate = true
+item_2/id = 102
+item_3/text = "Separator 3"
+item_3/icon = SubResource("GradientTexture2D_1c0ns")
+item_3/id = 103
+item_3/separator = true
+item_4/text = "Item 4"
+item_4/id = 104
+item_5/text = "Check 5"
+item_5/checkable = 1
+item_5/indeterminate = true
+item_5/id = 105
+item_5/disabled = true
+item_6/text = "Radio 6"
+item_6/icon = SubResource("GradientTexture2D_1c0ns")
+item_6/checkable = 2
+item_6/checked = true
+item_6/id = 106
+item_7/text = "Separator 7"
+item_7/id = 107
+item_7/separator = true
+item_8/text = "Item 8"
+item_8/id = 108
+item_9/text = "Check 9"
+item_9/icon = SubResource("GradientTexture2D_1c0ns")
+item_9/checkable = 1
+item_9/checked = true
+item_9/id = 109
+item_10/text = "Radio 10"
+item_10/icon = SubResource("GradientTexture2D_1c0ns")
+item_10/checkable = 2
+item_10/indeterminate = true
+item_10/id = 110
+item_10/disabled = true
+item_11/text = "Separator 11"
+item_11/icon = SubResource("GradientTexture2D_1c0ns")
+item_11/id = 111
+item_11/separator = true
+
+[node name="MenuButton" type="MenuButton" parent="." unique_id=1686444580]
+layout_mode = 0
+item_count = 12
+popup/item_0/text = "Item 0"
+popup/item_0/icon = SubResource("GradientTexture2D_1c0ns")
+popup/item_0/checked = true
+popup/item_0/id = 300
+popup/item_1/text = "Check 1"
+popup/item_1/checkable = 1
+popup/item_1/indeterminate = true
+popup/item_1/id = 301
+popup/item_1/disabled = true
+popup/item_2/text = "Separator 2"
+popup/item_2/id = 302
+popup/item_2/separator = true
+popup/item_3/text = "Item 3"
+popup/item_3/icon = SubResource("GradientTexture2D_1c0ns")
+popup/item_3/id = 303
+popup/item_4/text = "Check 4"
+popup/item_4/checkable = 1
+popup/item_4/checked = true
+popup/item_4/id = 304
+popup/item_5/text = "Separator 5"
+popup/item_5/id = 305
+popup/item_5/separator = true
+popup/item_6/text = "Item 6"
+popup/item_6/icon = SubResource("GradientTexture2D_1c0ns")
+popup/item_6/id = 306
+popup/item_6/disabled = true
+popup/item_7/text = "Check 7"
+popup/item_7/checkable = 1
+popup/item_7/indeterminate = true
+popup/item_7/id = 307
+popup/item_8/text = "Separator 8"
+popup/item_8/id = 308
+popup/item_8/separator = true
+popup/item_9/text = "Item 9"
+popup/item_9/icon = SubResource("GradientTexture2D_1c0ns")
+popup/item_9/id = 309
+popup/item_10/text = "Check 10"
+popup/item_10/icon = SubResource("GradientTexture2D_1c0ns")
+popup/item_10/checkable = 1
+popup/item_10/indeterminate = true
+popup/item_10/id = 310
+popup/item_11/text = "Separator 11"
+popup/item_11/icon = SubResource("GradientTexture2D_1c0ns")
+popup/item_11/id = 311
+popup/item_11/disabled = true
+popup/item_11/separator = true

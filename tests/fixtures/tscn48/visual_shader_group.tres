@@ -1,0 +1,116 @@
+[gd_resource type="Resource" format=3]
+
+[sub_resource type="VisualShaderNodeExpression" id="VisualShaderNodeExpression_gn010"]
+size = Vector2(320, 180)
+expression = "result = vec3(input_a);"
+
+[sub_resource type="VisualShaderNodeFloatConstant" id="VisualShaderNodeFloatConstant_gn011"]
+constant = 5.5
+
+[sub_resource type="VisualShaderNodeFloatConstant" id="VisualShaderNodeFloatConstant_gn012"]
+constant = 6.0
+
+[sub_resource type="VisualShaderNodeGroupInput" id="VisualShaderNodeGroupInput_gn002"]
+
+[sub_resource type="VisualShaderNodeGroupOutput" id="VisualShaderNodeGroupOutput_gn003"]
+
+[sub_resource type="VisualShaderNodeFloatConstant" id="VisualShaderNodeFloatConstant_gn004"]
+constant = 2.0
+
+[sub_resource type="VisualShaderNodeFloatConstant" id="VisualShaderNodeFloatConstant_gn005"]
+constant = 2.5
+
+[sub_resource type="VisualShaderNodeFloatConstant" id="VisualShaderNodeFloatConstant_gn006"]
+constant = 3.0
+
+[sub_resource type="VisualShaderNodeFloatConstant" id="VisualShaderNodeFloatConstant_gn007"]
+constant = 3.5
+
+[sub_resource type="VisualShaderNodeFloatConstant" id="VisualShaderNodeFloatConstant_gn008"]
+constant = 4.0
+
+[sub_resource type="VisualShaderNodeFloatConstant" id="VisualShaderNodeFloatConstant_gn009"]
+constant = 4.5
+
+[sub_resource type="VisualShaderGroup" id="VisualShaderGroup_gr0up"]
+group_name = "Blend"
+input_port_count = 12
+output_port_count = 12
+input_port_0/name = "input_a"
+input_port_0/type = 1
+input_port_1/name = "input_b"
+input_port_1/type = 2
+input_port_2/name = "input_c"
+input_port_2/type = 3
+input_port_3/name = "input_d"
+input_port_3/type = 4
+input_port_4/name = "input_e"
+input_port_4/type = 5
+input_port_5/name = "input_f"
+input_port_5/type = 1
+input_port_6/name = "input_g"
+input_port_6/type = 2
+input_port_7/name = "input_h"
+input_port_7/type = 3
+input_port_8/name = "input_i"
+input_port_8/type = 4
+input_port_9/name = "input_j"
+input_port_9/type = 5
+input_port_10/name = "input_k"
+input_port_10/type = 1
+input_port_11/name = "input_l"
+input_port_11/type = 2
+output_port_0/name = "output_a"
+output_port_0/type = 1
+output_port_1/name = "output_b"
+output_port_1/type = 2
+output_port_2/name = "output_c"
+output_port_2/type = 3
+output_port_3/name = "output_d"
+output_port_3/type = 4
+output_port_4/name = "output_e"
+output_port_4/type = 5
+output_port_5/name = "output_f"
+output_port_5/type = 1
+output_port_6/name = "output_g"
+output_port_6/type = 2
+output_port_7/name = "output_h"
+output_port_7/type = 3
+output_port_8/name = "output_i"
+output_port_8/type = 4
+output_port_9/name = "output_j"
+output_port_9/type = 5
+output_port_10/name = "output_k"
+output_port_10/type = 1
+output_port_11/name = "output_l"
+output_port_11/type = 2
+nodes/2/node = SubResource("VisualShaderNodeGroupInput_gn002")
+nodes/2/position = Vector2(80, 40)
+nodes/3/node = SubResource("VisualShaderNodeGroupOutput_gn003")
+nodes/3/position = Vector2(120, 50)
+nodes/4/node = SubResource("VisualShaderNodeFloatConstant_gn004")
+nodes/4/position = Vector2(160, 60)
+nodes/5/node = SubResource("VisualShaderNodeFloatConstant_gn005")
+nodes/5/position = Vector2(200, 70)
+nodes/6/node = SubResource("VisualShaderNodeFloatConstant_gn006")
+nodes/6/position = Vector2(240, 80)
+nodes/7/node = SubResource("VisualShaderNodeFloatConstant_gn007")
+nodes/7/position = Vector2(280, 90)
+nodes/8/node = SubResource("VisualShaderNodeFloatConstant_gn008")
+nodes/8/position = Vector2(320, 100)
+nodes/9/node = SubResource("VisualShaderNodeFloatConstant_gn009")
+nodes/9/position = Vector2(360, 110)
+nodes/10/node = SubResource("VisualShaderNodeExpression_gn010")
+nodes/10/position = Vector2(400, 120)
+nodes/10/size = Vector2(320, 180)
+nodes/10/input_ports = "0,0,input_a;"
+nodes/10/output_ports = "0,4,result;"
+nodes/10/expression = "result = vec3(input_a);"
+nodes/11/node = SubResource("VisualShaderNodeFloatConstant_gn011")
+nodes/11/position = Vector2(440, 130)
+nodes/12/node = SubResource("VisualShaderNodeFloatConstant_gn012")
+nodes/12/position = Vector2(480, 140)
+nodes/connections = PackedInt32Array(2, 0, 10, 0, 10, 0, 3, 3, 12, 0, 3, 11)
+
+[resource]
+metadata/group = SubResource("VisualShaderGroup_gr0up")

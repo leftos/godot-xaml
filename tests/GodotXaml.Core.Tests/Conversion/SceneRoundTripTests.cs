@@ -68,9 +68,19 @@ public sealed class SceneRoundTripTests
         Assert.Equal(Comparable(TscnReader.Read(text)), Comparable(ThroughText(text, XscnDocumentKind.Scene, Metadata)));
     }
 
-    // Godot 4.8's saves of a scene's own properties and of scenes embedded in PackedScene sub-resources.
+    // Godot 4.8's saves of a scene's own properties, of scenes embedded in PackedScene sub-resources and of the dynamic
+    // property families it added.
     public static TheoryData<string> Fixtures48 =>
-        new("scene_meta", "embedded_scene", "embedded_only", "embedded_empty", "embedded_target", "embedded_instance");
+        new(
+            "scene_meta",
+            "embedded_scene",
+            "embedded_only",
+            "embedded_empty",
+            "embedded_target",
+            "embedded_instance",
+            "popup_indeterminate",
+            "bone_modifiers_48"
+        );
 
     [Theory]
     [MemberData(nameof(Fixtures48))]

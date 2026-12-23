@@ -1,0 +1,602 @@
+<Skeleton3D
+    xmlns:x="https://github.com/leftos/godot-xaml/format/1"
+    x:Godot="4.8"
+    Name="Root"
+    x:UniqueId="119322640">
+  <x:Resources>
+    <JointLimitationCone3D x:Key="JointLimitationCone3D1" Angle="1.5" />
+  </x:Resources>
+  <x:Prop Name="bones/0/enabled" Value="true" />
+  <x:Prop Name="bones/0/name" Value='"bone_0"' />
+  <x:Prop Name="bones/0/parent" Value="-1" />
+  <x:Prop Name="bones/0/position" Value="Vector3(0, 0, 0)" />
+  <x:Prop Name="bones/0/rest" Value="Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.25, 0)" />
+  <x:Prop Name="bones/0/rotation" Value="Quaternion(0, 0, 0, 1)" />
+  <x:Prop Name="bones/0/scale" Value="Vector3(1, 1, 1)" />
+  <x:Prop Name="bones/0/skin_scale" Value="Vector3(1, 1.25, 1)" />
+  <x:Prop Name="bones/1/enabled" Value="true" />
+  <x:Prop Name="bones/1/name" Value='"bone_1"' />
+  <x:Prop Name="bones/1/parent" Value="0" />
+  <x:Prop Name="bones/1/position" Value="Vector3(0, 0, 0)" />
+  <x:Prop Name="bones/1/rest" Value="Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)" />
+  <x:Prop Name="bones/1/rotation" Value="Quaternion(0, 0, 0, 1)" />
+  <x:Prop Name="bones/1/scale" Value="Vector3(1, 1, 1)" />
+  <x:Prop Name="bones/1/skin_scale" Value="Vector3(1, 1.5, 1)" />
+  <x:Prop Name="bones/10/enabled" Value="true" />
+  <x:Prop Name="bones/10/name" Value='"bone_10"' />
+  <x:Prop Name="bones/10/parent" Value="9" />
+  <x:Prop Name="bones/10/position" Value="Vector3(0, 0, 0)" />
+  <x:Prop Name="bones/10/rest" Value="Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.75, 0)" />
+  <x:Prop Name="bones/10/rotation" Value="Quaternion(0, 0, 0, 1)" />
+  <x:Prop Name="bones/10/scale" Value="Vector3(1, 1, 1)" />
+  <x:Prop Name="bones/10/skin_scale" Value="Vector3(1, 3.75, 1)" />
+  <x:Prop Name="bones/11/enabled" Value="true" />
+  <x:Prop Name="bones/11/name" Value='"bone_11"' />
+  <x:Prop Name="bones/11/parent" Value="10" />
+  <x:Prop Name="bones/11/position" Value="Vector3(0, 0, 0)" />
+  <x:Prop Name="bones/11/rest" Value="Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, 0)" />
+  <x:Prop Name="bones/11/rotation" Value="Quaternion(0, 0, 0, 1)" />
+  <x:Prop Name="bones/11/scale" Value="Vector3(1, 1, 1)" />
+  <x:Prop Name="bones/11/skin_scale" Value="Vector3(1, 4, 1)" />
+  <x:Prop Name="bones/2/enabled" Value="true" />
+  <x:Prop Name="bones/2/name" Value='"bone_2"' />
+  <x:Prop Name="bones/2/parent" Value="1" />
+  <x:Prop Name="bones/2/position" Value="Vector3(0, 0, 0)" />
+  <x:Prop Name="bones/2/rest" Value="Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.75, 0)" />
+  <x:Prop Name="bones/2/rotation" Value="Quaternion(0, 0, 0, 1)" />
+  <x:Prop Name="bones/2/scale" Value="Vector3(1, 1, 1)" />
+  <x:Prop Name="bones/2/skin_scale" Value="Vector3(1, 1.75, 1)" />
+  <x:Prop Name="bones/3/bone_meta/tag" Value='"spine"' />
+  <x:Prop Name="bones/3/enabled" Value="true" />
+  <x:Prop Name="bones/3/name" Value='"bone_3"' />
+  <x:Prop Name="bones/3/parent" Value="2" />
+  <x:Prop Name="bones/3/position" Value="Vector3(0, 0, 0)" />
+  <x:Prop Name="bones/3/rest" Value="Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)" />
+  <x:Prop Name="bones/3/rotation" Value="Quaternion(0, 0, 0, 1)" />
+  <x:Prop Name="bones/3/scale" Value="Vector3(1, 1, 1)" />
+  <x:Prop Name="bones/3/skin_scale" Value="Vector3(1, 2, 1)" />
+  <x:Prop Name="bones/4/enabled" Value="true" />
+  <x:Prop Name="bones/4/name" Value='"bone_4"' />
+  <x:Prop Name="bones/4/parent" Value="3" />
+  <x:Prop Name="bones/4/position" Value="Vector3(0, 0, 0)" />
+  <x:Prop Name="bones/4/rest" Value="Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.25, 0)" />
+  <x:Prop Name="bones/4/rotation" Value="Quaternion(0, 0, 0, 1)" />
+  <x:Prop Name="bones/4/scale" Value="Vector3(1, 1, 1)" />
+  <x:Prop Name="bones/4/skin_scale" Value="Vector3(1, 2.25, 1)" />
+  <x:Prop Name="bones/5/enabled" Value="true" />
+  <x:Prop Name="bones/5/name" Value='"bone_5"' />
+  <x:Prop Name="bones/5/parent" Value="4" />
+  <x:Prop Name="bones/5/position" Value="Vector3(0, 0, 0)" />
+  <x:Prop Name="bones/5/rest" Value="Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)" />
+  <x:Prop Name="bones/5/rotation" Value="Quaternion(0, 0, 0, 1)" />
+  <x:Prop Name="bones/5/scale" Value="Vector3(1, 1, 1)" />
+  <x:Prop Name="bones/5/skin_scale" Value="Vector3(1, 2.5, 1)" />
+  <x:Prop Name="bones/6/enabled" Value="true" />
+  <x:Prop Name="bones/6/name" Value='"bone_6"' />
+  <x:Prop Name="bones/6/parent" Value="5" />
+  <x:Prop Name="bones/6/position" Value="Vector3(0, 0, 0)" />
+  <x:Prop Name="bones/6/rest" Value="Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.75, 0)" />
+  <x:Prop Name="bones/6/rotation" Value="Quaternion(0, 0, 0, 1)" />
+  <x:Prop Name="bones/6/scale" Value="Vector3(1, 1, 1)" />
+  <x:Prop Name="bones/6/skin_scale" Value="Vector3(1, 2.75, 1)" />
+  <x:Prop Name="bones/7/enabled" Value="true" />
+  <x:Prop Name="bones/7/name" Value='"bone_7"' />
+  <x:Prop Name="bones/7/parent" Value="6" />
+  <x:Prop Name="bones/7/position" Value="Vector3(0, 0, 0)" />
+  <x:Prop Name="bones/7/rest" Value="Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 0)" />
+  <x:Prop Name="bones/7/rotation" Value="Quaternion(0, 0, 0, 1)" />
+  <x:Prop Name="bones/7/scale" Value="Vector3(1, 1, 1)" />
+  <x:Prop Name="bones/7/skin_scale" Value="Vector3(1, 3, 1)" />
+  <x:Prop Name="bones/8/enabled" Value="true" />
+  <x:Prop Name="bones/8/name" Value='"bone_8"' />
+  <x:Prop Name="bones/8/parent" Value="7" />
+  <x:Prop Name="bones/8/position" Value="Vector3(0, 0, 0)" />
+  <x:Prop Name="bones/8/rest" Value="Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.25, 0)" />
+  <x:Prop Name="bones/8/rotation" Value="Quaternion(0, 0, 0, 1)" />
+  <x:Prop Name="bones/8/scale" Value="Vector3(1, 1, 1)" />
+  <x:Prop Name="bones/8/skin_scale" Value="Vector3(1, 3.25, 1)" />
+  <x:Prop Name="bones/9/enabled" Value="true" />
+  <x:Prop Name="bones/9/name" Value='"bone_9"' />
+  <x:Prop Name="bones/9/parent" Value="8" />
+  <x:Prop Name="bones/9/position" Value="Vector3(0, 0, 0)" />
+  <x:Prop Name="bones/9/rest" Value="Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)" />
+  <x:Prop Name="bones/9/rotation" Value="Quaternion(0, 0, 0, 1)" />
+  <x:Prop Name="bones/9/scale" Value="Vector3(1, 1, 1)" />
+  <x:Prop Name="bones/9/skin_scale" Value="Vector3(1, 3.5, 1)" />
+  <Node3D Name="Target" x:UniqueId="92593021" />
+  <CopyTransformModifier3D Name="Copy" SettingCount="12" x:UniqueId="1148130916">
+    <x:Prop Name="settings/0/additive" Value="true" />
+    <x:Prop Name="settings/0/amount" Value="0.0625" />
+    <x:Prop Name="settings/0/apply_bone" Value="0" />
+    <x:Prop Name="settings/0/apply_bone_name" Value='""' />
+    <x:Prop Name="settings/0/axes" Value="6" />
+    <x:Prop Name="settings/0/copy" Value="1" />
+    <x:Prop Name="settings/0/global" Value="true" />
+    <x:Prop Name="settings/0/invert" Value="1" />
+    <x:Prop Name="settings/0/reference_bone" Value="11" />
+    <x:Prop Name="settings/0/reference_bone_name" Value='""' />
+    <x:Prop Name="settings/0/reference_type" Value="0" />
+    <x:Prop Name="settings/0/relative" Value="false" />
+    <x:Prop Name="settings/1/additive" Value="true" />
+    <x:Prop Name="settings/1/amount" Value="0.125" />
+    <x:Prop Name="settings/1/apply_bone" Value="1" />
+    <x:Prop Name="settings/1/apply_bone_name" Value='""' />
+    <x:Prop Name="settings/1/axes" Value="5" />
+    <x:Prop Name="settings/1/copy" Value="2" />
+    <x:Prop Name="settings/1/global" Value="false" />
+    <x:Prop Name="settings/1/invert" Value="2" />
+    <x:Prop Name="settings/1/reference_bone" Value="10" />
+    <x:Prop Name="settings/1/reference_bone_name" Value='""' />
+    <x:Prop Name="settings/1/reference_type" Value="0" />
+    <x:Prop Name="settings/1/relative" Value="true" />
+    <x:Prop Name="settings/10/additive" Value="false" />
+    <x:Prop Name="settings/10/amount" Value="0.6875" />
+    <x:Prop Name="settings/10/apply_bone" Value="10" />
+    <x:Prop Name="settings/10/apply_bone_name" Value='""' />
+    <x:Prop Name="settings/10/axes" Value="2" />
+    <x:Prop Name="settings/10/copy" Value="5" />
+    <x:Prop Name="settings/10/global" Value="false" />
+    <x:Prop Name="settings/10/invert" Value="4" />
+    <x:Prop Name="settings/10/reference_bone" Value="1" />
+    <x:Prop Name="settings/10/reference_bone_name" Value='""' />
+    <x:Prop Name="settings/10/reference_type" Value="0" />
+    <x:Prop Name="settings/10/relative" Value="false" />
+    <x:Prop Name="settings/11/additive" Value="false" />
+    <x:Prop Name="settings/11/amount" Value="0.75" />
+    <x:Prop Name="settings/11/apply_bone" Value="11" />
+    <x:Prop Name="settings/11/apply_bone_name" Value='""' />
+    <x:Prop Name="settings/11/axes" Value="1" />
+    <x:Prop Name="settings/11/copy" Value="6" />
+    <x:Prop Name="settings/11/global" Value="true" />
+    <x:Prop Name="settings/11/invert" Value="5" />
+    <x:Prop Name="settings/11/reference_bone" Value="0" />
+    <x:Prop Name="settings/11/reference_bone_name" Value='""' />
+    <x:Prop Name="settings/11/reference_type" Value="0" />
+    <x:Prop Name="settings/11/relative" Value="true" />
+    <x:Prop Name="settings/2/additive" Value="false" />
+    <x:Prop Name="settings/2/amount" Value="0.1875" />
+    <x:Prop Name="settings/2/apply_bone" Value="2" />
+    <x:Prop Name="settings/2/apply_bone_name" Value='""' />
+    <x:Prop Name="settings/2/axes" Value="4" />
+    <x:Prop Name="settings/2/copy" Value="3" />
+    <x:Prop Name="settings/2/global" Value="true" />
+    <x:Prop Name="settings/2/invert" Value="3" />
+    <x:Prop Name="settings/2/reference_bone" Value="9" />
+    <x:Prop Name="settings/2/reference_bone_name" Value='""' />
+    <x:Prop Name="settings/2/reference_type" Value="0" />
+    <x:Prop Name="settings/2/relative" Value="false" />
+    <x:Prop Name="settings/3/additive" Value="false" />
+    <x:Prop Name="settings/3/amount" Value="0.25" />
+    <x:Prop Name="settings/3/apply_bone" Value="3" />
+    <x:Prop Name="settings/3/apply_bone_name" Value='""' />
+    <x:Prop Name="settings/3/axes" Value="3" />
+    <x:Prop Name="settings/3/copy" Value="4" />
+    <x:Prop Name="settings/3/global" Value="true" />
+    <x:Prop Name="settings/3/invert" Value="4" />
+    <x:Prop Name="settings/3/reference_bone" Value="8" />
+    <x:Prop Name="settings/3/reference_bone_name" Value='""' />
+    <x:Prop Name="settings/3/reference_type" Value="0" />
+    <x:Prop Name="settings/3/relative" Value="true" />
+    <x:Prop Name="settings/4/additive" Value="true" />
+    <x:Prop Name="settings/4/amount" Value="0.3125" />
+    <x:Prop Name="settings/4/apply_bone" Value="4" />
+    <x:Prop Name="settings/4/apply_bone_name" Value='""' />
+    <x:Prop Name="settings/4/axes" Value="2" />
+    <x:Prop Name="settings/4/copy" Value="5" />
+    <x:Prop Name="settings/4/global" Value="false" />
+    <x:Prop Name="settings/4/invert" Value="5" />
+    <x:Prop Name="settings/4/reference_bone" Value="7" />
+    <x:Prop Name="settings/4/reference_bone_name" Value='""' />
+    <x:Prop Name="settings/4/reference_type" Value="0" />
+    <x:Prop Name="settings/4/relative" Value="false" />
+    <x:Prop Name="settings/5/additive" Value="true" />
+    <x:Prop Name="settings/5/amount" Value="0.375" />
+    <x:Prop Name="settings/5/apply_bone" Value="5" />
+    <x:Prop Name="settings/5/apply_bone_name" Value='""' />
+    <x:Prop Name="settings/5/axes" Value="1" />
+    <x:Prop Name="settings/5/copy" Value="6" />
+    <x:Prop Name="settings/5/global" Value="true" />
+    <x:Prop Name="settings/5/invert" Value="6" />
+    <x:Prop Name="settings/5/reference_bone" Value="6" />
+    <x:Prop Name="settings/5/reference_bone_name" Value='""' />
+    <x:Prop Name="settings/5/reference_type" Value="0" />
+    <x:Prop Name="settings/5/relative" Value="true" />
+    <x:Prop Name="settings/6/additive" Value="false" />
+    <x:Prop Name="settings/6/amount" Value="0.4375" />
+    <x:Prop Name="settings/6/apply_bone" Value="6" />
+    <x:Prop Name="settings/6/apply_bone_name" Value='""' />
+    <x:Prop Name="settings/6/axes" Value="6" />
+    <x:Prop Name="settings/6/copy" Value="1" />
+    <x:Prop Name="settings/6/global" Value="true" />
+    <x:Prop Name="settings/6/invert" Value="7" />
+    <x:Prop Name="settings/6/reference_bone" Value="5" />
+    <x:Prop Name="settings/6/reference_bone_name" Value='""' />
+    <x:Prop Name="settings/6/reference_type" Value="0" />
+    <x:Prop Name="settings/6/relative" Value="false" />
+    <x:Prop Name="settings/7/additive" Value="false" />
+    <x:Prop Name="settings/7/amount" Value="0.5" />
+    <x:Prop Name="settings/7/apply_bone" Value="7" />
+    <x:Prop Name="settings/7/apply_bone_name" Value='""' />
+    <x:Prop Name="settings/7/axes" Value="5" />
+    <x:Prop Name="settings/7/copy" Value="2" />
+    <x:Prop Name="settings/7/global" Value="false" />
+    <x:Prop Name="settings/7/invert" Value="1" />
+    <x:Prop Name="settings/7/reference_bone" Value="4" />
+    <x:Prop Name="settings/7/reference_bone_name" Value='""' />
+    <x:Prop Name="settings/7/reference_type" Value="0" />
+    <x:Prop Name="settings/7/relative" Value="true" />
+    <x:Prop Name="settings/8/additive" Value="true" />
+    <x:Prop Name="settings/8/amount" Value="0.5625" />
+    <x:Prop Name="settings/8/apply_bone" Value="8" />
+    <x:Prop Name="settings/8/apply_bone_name" Value='""' />
+    <x:Prop Name="settings/8/axes" Value="4" />
+    <x:Prop Name="settings/8/copy" Value="3" />
+    <x:Prop Name="settings/8/global" Value="true" />
+    <x:Prop Name="settings/8/invert" Value="2" />
+    <x:Prop Name="settings/8/reference_bone" Value="3" />
+    <x:Prop Name="settings/8/reference_bone_name" Value='""' />
+    <x:Prop Name="settings/8/reference_type" Value="0" />
+    <x:Prop Name="settings/8/relative" Value="false" />
+    <x:Prop Name="settings/9/additive" Value="true" />
+    <x:Prop Name="settings/9/amount" Value="0.625" />
+    <x:Prop Name="settings/9/apply_bone" Value="9" />
+    <x:Prop Name="settings/9/apply_bone_name" Value='""' />
+    <x:Prop Name="settings/9/axes" Value="3" />
+    <x:Prop Name="settings/9/copy" Value="4" />
+    <x:Prop Name="settings/9/global" Value="true" />
+    <x:Prop Name="settings/9/invert" Value="3" />
+    <x:Prop Name="settings/9/reference_bone" Value="2" />
+    <x:Prop Name="settings/9/reference_bone_name" Value='""' />
+    <x:Prop Name="settings/9/reference_type" Value="0" />
+    <x:Prop Name="settings/9/relative" Value="true" />
+  </CopyTransformModifier3D>
+  <ConvertTransformModifier3D Name="Convert" SettingCount="12" x:UniqueId="1345324945">
+    <x:Prop Name="settings/0/additive" Value="true" />
+    <x:Prop Name="settings/0/amount" Value="0.0625" />
+    <x:Prop Name="settings/0/apply/axis" Value="0" />
+    <x:Prop Name="settings/0/apply/range_max" Value="0.125" />
+    <x:Prop Name="settings/0/apply/range_min" Value="0.0" />
+    <x:Prop Name="settings/0/apply/transform_mode" Value="1" />
+    <x:Prop Name="settings/0/apply_bone" Value="0" />
+    <x:Prop Name="settings/0/apply_bone_name" Value='""' />
+    <x:Prop Name="settings/0/global" Value="true" />
+    <x:Prop Name="settings/0/reference/axis" Value="0" />
+    <x:Prop Name="settings/0/reference/range_max" Value="0.25" />
+    <x:Prop Name="settings/0/reference/range_min" Value="0.0" />
+    <x:Prop Name="settings/0/reference/transform_mode" Value="2" />
+    <x:Prop Name="settings/0/reference_bone" Value="11" />
+    <x:Prop Name="settings/0/reference_bone_name" Value='""' />
+    <x:Prop Name="settings/0/reference_type" Value="0" />
+    <x:Prop Name="settings/0/relative" Value="false" />
+    <x:Prop Name="settings/1/additive" Value="true" />
+    <x:Prop Name="settings/1/amount" Value="0.125" />
+    <x:Prop Name="settings/1/apply/axis" Value="0" />
+    <x:Prop Name="settings/1/apply/range_max" Value="0.25" />
+    <x:Prop Name="settings/1/apply/range_min" Value="0.0" />
+    <x:Prop Name="settings/1/apply/transform_mode" Value="2" />
+    <x:Prop Name="settings/1/apply_bone" Value="1" />
+    <x:Prop Name="settings/1/apply_bone_name" Value='""' />
+    <x:Prop Name="settings/1/global" Value="false" />
+    <x:Prop Name="settings/1/reference/axis" Value="0" />
+    <x:Prop Name="settings/1/reference/range_max" Value="0.5" />
+    <x:Prop Name="settings/1/reference/range_min" Value="0.0" />
+    <x:Prop Name="settings/1/reference/transform_mode" Value="1" />
+    <x:Prop Name="settings/1/reference_bone" Value="10" />
+    <x:Prop Name="settings/1/reference_bone_name" Value='""' />
+    <x:Prop Name="settings/1/reference_type" Value="0" />
+    <x:Prop Name="settings/1/relative" Value="true" />
+    <x:Prop Name="settings/10/additive" Value="false" />
+    <x:Prop Name="settings/10/amount" Value="0.6875" />
+    <x:Prop Name="settings/10/apply/axis" Value="0" />
+    <x:Prop Name="settings/10/apply/range_max" Value="1.375" />
+    <x:Prop Name="settings/10/apply/range_min" Value="0.0" />
+    <x:Prop Name="settings/10/apply/transform_mode" Value="1" />
+    <x:Prop Name="settings/10/apply_bone" Value="10" />
+    <x:Prop Name="settings/10/apply_bone_name" Value='""' />
+    <x:Prop Name="settings/10/global" Value="false" />
+    <x:Prop Name="settings/10/reference/axis" Value="0" />
+    <x:Prop Name="settings/10/reference/range_max" Value="2.75" />
+    <x:Prop Name="settings/10/reference/range_min" Value="0.0" />
+    <x:Prop Name="settings/10/reference/transform_mode" Value="2" />
+    <x:Prop Name="settings/10/reference_bone" Value="1" />
+    <x:Prop Name="settings/10/reference_bone_name" Value='""' />
+    <x:Prop Name="settings/10/reference_type" Value="0" />
+    <x:Prop Name="settings/10/relative" Value="false" />
+    <x:Prop Name="settings/11/additive" Value="false" />
+    <x:Prop Name="settings/11/amount" Value="0.75" />
+    <x:Prop Name="settings/11/apply/axis" Value="0" />
+    <x:Prop Name="settings/11/apply/range_max" Value="1.5" />
+    <x:Prop Name="settings/11/apply/range_min" Value="0.0" />
+    <x:Prop Name="settings/11/apply/transform_mode" Value="2" />
+    <x:Prop Name="settings/11/apply_bone" Value="11" />
+    <x:Prop Name="settings/11/apply_bone_name" Value='""' />
+    <x:Prop Name="settings/11/global" Value="true" />
+    <x:Prop Name="settings/11/reference/axis" Value="0" />
+    <x:Prop Name="settings/11/reference/range_max" Value="3.0" />
+    <x:Prop Name="settings/11/reference/range_min" Value="0.0" />
+    <x:Prop Name="settings/11/reference/transform_mode" Value="1" />
+    <x:Prop Name="settings/11/reference_bone" Value="0" />
+    <x:Prop Name="settings/11/reference_bone_name" Value='""' />
+    <x:Prop Name="settings/11/reference_type" Value="0" />
+    <x:Prop Name="settings/11/relative" Value="true" />
+    <x:Prop Name="settings/2/additive" Value="false" />
+    <x:Prop Name="settings/2/amount" Value="0.1875" />
+    <x:Prop Name="settings/2/apply/axis" Value="0" />
+    <x:Prop Name="settings/2/apply/range_max" Value="0.375" />
+    <x:Prop Name="settings/2/apply/range_min" Value="0.0" />
+    <x:Prop Name="settings/2/apply/transform_mode" Value="1" />
+    <x:Prop Name="settings/2/apply_bone" Value="2" />
+    <x:Prop Name="settings/2/apply_bone_name" Value='""' />
+    <x:Prop Name="settings/2/global" Value="true" />
+    <x:Prop Name="settings/2/reference/axis" Value="0" />
+    <x:Prop Name="settings/2/reference/range_max" Value="0.75" />
+    <x:Prop Name="settings/2/reference/range_min" Value="0.0" />
+    <x:Prop Name="settings/2/reference/transform_mode" Value="2" />
+    <x:Prop Name="settings/2/reference_bone" Value="9" />
+    <x:Prop Name="settings/2/reference_bone_name" Value='""' />
+    <x:Prop Name="settings/2/reference_type" Value="0" />
+    <x:Prop Name="settings/2/relative" Value="false" />
+    <x:Prop Name="settings/3/additive" Value="false" />
+    <x:Prop Name="settings/3/amount" Value="0.25" />
+    <x:Prop Name="settings/3/apply/axis" Value="0" />
+    <x:Prop Name="settings/3/apply/range_max" Value="0.5" />
+    <x:Prop Name="settings/3/apply/range_min" Value="0.0" />
+    <x:Prop Name="settings/3/apply/transform_mode" Value="2" />
+    <x:Prop Name="settings/3/apply_bone" Value="3" />
+    <x:Prop Name="settings/3/apply_bone_name" Value='""' />
+    <x:Prop Name="settings/3/global" Value="true" />
+    <x:Prop Name="settings/3/reference/axis" Value="0" />
+    <x:Prop Name="settings/3/reference/range_max" Value="1.0" />
+    <x:Prop Name="settings/3/reference/range_min" Value="0.0" />
+    <x:Prop Name="settings/3/reference/transform_mode" Value="1" />
+    <x:Prop Name="settings/3/reference_bone" Value="8" />
+    <x:Prop Name="settings/3/reference_bone_name" Value='""' />
+    <x:Prop Name="settings/3/reference_type" Value="0" />
+    <x:Prop Name="settings/3/relative" Value="true" />
+    <x:Prop Name="settings/4/additive" Value="true" />
+    <x:Prop Name="settings/4/amount" Value="0.3125" />
+    <x:Prop Name="settings/4/apply/axis" Value="0" />
+    <x:Prop Name="settings/4/apply/range_max" Value="0.625" />
+    <x:Prop Name="settings/4/apply/range_min" Value="0.0" />
+    <x:Prop Name="settings/4/apply/transform_mode" Value="1" />
+    <x:Prop Name="settings/4/apply_bone" Value="4" />
+    <x:Prop Name="settings/4/apply_bone_name" Value='""' />
+    <x:Prop Name="settings/4/global" Value="false" />
+    <x:Prop Name="settings/4/reference/axis" Value="0" />
+    <x:Prop Name="settings/4/reference/range_max" Value="1.25" />
+    <x:Prop Name="settings/4/reference/range_min" Value="0.0" />
+    <x:Prop Name="settings/4/reference/transform_mode" Value="2" />
+    <x:Prop Name="settings/4/reference_bone" Value="7" />
+    <x:Prop Name="settings/4/reference_bone_name" Value='""' />
+    <x:Prop Name="settings/4/reference_type" Value="0" />
+    <x:Prop Name="settings/4/relative" Value="false" />
+    <x:Prop Name="settings/5/additive" Value="true" />
+    <x:Prop Name="settings/5/amount" Value="0.375" />
+    <x:Prop Name="settings/5/apply/axis" Value="0" />
+    <x:Prop Name="settings/5/apply/range_max" Value="0.75" />
+    <x:Prop Name="settings/5/apply/range_min" Value="0.0" />
+    <x:Prop Name="settings/5/apply/transform_mode" Value="2" />
+    <x:Prop Name="settings/5/apply_bone" Value="5" />
+    <x:Prop Name="settings/5/apply_bone_name" Value='""' />
+    <x:Prop Name="settings/5/global" Value="true" />
+    <x:Prop Name="settings/5/reference/axis" Value="0" />
+    <x:Prop Name="settings/5/reference/range_max" Value="1.5" />
+    <x:Prop Name="settings/5/reference/range_min" Value="0.0" />
+    <x:Prop Name="settings/5/reference/transform_mode" Value="1" />
+    <x:Prop Name="settings/5/reference_bone" Value="6" />
+    <x:Prop Name="settings/5/reference_bone_name" Value='""' />
+    <x:Prop Name="settings/5/reference_type" Value="0" />
+    <x:Prop Name="settings/5/relative" Value="true" />
+    <x:Prop Name="settings/6/additive" Value="false" />
+    <x:Prop Name="settings/6/amount" Value="0.4375" />
+    <x:Prop Name="settings/6/apply/axis" Value="0" />
+    <x:Prop Name="settings/6/apply/range_max" Value="0.875" />
+    <x:Prop Name="settings/6/apply/range_min" Value="0.0" />
+    <x:Prop Name="settings/6/apply/transform_mode" Value="1" />
+    <x:Prop Name="settings/6/apply_bone" Value="6" />
+    <x:Prop Name="settings/6/apply_bone_name" Value='""' />
+    <x:Prop Name="settings/6/global" Value="true" />
+    <x:Prop Name="settings/6/reference/axis" Value="0" />
+    <x:Prop Name="settings/6/reference/range_max" Value="1.75" />
+    <x:Prop Name="settings/6/reference/range_min" Value="0.0" />
+    <x:Prop Name="settings/6/reference/transform_mode" Value="2" />
+    <x:Prop Name="settings/6/reference_bone" Value="5" />
+    <x:Prop Name="settings/6/reference_bone_name" Value='""' />
+    <x:Prop Name="settings/6/reference_type" Value="0" />
+    <x:Prop Name="settings/6/relative" Value="false" />
+    <x:Prop Name="settings/7/additive" Value="false" />
+    <x:Prop Name="settings/7/amount" Value="0.5" />
+    <x:Prop Name="settings/7/apply/axis" Value="0" />
+    <x:Prop Name="settings/7/apply/range_max" Value="1.0" />
+    <x:Prop Name="settings/7/apply/range_min" Value="0.0" />
+    <x:Prop Name="settings/7/apply/transform_mode" Value="2" />
+    <x:Prop Name="settings/7/apply_bone" Value="7" />
+    <x:Prop Name="settings/7/apply_bone_name" Value='""' />
+    <x:Prop Name="settings/7/global" Value="false" />
+    <x:Prop Name="settings/7/reference/axis" Value="0" />
+    <x:Prop Name="settings/7/reference/range_max" Value="2.0" />
+    <x:Prop Name="settings/7/reference/range_min" Value="0.0" />
+    <x:Prop Name="settings/7/reference/transform_mode" Value="1" />
+    <x:Prop Name="settings/7/reference_bone" Value="4" />
+    <x:Prop Name="settings/7/reference_bone_name" Value='""' />
+    <x:Prop Name="settings/7/reference_type" Value="0" />
+    <x:Prop Name="settings/7/relative" Value="true" />
+    <x:Prop Name="settings/8/additive" Value="true" />
+    <x:Prop Name="settings/8/amount" Value="0.5625" />
+    <x:Prop Name="settings/8/apply/axis" Value="0" />
+    <x:Prop Name="settings/8/apply/range_max" Value="1.125" />
+    <x:Prop Name="settings/8/apply/range_min" Value="0.0" />
+    <x:Prop Name="settings/8/apply/transform_mode" Value="1" />
+    <x:Prop Name="settings/8/apply_bone" Value="8" />
+    <x:Prop Name="settings/8/apply_bone_name" Value='""' />
+    <x:Prop Name="settings/8/global" Value="true" />
+    <x:Prop Name="settings/8/reference/axis" Value="0" />
+    <x:Prop Name="settings/8/reference/range_max" Value="2.25" />
+    <x:Prop Name="settings/8/reference/range_min" Value="0.0" />
+    <x:Prop Name="settings/8/reference/transform_mode" Value="2" />
+    <x:Prop Name="settings/8/reference_bone" Value="3" />
+    <x:Prop Name="settings/8/reference_bone_name" Value='""' />
+    <x:Prop Name="settings/8/reference_type" Value="0" />
+    <x:Prop Name="settings/8/relative" Value="false" />
+    <x:Prop Name="settings/9/additive" Value="true" />
+    <x:Prop Name="settings/9/amount" Value="0.625" />
+    <x:Prop Name="settings/9/apply/axis" Value="0" />
+    <x:Prop Name="settings/9/apply/range_max" Value="1.25" />
+    <x:Prop Name="settings/9/apply/range_min" Value="0.0" />
+    <x:Prop Name="settings/9/apply/transform_mode" Value="2" />
+    <x:Prop Name="settings/9/apply_bone" Value="9" />
+    <x:Prop Name="settings/9/apply_bone_name" Value='""' />
+    <x:Prop Name="settings/9/global" Value="true" />
+    <x:Prop Name="settings/9/reference/axis" Value="0" />
+    <x:Prop Name="settings/9/reference/range_max" Value="2.5" />
+    <x:Prop Name="settings/9/reference/range_min" Value="0.0" />
+    <x:Prop Name="settings/9/reference/transform_mode" Value="1" />
+    <x:Prop Name="settings/9/reference_bone" Value="2" />
+    <x:Prop Name="settings/9/reference_bone_name" Value='""' />
+    <x:Prop Name="settings/9/reference_type" Value="0" />
+    <x:Prop Name="settings/9/relative" Value="true" />
+  </ConvertTransformModifier3D>
+  <Fabrik3D Name="Fabrik" SettingCount="1" x:UniqueId="118534449">
+    <x:Prop Name="settings/0/end_bone" Value="11" />
+    <x:Prop Name="settings/0/end_bone_name" Value='""' />
+    <x:Prop Name="settings/0/extend_end_bone" Value="false" />
+    <x:Prop Name="settings/0/joint_count" Value="12" />
+    <x:Prop Name="settings/0/joints/0/limitation" Value="{JointLimitationCone3D1}" />
+    <x:Prop Name="settings/0/joints/0/limitation/right_axis" Value="1" />
+    <x:Prop
+        Name="settings/0/joints/0/limitation/rotation_offset"
+        Value="Quaternion(0, 0.6, 0, 0.8)" />
+    <x:Prop Name="settings/0/joints/0/rotation_axis" Value="0" />
+    <x:Prop Name="settings/0/joints/0/use_rest_for_limitation" Value="true" />
+    <x:Prop Name="settings/0/joints/1/limitation" Value="{JointLimitationCone3D1}" />
+    <x:Prop Name="settings/0/joints/1/limitation/right_axis" Value="2" />
+    <x:Prop
+        Name="settings/0/joints/1/limitation/rotation_offset"
+        Value="Quaternion(0, 0.6, 0, 0.8)" />
+    <x:Prop Name="settings/0/joints/1/rotation_axis" Value="1" />
+    <x:Prop Name="settings/0/joints/1/use_rest_for_limitation" Value="false" />
+    <x:Prop Name="settings/0/joints/10/limitation" Value="{JointLimitationCone3D1}" />
+    <x:Prop Name="settings/0/joints/10/limitation/right_axis" Value="5" />
+    <x:Prop
+        Name="settings/0/joints/10/limitation/rotation_offset"
+        Value="Quaternion(0, 0.6, 0, 0.8)" />
+    <x:Prop Name="settings/0/joints/10/rotation_axis" Value="1" />
+    <x:Prop Name="settings/0/joints/10/use_rest_for_limitation" Value="true" />
+    <x:Prop Name="settings/0/joints/11/limitation" Value="{JointLimitationCone3D1}" />
+    <x:Prop Name="settings/0/joints/11/limitation/right_axis" Value="6" />
+    <x:Prop
+        Name="settings/0/joints/11/limitation/rotation_offset"
+        Value="Quaternion(0, 0.6, 0, 0.8)" />
+    <x:Prop Name="settings/0/joints/11/rotation_axis" Value="2" />
+    <x:Prop Name="settings/0/joints/11/use_rest_for_limitation" Value="true" />
+    <x:Prop Name="settings/0/joints/2/limitation" Value="{JointLimitationCone3D1}" />
+    <x:Prop Name="settings/0/joints/2/limitation/right_axis" Value="3" />
+    <x:Prop
+        Name="settings/0/joints/2/limitation/rotation_offset"
+        Value="Quaternion(0, 0.6, 0, 0.8)" />
+    <x:Prop Name="settings/0/joints/2/rotation_axis" Value="2" />
+    <x:Prop Name="settings/0/joints/2/use_rest_for_limitation" Value="true" />
+    <x:Prop Name="settings/0/joints/3/limitation" Value="{JointLimitationCone3D1}" />
+    <x:Prop Name="settings/0/joints/3/limitation/right_axis" Value="4" />
+    <x:Prop
+        Name="settings/0/joints/3/limitation/rotation_offset"
+        Value="Quaternion(0, 0.6, 0, 0.8)" />
+    <x:Prop Name="settings/0/joints/3/rotation_axis" Value="0" />
+    <x:Prop Name="settings/0/joints/3/use_rest_for_limitation" Value="true" />
+    <x:Prop Name="settings/0/joints/4/limitation" Value="{JointLimitationCone3D1}" />
+    <x:Prop Name="settings/0/joints/4/limitation/right_axis" Value="5" />
+    <x:Prop
+        Name="settings/0/joints/4/limitation/rotation_offset"
+        Value="Quaternion(0, 0.6, 0, 0.8)" />
+    <x:Prop Name="settings/0/joints/4/rotation_axis" Value="1" />
+    <x:Prop Name="settings/0/joints/4/use_rest_for_limitation" Value="true" />
+    <x:Prop Name="settings/0/joints/5/limitation" Value="{JointLimitationCone3D1}" />
+    <x:Prop Name="settings/0/joints/5/limitation/right_axis" Value="6" />
+    <x:Prop
+        Name="settings/0/joints/5/limitation/rotation_offset"
+        Value="Quaternion(0, 0.6, 0, 0.8)" />
+    <x:Prop Name="settings/0/joints/5/rotation_axis" Value="2" />
+    <x:Prop Name="settings/0/joints/5/use_rest_for_limitation" Value="false" />
+    <x:Prop Name="settings/0/joints/6/limitation" Value="{JointLimitationCone3D1}" />
+    <x:Prop Name="settings/0/joints/6/limitation/right_axis" Value="1" />
+    <x:Prop
+        Name="settings/0/joints/6/limitation/rotation_offset"
+        Value="Quaternion(0, 0.6, 0, 0.8)" />
+    <x:Prop Name="settings/0/joints/6/rotation_axis" Value="0" />
+    <x:Prop Name="settings/0/joints/6/use_rest_for_limitation" Value="true" />
+    <x:Prop Name="settings/0/joints/7/limitation" Value="{JointLimitationCone3D1}" />
+    <x:Prop Name="settings/0/joints/7/limitation/right_axis" Value="2" />
+    <x:Prop
+        Name="settings/0/joints/7/limitation/rotation_offset"
+        Value="Quaternion(0, 0.6, 0, 0.8)" />
+    <x:Prop Name="settings/0/joints/7/rotation_axis" Value="1" />
+    <x:Prop Name="settings/0/joints/7/use_rest_for_limitation" Value="true" />
+    <x:Prop Name="settings/0/joints/8/limitation" Value="{JointLimitationCone3D1}" />
+    <x:Prop Name="settings/0/joints/8/limitation/right_axis" Value="3" />
+    <x:Prop
+        Name="settings/0/joints/8/limitation/rotation_offset"
+        Value="Quaternion(0, 0.6, 0, 0.8)" />
+    <x:Prop Name="settings/0/joints/8/rotation_axis" Value="2" />
+    <x:Prop Name="settings/0/joints/8/use_rest_for_limitation" Value="true" />
+    <x:Prop Name="settings/0/joints/9/limitation" Value="{JointLimitationCone3D1}" />
+    <x:Prop Name="settings/0/joints/9/limitation/right_axis" Value="4" />
+    <x:Prop
+        Name="settings/0/joints/9/limitation/rotation_offset"
+        Value="Quaternion(0, 0.6, 0, 0.8)" />
+    <x:Prop Name="settings/0/joints/9/rotation_axis" Value="0" />
+    <x:Prop Name="settings/0/joints/9/use_rest_for_limitation" Value="false" />
+    <x:Prop Name="settings/0/root_bone" Value="0" />
+    <x:Prop Name="settings/0/root_bone_name" Value='""' />
+    <x:Prop Name="settings/0/target_node" Value='NodePath("../Target")' />
+  </Fabrik3D>
+  <BoneSpaceAdjuster3D
+      Name="Adjuster"
+      SettingSize="12"
+      UseBoneSkinScaleForAllBones="False"
+      x:UniqueId="103597229">
+    <x:Prop Name="settings/0/bone" Value="0" />
+    <x:Prop Name="settings/0/bone_name" Value='&amp;"bone_0"' />
+    <x:Prop Name="settings/0/bone_scale" Value="Vector3(1, 1.5, 1)" />
+    <x:Prop Name="settings/0/use_bone_skin_scale" Value="false" />
+    <x:Prop Name="settings/1/bone" Value="1" />
+    <x:Prop Name="settings/1/bone_name" Value='&amp;"bone_1"' />
+    <x:Prop Name="settings/1/bone_scale" Value="Vector3(1, 1.75, 1)" />
+    <x:Prop Name="settings/1/use_bone_skin_scale" Value="false" />
+    <x:Prop Name="settings/10/bone" Value="10" />
+    <x:Prop Name="settings/10/bone_name" Value='&amp;"bone_10"' />
+    <x:Prop Name="settings/10/bone_scale" Value="Vector3(1, 4, 1)" />
+    <x:Prop Name="settings/10/use_bone_skin_scale" Value="false" />
+    <x:Prop Name="settings/11/bone" Value="11" />
+    <x:Prop Name="settings/11/bone_name" Value='&amp;"bone_11"' />
+    <x:Prop Name="settings/11/use_bone_skin_scale" Value="true" />
+    <x:Prop Name="settings/2/bone" Value="2" />
+    <x:Prop Name="settings/2/bone_name" Value='&amp;"bone_2"' />
+    <x:Prop Name="settings/2/use_bone_skin_scale" Value="true" />
+    <x:Prop Name="settings/3/bone" Value="3" />
+    <x:Prop Name="settings/3/bone_name" Value='&amp;"bone_3"' />
+    <x:Prop Name="settings/3/bone_scale" Value="Vector3(1, 2.25, 1)" />
+    <x:Prop Name="settings/3/use_bone_skin_scale" Value="false" />
+    <x:Prop Name="settings/4/bone" Value="4" />
+    <x:Prop Name="settings/4/bone_name" Value='&amp;"bone_4"' />
+    <x:Prop Name="settings/4/bone_scale" Value="Vector3(1, 2.5, 1)" />
+    <x:Prop Name="settings/4/use_bone_skin_scale" Value="false" />
+    <x:Prop Name="settings/5/bone" Value="5" />
+    <x:Prop Name="settings/5/bone_name" Value='&amp;"bone_5"' />
+    <x:Prop Name="settings/5/use_bone_skin_scale" Value="true" />
+    <x:Prop Name="settings/6/bone" Value="6" />
+    <x:Prop Name="settings/6/bone_name" Value='&amp;"bone_6"' />
+    <x:Prop Name="settings/6/bone_scale" Value="Vector3(1, 3, 1)" />
+    <x:Prop Name="settings/6/use_bone_skin_scale" Value="false" />
+    <x:Prop Name="settings/7/bone" Value="7" />
+    <x:Prop Name="settings/7/bone_name" Value='&amp;"bone_7"' />
+    <x:Prop Name="settings/7/bone_scale" Value="Vector3(1, 3.25, 1)" />
+    <x:Prop Name="settings/7/use_bone_skin_scale" Value="false" />
+    <x:Prop Name="settings/8/bone" Value="8" />
+    <x:Prop Name="settings/8/bone_name" Value='&amp;"bone_8"' />
+    <x:Prop Name="settings/8/use_bone_skin_scale" Value="true" />
+    <x:Prop Name="settings/9/bone" Value="9" />
+    <x:Prop Name="settings/9/bone_name" Value='&amp;"bone_9"' />
+    <x:Prop Name="settings/9/bone_scale" Value="Vector3(1, 3.75, 1)" />
+    <x:Prop Name="settings/9/use_bone_skin_scale" Value="false" />
+  </BoneSpaceAdjuster3D>
+</Skeleton3D>

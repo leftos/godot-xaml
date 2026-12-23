@@ -77,12 +77,17 @@ public sealed partial class ResourceConversionTests
         Assert.Equal(Renumber(UnorderedNames.Text(fixture, text)), Renumber(TscnWriter.Write(UnorderedNames.Sort(fixture, back.Document))));
     }
 
-    // A Godot 4.8 resource holding a PackedScene whose nodes are its own sections: with the forward ids kept, Godot's bytes.
-    [Fact]
-    public void ConvertsAFourEightSceneHolderThereAndBackByteIdentical()
+    // Godot 4.8's saves of a PackedScene whose nodes are its own sections and of the dynamic property families it added.
+    public static TheoryData<string> Fixtures48 =>
+        new("scene_holder.tres", "theme_sounds.tres", "mesh_library_category.tres", "visual_shader_group.tres");
+
+    // With the forward ids kept, the way back writes the bytes Godot 4.8 wrote.
+    [Theory]
+    [MemberData(nameof(Fixtures48))]
+    public void ConvertsAFourEightResourceThereAndBackByteIdentical(string file)
     {
         var metadata = GodotMetadata.LoadBundled("4.8");
-        string text = ReadFixture48("scene_holder.tres");
+        string text = ReadFixture48(file);
         ConversionResult<XscnDocument> forward = TscnToXscn.Convert(TscnReader.Read(text), metadata, Options);
         Assert.Empty(forward.Issues);
 
@@ -92,16 +97,36 @@ public sealed partial class ResourceConversionTests
         Assert.Equal(text, TscnWriter.Write(back.Document));
     }
 
-    // With ids minted again, the 4.8 scene holder differs from Godot's file only in the ids.
-    [Fact]
-    public void ConvertsAFourEightSceneHolderThereAndBackWithNewIds()
+    // With ids minted again, a 4.8 resource differs from Godot's file only in the ids.
+    [Theory]
+    [MemberData(nameof(Fixtures48))]
+    public void ConvertsAFourEightResourceThereAndBackWithNewIds(string file)
     {
         var metadata = GodotMetadata.LoadBundled("4.8");
-        string text = ReadFixture48("scene_holder.tres");
+        string text = ReadFixture48(file);
         ConversionResult<XscnDocument> forward = TscnToXscn.Convert(TscnReader.Read(text), metadata, Options);
         Assert.Empty(forward.Issues);
 
         ConversionResult<TscnDocument> back = XscnToTscn.Convert(forward.Document, metadata, Options);
+
+        Assert.Empty(back.Issues);
+        Assert.Equal(Renumber(text), Renumber(TscnWriter.Write(back.Document)));
+    }
+
+    // The written .xres lists names in its own order, so the way back from its text has only the family table to restore
+    // Godot's; the text carries no ids.
+    [Theory]
+    [MemberData(nameof(Fixtures48))]
+    public void ConvertsAFourEightResourceThroughXresTextAndBack(string file)
+    {
+        var metadata = GodotMetadata.LoadBundled("4.8");
+        string text = ReadFixture48(file);
+        ConversionResult<XscnDocument> forward = TscnToXscn.Convert(TscnReader.Read(text), metadata, Options);
+        Assert.Empty(forward.Issues);
+
+        XscnParseResult parsed = XscnParser.Parse(XscnWriter.Write(forward.Document, metadata), XscnDocumentKind.Resource, metadata);
+        Assert.Empty(parsed.Diagnostics);
+        ConversionResult<TscnDocument> back = XscnToTscn.Convert(parsed.Document, metadata, Options);
 
         Assert.Empty(back.Issues);
         Assert.Equal(Renumber(text), Renumber(TscnWriter.Write(back.Document)));

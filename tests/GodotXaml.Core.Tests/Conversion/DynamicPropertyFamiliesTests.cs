@@ -20,6 +20,15 @@ public sealed class DynamicPropertyFamiliesTests
         [("4.7", "AnimationNodeBlendSpace2D", @"^triangles\z")] = "4.7 binds triangles with ADD_PROPERTY; 4.8 lists it from _get_property_list.",
     };
 
+    // The family classes a bundled version lacks, each with the reason that version has no such class.
+    private static readonly Dictionary<(string Version, string Class), string> MissingClasses = new()
+    {
+        [("4.7", "BoneSpaceAdjuster3D")] = "Godot 4.8 added the class (scene/3d/bone_space_adjuster_3d.cpp).",
+        [("4.7", "VisualShaderGroup")] = "Godot 4.8 added the class (modules/visual_shader/visual_shader_group.cpp).",
+    };
+
+    private static readonly ImmutableArray<GodotMetadata> Bundled = [.. GodotMetadata.BundledVersions.Select(GodotMetadata.LoadBundled)];
+
     [Fact]
     public void EveryFamilyPatternIsAnchored() => Assert.Empty(Offenders(row => !row.Family.Pattern.ToString().StartsWith('^')));
 
@@ -28,18 +37,32 @@ public sealed class DynamicPropertyFamiliesTests
     public void NoFamilyPatternUsesDigitClass() =>
         Assert.Empty(Offenders(row => row.Family.Pattern.ToString().Contains(@"\d", StringComparison.Ordinal)));
 
-    // The table is written once for every bundled version, so each of its class names must exist in each of them.
+    // The table is written once for every bundled version, so each of its class names must exist in each of them, but for the
+    // classes the reviewed list says a version lacks.
     [Fact]
     public void EveryFamilyClassIsAGodotClass()
     {
-        List<string> offenders = [];
-        foreach (string version in GodotMetadata.BundledVersions)
-        {
-            var metadata = GodotMetadata.LoadBundled(version);
-            offenders.AddRange(Offenders(row => metadata.FindClass(row.Class) is null).Select(row => $"Godot {version} {row}"));
-        }
+        List<string> offenders =
+        [
+            .. MissingFamilyClasses()
+                .Where(missing => !MissingClasses.ContainsKey(missing))
+                .Select(missing => $"Godot {missing.Version} {missing.Class}"),
+        ];
 
         Assert.Empty(offenders);
+    }
+
+    // A listed class its version has, or no row names, excuses nothing, so it is stale and would outlive the reason.
+    [Fact]
+    public void NoMissingClassIsStale()
+    {
+        HashSet<(string Version, string Class)> missing = MissingFamilyClasses();
+        List<string> stale =
+        [
+            .. MissingClasses.Where(entry => !missing.Contains(entry.Key)).Select(entry => $"{entry.Key.Version} {entry.Key.Class}: {entry.Value}"),
+        ];
+
+        Assert.True(stale.Count == 0, "Stale missing classes:\n" + string.Join('\n', stale));
     }
 
     // A class-list name ranks by the class list before any family, so a row over one would be shadowed; no row names one in a
@@ -364,9 +387,16 @@ public sealed class DynamicPropertyFamiliesTests
 
     private static bool Has(DynamicFamily family, string group) => family.Pattern.GetGroupNames().Contains(group, StringComparer.Ordinal);
 
-    // Whether the metadata lists the property for the class or one of its ancestors.
-    private static bool IsListed(string cls, string property) =>
-        Metadata.FindClass(cls) is { } info && Metadata.FindProperty(info, property) is not null;
+    // Whether every bundled version that has the class, and at least one, lists the property for it or one of its ancestors.
+    private static bool IsListed(string cls, string property)
+    {
+        List<GodotMetadata> having = [.. Bundled.Where(metadata => metadata.FindClass(cls) is not null)];
+        return having.Count > 0 && having.All(metadata => metadata.FindProperty(metadata.FindClass(cls)!, property) is not null);
+    }
+
+    // The classes the table names that a bundled version lacks.
+    private static HashSet<(string Version, string Class)> MissingFamilyClasses() =>
+        [.. Bundled.SelectMany(metadata => All.Where(row => metadata.FindClass(row.Class) is null).Select(row => (metadata.Version, row.Class)))];
 
     private static bool MatchesInFull(DynamicFamily family, string name) =>
         family.Pattern.Match(name) is { Success: true } match && match.Value == name;

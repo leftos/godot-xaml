@@ -10,13 +10,13 @@ pwsh -NoProfile -File tools/gate.ps1 run --log .tmp/scene-fixtures.log --timeout
 
 `generate.ps1` takes `-Godot` (else `$env:GODOT_BIN`) and an optional `-OutDir` (default `tests/fixtures/scenes/`), runs `generate.gd` headless over this folder's project, prints `scene-fixtures: wrote N files` and exits with Godot's status, or 1 when Godot exits 0 after a script error, a `Fatal error.` line or without printing that line.
 
-`-FourEight` writes the Godot 4.8 cases (`scene48_cases.gd`) to `tests/fixtures/tscn48/` instead, and needs a Godot 4.8 console binary; each mode refuses an engine of the other version. A routed run goes to a builder that has Godot 4.7.2 only, so the 4.8 run is local:
+`-FourEight` writes the Godot 4.8 cases (`family48_cases.gd`) to `tests/fixtures/tscn48/` instead, and needs a Godot 4.8 console binary; each mode refuses an engine of the other version. A routed run goes to a builder that has Godot 4.7.2 only, so the 4.8 run is local:
 
 ```
-pwsh -NoProfile -File tools/gate.ps1 run --local --reason "Godot 4.8 fixtures need the local 4.8 engine" --log .tmp/scene-fixtures-48.log --timeout 300 --slot light -- pwsh -NoProfile -File tools/scene-fixtures/generate.ps1 -FourEight -Godot F:/Godot/4.8-beta2/Godot_v4.8-beta2_mono_win64/Godot_v4.8-beta2_mono_win64_console.exe
+pwsh -NoProfile -File tools/gate.ps1 run --local --reason "Godot 4.8 fixtures need the local 4.8 engine" --log .tmp/scene-fixtures-48.log --timeout 300 --slot light -- pwsh -NoProfile -File tools/scene-fixtures/generate.ps1 -FourEight -Godot F:/Godot/4.8-stable/Godot_v4.8-stable_mono_win64/Godot_v4.8-stable_mono_win64_console.exe
 ```
 
-The 4.8 mode never clears its out folder, since `tests/fixtures/tscn48/` also holds `blend2d_scripted`, which no case here writes; each case overwrites its own file.
+The 4.8 mode never clears its out folder, since `tests/fixtures/tscn48/` also holds files no case here writes (listed under "Cases under Godot 4.8"); each case overwrites its own file.
 
 ## Regenerating is a deliberate act
 
@@ -24,13 +24,13 @@ Ext-resource and sub-resource ids are pinned (`Resource.set_id_for_path`, `resou
 
 Regenerate only when a case is added or changed. A changed case commits the whole folder after the run; a new case is copied alone from an `-OutDir` run, so the other fixtures keep their `unique_id`s. A new fixture also goes in the fixture lists (`SceneForwardTests.Scenes`, `SceneBackTests.Fixtures`, `SceneRoundTripTests.Fixtures`; `SceneBackTests` reads a generated fixture back from its golden unless `SceneBackTests.Inputs` holds a hand-written input, and `godot/compare.ps1` counts the fixture files itself); a `.tres` fixture joins `ResourceConversionTests.Fixtures` and `ResourceForwardTests.Resources` instead of the scene lists.
 
-A 4.8 fixture joins `SceneForwardTests.Scenes48` and its twins `SceneBackTests.Fixtures48` and `SceneRoundTripTests.Fixtures48` (a `.tres` joins `ResourceForwardTests` and `ResourceConversionTests` instead), and has its golden in `tests/fixtures/converted48/` (`x:Godot="4.8"`), not `tests/fixtures/converted/`, which `SubResourceIdTests`, `XscnMarkerTests` and `godot/compare.ps1` enumerate under 4.7 assumptions.
+A 4.8 fixture joins `SceneForwardTests.Scenes48` and its twins `SceneBackTests.Fixtures48` and `SceneRoundTripTests.Fixtures48` (a `.tres` joins `ResourceForwardTests.Resources48` and `ResourceConversionTests.Fixtures48` instead), and has its golden in `tests/fixtures/converted48/` (`x:Godot="4.8"`), not `tests/fixtures/converted/`, which `SubResourceIdTests`, `XscnMarkerTests` and `godot/compare.ps1` enumerate under 4.7 assumptions.
 
 ## Files
 
 - `generate.gd`: the generator (extends `SceneTree`, works in `_initialize`). Each case builds its scene or resource in code, saves it under `res://cases/` (ignored by git; cases reference each other there by `res://` path) and copies the saved bytes unchanged to the output folder.
 - `family_cases.gd`: the dynamic-family cases, which generate.gd calls.
-- `scene48_cases.gd`: the Godot 4.8 cases, which generate.gd runs with `--four-eight` (the 4.7 cases then do not run, and the 4.7 mode does not run these).
+- `family48_cases.gd`: the Godot 4.8 cases, which generate.gd runs with `--four-eight` (the 4.7 cases then do not run, and the 4.7 mode does not run these).
 - `holder.gd`: a node script with an exported `Node` property, which gives `node_paths=`.
 - `tagged.gd`: a resource script with `class_name`, which gives `script_class=`.
 - `quoted.gd`: a resource script whose property names `property_name_encode` must quote.
@@ -89,19 +89,17 @@ A 4.8 fixture joins `SceneForwardTests.Scenes48` and its twins `SceneBackTests.F
 
 ## Cases under Godot 4.8
 
-Written to `tests/fixtures/tscn48/` by `-FourEight`:
+Written to `tests/fixtures/tscn48/` by `-FourEight`, each holding a dynamic property family that Godot 4.8 added, with entries past ten:
 
-- `scene_meta.tscn`: the scene's own properties in a `[resource]` section before the first node, `resource_name` and a metadata value.
-- `embedded_scene.tscn`: an embedded scene and a plain sub-resource, both referred to from the scene's `[resource]`.
-- `embedded_only.tscn`: an embedded scene no node uses, only a meta value on the root, which still gets a bare `[resource]` section.
-- `embedded_empty.tscn`: an unpacked PackedScene as a meta value, which holds no nodes and has no `[resource]` section, since 4.8 stable refuses one; the 4.8 betas write a bare one, which the committed fixture leaves out.
-- `scene_holder.tres`: a `.tres` holding an embedded scene, its PackedScene sub-resource carrying its own `[node]` sections.
-- `embedded_target.tscn`: the scene `embedded_instance` instances, a `Node2D` root with a `Part` child.
-- `embedded_instance.tscn`: an embedded scene holding an editable instance of `embedded_target`, a property override on the instance's `Part`, a sub-resource material and a connection, beside a sub-resource of the main scene, so the reader's id order is proven.
+- `theme_sounds.tres`: a Theme of 12 types, each with a sound, a colour and an icon, so the way back must keep `sounds/` in the Theme's one sorted list.
+- `popup_indeterminate.tscn`: a PopupMenu and a MenuButton of 12 items each, some `indeterminate`, so the way back must list that key between `checked` and `id`.
+- `mesh_library_category.tres`: a MeshLibrary of 12 items, each with a `category` and every other key off its default, so the way back must list `category` between `name` and `mesh`.
+- `bone_modifiers_48.tscn`: a Skeleton3D of a 12-bone chain with a `skin_scale` per bone, holding a CopyTransformModifier3D and a ConvertTransformModifier3D (`global`), a FABRIK3D of 12 limited joints (`use_rest_for_limitation`) and a BoneSpaceAdjuster3D of 12 settings, so the way back must keep each class's key order and set `setting_size` before the adjuster's settings.
+- `visual_shader_group.tres`: a Resource holding a VisualShaderGroup of 12 input and 12 output ports with nodes at ids 2 to 12 and connections, so the way back must set the ports before the nodes, each node's `node` first and the connections last.
 
 `godot/compare.ps1` proves these pairs in Godot only under a 4.8 engine (see `docs/DEVELOPMENT.md`, Godot-side harnesses): it then copies each with its golden in `tests/fixtures/converted48/`.
 
-`blend2d_scripted.tres` and its script, in the same folder, are not written by these cases and are kept.
+The other files in that folder are written by no case here and are kept: `blend2d_scripted.tres` with its script, and `scene_meta`, `scene_holder` and the `embedded_*` scenes, which test the scene `[resource]` section and the embedded scenes' own `[node]` sections that Godot 4.8 stable does not write.
 
 ## What a dynamic-family case needs from Godot
 

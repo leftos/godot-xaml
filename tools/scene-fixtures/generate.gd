@@ -5,7 +5,7 @@ extends SceneTree
 ##     --out-dir <absolute folder> [--four-eight]
 
 const FamilyCases := preload("res://family_cases.gd")
-const Scene48Cases := preload("res://scene48_cases.gd")
+const Family48Cases := preload("res://family48_cases.gd")
 const CASES_DIR := "res://cases"
 ## Scene inheritance cannot be set up from a script (Node.set_scene_inherited_state is not
 ## exposed), so the inherited case loads this one-node scene that inherits nested.tscn, edits
@@ -34,11 +34,11 @@ func _run() -> String:
 	if _out_dir.is_empty():
 		return "pass -- --out-dir <absolute folder>"
 	var four_eight := OS.get_cmdline_user_args().has("--four-eight")
-	var version_error := Scene48Cases.version_error(four_eight)
+	var version_error := Family48Cases.version_error(four_eight)
 	if not version_error.is_empty():
 		return version_error
 	if four_eight:
-		return Scene48Cases.run(self)
+		return Family48Cases.run(self)
 	for folder in [ProjectSettings.globalize_path(CASES_DIR), _out_dir]:
 		var error := _clear(folder)
 		if not error.is_empty():

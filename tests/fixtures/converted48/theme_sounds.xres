@@ -1,0 +1,46 @@
+<Theme xmlns:x="https://github.com/leftos/godot-xaml/format/1" x:Godot="4.8">
+  <x:Resources>
+    <GradientTexture2D x:Key="GradientTexture2D1" Height="16" Width="16">
+      <GradientTexture2D.Gradient>
+        <Gradient Colors="PackedColorArray(1, 0, 0, 1, 0, 0, 1, 1)" />
+      </GradientTexture2D.Gradient>
+    </GradientTexture2D>
+    <AudioStreamOggVorbis x:Key="AudioStreamOggVorbis1" />
+  </x:Resources>
+  <x:Prop Name="Type0/colors/font_color" Value="Color(0, 0.5, 0.25, 1)" />
+  <x:Prop Name="Type0/icons/icon" Value="{GradientTexture2D1}" />
+  <x:Prop Name="Type0/sounds/click" Value="{AudioStreamOggVorbis1}" />
+  <x:Prop Name="Type1/colors/font_color" Value="Color(0.08, 0.5, 0.25, 1)" />
+  <x:Prop Name="Type1/icons/icon" Value="{GradientTexture2D1}" />
+  <x:Prop Name="Type1/sounds/click" Value="{AudioStreamOggVorbis1}" />
+  <x:Prop Name="Type10/colors/font_color" Value="Color(0.8, 0.5, 0.25, 1)" />
+  <x:Prop Name="Type10/icons/icon" Value="{GradientTexture2D1}" />
+  <x:Prop Name="Type10/sounds/click" Value="{AudioStreamOggVorbis1}" />
+  <x:Prop Name="Type11/colors/font_color" Value="Color(0.88, 0.5, 0.25, 1)" />
+  <x:Prop Name="Type11/icons/icon" Value="{GradientTexture2D1}" />
+  <x:Prop Name="Type11/sounds/click" Value="{AudioStreamOggVorbis1}" />
+  <x:Prop Name="Type2/colors/font_color" Value="Color(0.16, 0.5, 0.25, 1)" />
+  <x:Prop Name="Type2/icons/icon" Value="{GradientTexture2D1}" />
+  <x:Prop Name="Type2/sounds/click" Value="{AudioStreamOggVorbis1}" />
+  <x:Prop Name="Type3/colors/font_color" Value="Color(0.24, 0.5, 0.25, 1)" />
+  <x:Prop Name="Type3/icons/icon" Value="{GradientTexture2D1}" />
+  <x:Prop Name="Type3/sounds/click" Value="{AudioStreamOggVorbis1}" />
+  <x:Prop Name="Type4/colors/font_color" Value="Color(0.32, 0.5, 0.25, 1)" />
+  <x:Prop Name="Type4/icons/icon" Value="{GradientTexture2D1}" />
+  <x:Prop Name="Type4/sounds/click" Value="{AudioStreamOggVorbis1}" />
+  <x:Prop Name="Type5/colors/font_color" Value="Color(0.4, 0.5, 0.25, 1)" />
+  <x:Prop Name="Type5/icons/icon" Value="{GradientTexture2D1}" />
+  <x:Prop Name="Type5/sounds/click" Value="{AudioStreamOggVorbis1}" />
+  <x:Prop Name="Type6/colors/font_color" Value="Color(0.48, 0.5, 0.25, 1)" />
+  <x:Prop Name="Type6/icons/icon" Value="{GradientTexture2D1}" />
+  <x:Prop Name="Type6/sounds/click" Value="{AudioStreamOggVorbis1}" />
+  <x:Prop Name="Type7/colors/font_color" Value="Color(0.56, 0.5, 0.25, 1)" />
+  <x:Prop Name="Type7/icons/icon" Value="{GradientTexture2D1}" />
+  <x:Prop Name="Type7/sounds/click" Value="{AudioStreamOggVorbis1}" />
+  <x:Prop Name="Type8/colors/font_color" Value="Color(0.64, 0.5, 0.25, 1)" />
+  <x:Prop Name="Type8/icons/icon" Value="{GradientTexture2D1}" />
+  <x:Prop Name="Type8/sounds/click" Value="{AudioStreamOggVorbis1}" />
+  <x:Prop Name="Type9/colors/font_color" Value="Color(0.72, 0.5, 0.25, 1)" />
+  <x:Prop Name="Type9/icons/icon" Value="{GradientTexture2D1}" />
+  <x:Prop Name="Type9/sounds/click" Value="{AudioStreamOggVorbis1}" />
+</Theme>

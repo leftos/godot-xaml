@@ -1,0 +1,100 @@
+<Resource xmlns:x="https://github.com/leftos/godot-xaml/format/1" x:Godot="4.8">
+  <x:Resources>
+    <VisualShaderNodeExpression
+        x:Key="VisualShaderNodeExpression1"
+        Expression="result = vec3(input_a);"
+        Size="320, 180" />
+    <VisualShaderNodeFloatConstant x:Key="VisualShaderNodeFloatConstant1" Constant="5.5" />
+    <VisualShaderNodeFloatConstant x:Key="VisualShaderNodeFloatConstant2" Constant="6" />
+    <VisualShaderNodeGroupInput x:Key="VisualShaderNodeGroupInput1" />
+    <VisualShaderNodeGroupOutput x:Key="VisualShaderNodeGroupOutput1" />
+    <VisualShaderNodeFloatConstant x:Key="VisualShaderNodeFloatConstant3" Constant="2" />
+    <VisualShaderNodeFloatConstant x:Key="VisualShaderNodeFloatConstant4" Constant="2.5" />
+    <VisualShaderNodeFloatConstant x:Key="VisualShaderNodeFloatConstant5" Constant="3" />
+    <VisualShaderNodeFloatConstant x:Key="VisualShaderNodeFloatConstant6" Constant="3.5" />
+    <VisualShaderNodeFloatConstant x:Key="VisualShaderNodeFloatConstant7" Constant="4" />
+    <VisualShaderNodeFloatConstant x:Key="VisualShaderNodeFloatConstant8" Constant="4.5" />
+  </x:Resources>
+  <Resource.Metadata.group>
+    <VisualShaderGroup
+        GroupName="Blend"
+        InputPortCount="12"
+        Nodes.connections="PackedInt32Array(2, 0, 10, 0, 10, 0, 3, 3, 12, 0, 3, 11)"
+        OutputPortCount="12">
+      <x:Prop Name="input_port_0/name" Value='"input_a"' />
+      <x:Prop Name="input_port_0/type" Value="1" />
+      <x:Prop Name="input_port_1/name" Value='"input_b"' />
+      <x:Prop Name="input_port_1/type" Value="2" />
+      <x:Prop Name="input_port_10/name" Value='"input_k"' />
+      <x:Prop Name="input_port_10/type" Value="1" />
+      <x:Prop Name="input_port_11/name" Value='"input_l"' />
+      <x:Prop Name="input_port_11/type" Value="2" />
+      <x:Prop Name="input_port_2/name" Value='"input_c"' />
+      <x:Prop Name="input_port_2/type" Value="3" />
+      <x:Prop Name="input_port_3/name" Value='"input_d"' />
+      <x:Prop Name="input_port_3/type" Value="4" />
+      <x:Prop Name="input_port_4/name" Value='"input_e"' />
+      <x:Prop Name="input_port_4/type" Value="5" />
+      <x:Prop Name="input_port_5/name" Value='"input_f"' />
+      <x:Prop Name="input_port_5/type" Value="1" />
+      <x:Prop Name="input_port_6/name" Value='"input_g"' />
+      <x:Prop Name="input_port_6/type" Value="2" />
+      <x:Prop Name="input_port_7/name" Value='"input_h"' />
+      <x:Prop Name="input_port_7/type" Value="3" />
+      <x:Prop Name="input_port_8/name" Value='"input_i"' />
+      <x:Prop Name="input_port_8/type" Value="4" />
+      <x:Prop Name="input_port_9/name" Value='"input_j"' />
+      <x:Prop Name="input_port_9/type" Value="5" />
+      <x:Prop Name="nodes/10/expression" Value='"result = vec3(input_a);"' />
+      <x:Prop Name="nodes/10/input_ports" Value='"0,0,input_a;"' />
+      <x:Prop Name="nodes/10/node" Value="{VisualShaderNodeExpression1}" />
+      <x:Prop Name="nodes/10/output_ports" Value='"0,4,result;"' />
+      <x:Prop Name="nodes/10/position" Value="Vector2(400, 120)" />
+      <x:Prop Name="nodes/10/size" Value="Vector2(320, 180)" />
+      <x:Prop Name="nodes/11/node" Value="{VisualShaderNodeFloatConstant1}" />
+      <x:Prop Name="nodes/11/position" Value="Vector2(440, 130)" />
+      <x:Prop Name="nodes/12/node" Value="{VisualShaderNodeFloatConstant2}" />
+      <x:Prop Name="nodes/12/position" Value="Vector2(480, 140)" />
+      <x:Prop Name="nodes/2/node" Value="{VisualShaderNodeGroupInput1}" />
+      <x:Prop Name="nodes/2/position" Value="Vector2(80, 40)" />
+      <x:Prop Name="nodes/3/node" Value="{VisualShaderNodeGroupOutput1}" />
+      <x:Prop Name="nodes/3/position" Value="Vector2(120, 50)" />
+      <x:Prop Name="nodes/4/node" Value="{VisualShaderNodeFloatConstant3}" />
+      <x:Prop Name="nodes/4/position" Value="Vector2(160, 60)" />
+      <x:Prop Name="nodes/5/node" Value="{VisualShaderNodeFloatConstant4}" />
+      <x:Prop Name="nodes/5/position" Value="Vector2(200, 70)" />
+      <x:Prop Name="nodes/6/node" Value="{VisualShaderNodeFloatConstant5}" />
+      <x:Prop Name="nodes/6/position" Value="Vector2(240, 80)" />
+      <x:Prop Name="nodes/7/node" Value="{VisualShaderNodeFloatConstant6}" />
+      <x:Prop Name="nodes/7/position" Value="Vector2(280, 90)" />
+      <x:Prop Name="nodes/8/node" Value="{VisualShaderNodeFloatConstant7}" />
+      <x:Prop Name="nodes/8/position" Value="Vector2(320, 100)" />
+      <x:Prop Name="nodes/9/node" Value="{VisualShaderNodeFloatConstant8}" />
+      <x:Prop Name="nodes/9/position" Value="Vector2(360, 110)" />
+      <x:Prop Name="output_port_0/name" Value='"output_a"' />
+      <x:Prop Name="output_port_0/type" Value="1" />
+      <x:Prop Name="output_port_1/name" Value='"output_b"' />
+      <x:Prop Name="output_port_1/type" Value="2" />
+      <x:Prop Name="output_port_10/name" Value='"output_k"' />
+      <x:Prop Name="output_port_10/type" Value="1" />
+      <x:Prop Name="output_port_11/name" Value='"output_l"' />
+      <x:Prop Name="output_port_11/type" Value="2" />
+      <x:Prop Name="output_port_2/name" Value='"output_c"' />
+      <x:Prop Name="output_port_2/type" Value="3" />
+      <x:Prop Name="output_port_3/name" Value='"output_d"' />
+      <x:Prop Name="output_port_3/type" Value="4" />
+      <x:Prop Name="output_port_4/name" Value='"output_e"' />
+      <x:Prop Name="output_port_4/type" Value="5" />
+      <x:Prop Name="output_port_5/name" Value='"output_f"' />
+      <x:Prop Name="output_port_5/type" Value="1" />
+      <x:Prop Name="output_port_6/name" Value='"output_g"' />
+      <x:Prop Name="output_port_6/type" Value="2" />
+      <x:Prop Name="output_port_7/name" Value='"output_h"' />
+      <x:Prop Name="output_port_7/type" Value="3" />
+      <x:Prop Name="output_port_8/name" Value='"output_i"' />
+      <x:Prop Name="output_port_8/type" Value="4" />
+      <x:Prop Name="output_port_9/name" Value='"output_j"' />
+      <x:Prop Name="output_port_9/type" Value="5" />
+    </VisualShaderGroup>
+  </Resource.Metadata.group>
+</Resource>

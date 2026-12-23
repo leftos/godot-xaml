@@ -14,7 +14,16 @@ public sealed partial class SceneBackTests
     private static readonly GodotMetadata Metadata48 = GodotMetadata.LoadBundled("4.8");
 
     public static TheoryData<string> Fixtures48 =>
-        new("scene_meta", "embedded_scene", "embedded_only", "embedded_empty", "embedded_target", "embedded_instance");
+        new(
+            "scene_meta",
+            "embedded_scene",
+            "embedded_only",
+            "embedded_empty",
+            "embedded_target",
+            "embedded_instance",
+            "popup_indeterminate",
+            "bone_modifiers_48"
+        );
 
     // Ids normalised on both sides; property order is compared as Godot wrote it.
     [Theory]

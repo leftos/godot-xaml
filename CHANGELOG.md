@@ -15,6 +15,7 @@
 - `convert --project` and `upgrade` leave a project's visible `godot/` data folder alone.
 - Converting back to `.tscn`, an animation library file is typed `AnimationLibrary` and an `.escn` file `PackedScene`.
 - Saving or formatting declares only the scene namespaces the file's tags use.
+- Converting back to `.tscn` or `.tres` writes the properties Godot 4.8 added, such as a theme's sounds, in Godot's order.
 
 ## 0.6.1 - 2026-12-22
 

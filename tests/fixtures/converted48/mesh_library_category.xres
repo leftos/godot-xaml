@@ -1,0 +1,191 @@
+<MeshLibrary xmlns:x="https://github.com/leftos/godot-xaml/format/1" x:Godot="4.8">
+  <x:Resources>
+    <BoxMesh x:Key="BoxMesh1" Size="0.5, 1, 1" />
+    <NavigationMesh x:Key="NavigationMesh1" CellSize="0.5" />
+    <GradientTexture2D x:Key="GradientTexture2D1" Height="16" Width="16">
+      <GradientTexture2D.Gradient>
+        <Gradient Colors="PackedColorArray(1, 0, 0, 1, 0, 0, 1, 1)" />
+      </GradientTexture2D.Gradient>
+    </GradientTexture2D>
+    <BoxShape3D x:Key="BoxShape3D1" Size="0.5, 0.5, 0.5" />
+    <BoxMesh x:Key="BoxMesh2" Size="0.55, 1, 1" />
+    <BoxMesh x:Key="BoxMesh3" />
+    <BoxMesh x:Key="BoxMesh4" Size="1.05, 1, 1" />
+    <BoxMesh x:Key="BoxMesh5" Size="0.6, 1, 1" />
+    <BoxMesh x:Key="BoxMesh6" Size="0.65, 1, 1" />
+    <BoxMesh x:Key="BoxMesh7" Size="0.7, 1, 1" />
+    <BoxMesh x:Key="BoxMesh8" Size="0.75, 1, 1" />
+    <BoxMesh x:Key="BoxMesh9" Size="0.8, 1, 1" />
+    <BoxMesh x:Key="BoxMesh10" Size="0.85, 1, 1" />
+    <BoxMesh x:Key="BoxMesh11" Size="0.9, 1, 1" />
+    <BoxMesh x:Key="BoxMesh12" Size="0.95, 1, 1" />
+  </x:Resources>
+  <x:Prop Name="item/0/category" Value='&amp;"Category 0"' />
+  <x:Prop Name="item/0/mesh" Value="{BoxMesh1}" />
+  <x:Prop Name="item/0/mesh_cast_shadow" Value="0" />
+  <x:Prop Name="item/0/mesh_transform" Value="Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 0)" />
+  <x:Prop Name="item/0/name" Value='"Item 0"' />
+  <x:Prop Name="item/0/navigation_layers" Value="2" />
+  <x:Prop Name="item/0/navigation_mesh" Value="{NavigationMesh1}" />
+  <x:Prop
+      Name="item/0/navigation_mesh_transform"
+      Value="Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.1)" />
+  <x:Prop Name="item/0/preview" Value="{GradientTexture2D1}" />
+  <x:Prop
+      Name="item/0/shapes"
+      Value='[SubResource("BoxShape3D1"), Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)]' />
+  <x:Prop Name="item/1/category" Value='&amp;"Category 1"' />
+  <x:Prop Name="item/1/mesh" Value="{BoxMesh2}" />
+  <x:Prop Name="item/1/mesh_cast_shadow" Value="2" />
+  <x:Prop Name="item/1/mesh_transform" Value="Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0)" />
+  <x:Prop Name="item/1/name" Value='"Item 1"' />
+  <x:Prop Name="item/1/navigation_layers" Value="4" />
+  <x:Prop Name="item/1/navigation_mesh" Value="{NavigationMesh1}" />
+  <x:Prop
+      Name="item/1/navigation_mesh_transform"
+      Value="Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.2)" />
+  <x:Prop Name="item/1/preview" Value="{GradientTexture2D1}" />
+  <x:Prop
+      Name="item/1/shapes"
+      Value='[SubResource("BoxShape3D1"), Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 0)]' />
+  <x:Prop Name="item/10/category" Value='&amp;"Category 1"' />
+  <x:Prop Name="item/10/mesh" Value="{BoxMesh3}" />
+  <x:Prop Name="item/10/mesh_cast_shadow" Value="2" />
+  <x:Prop Name="item/10/mesh_transform" Value="Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 0)" />
+  <x:Prop Name="item/10/name" Value='"Item 10"' />
+  <x:Prop Name="item/10/navigation_layers" Value="2048" />
+  <x:Prop Name="item/10/navigation_mesh" Value="{NavigationMesh1}" />
+  <x:Prop
+      Name="item/10/navigation_mesh_transform"
+      Value="Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1.1)" />
+  <x:Prop Name="item/10/preview" Value="{GradientTexture2D1}" />
+  <x:Prop
+      Name="item/10/shapes"
+      Value='[SubResource("BoxShape3D1"), Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 0, 0)]' />
+  <x:Prop Name="item/11/category" Value='&amp;"Category 2"' />
+  <x:Prop Name="item/11/mesh" Value="{BoxMesh4}" />
+  <x:Prop Name="item/11/mesh_cast_shadow" Value="3" />
+  <x:Prop Name="item/11/mesh_transform" Value="Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)" />
+  <x:Prop Name="item/11/name" Value='"Item 11"' />
+  <x:Prop Name="item/11/navigation_layers" Value="4096" />
+  <x:Prop Name="item/11/navigation_mesh" Value="{NavigationMesh1}" />
+  <x:Prop
+      Name="item/11/navigation_mesh_transform"
+      Value="Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1.2)" />
+  <x:Prop Name="item/11/preview" Value="{GradientTexture2D1}" />
+  <x:Prop
+      Name="item/11/shapes"
+      Value='[SubResource("BoxShape3D1"), Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11, 0, 0)]' />
+  <x:Prop Name="item/2/category" Value='&amp;"Category 2"' />
+  <x:Prop Name="item/2/mesh" Value="{BoxMesh5}" />
+  <x:Prop Name="item/2/mesh_cast_shadow" Value="3" />
+  <x:Prop Name="item/2/mesh_transform" Value="Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.3, 0)" />
+  <x:Prop Name="item/2/name" Value='"Item 2"' />
+  <x:Prop Name="item/2/navigation_layers" Value="8" />
+  <x:Prop Name="item/2/navigation_mesh" Value="{NavigationMesh1}" />
+  <x:Prop
+      Name="item/2/navigation_mesh_transform"
+      Value="Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.3)" />
+  <x:Prop Name="item/2/preview" Value="{GradientTexture2D1}" />
+  <x:Prop
+      Name="item/2/shapes"
+      Value='[SubResource("BoxShape3D1"), Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 0, 0)]' />
+  <x:Prop Name="item/3/category" Value='&amp;"Category 0"' />
+  <x:Prop Name="item/3/mesh" Value="{BoxMesh6}" />
+  <x:Prop Name="item/3/mesh_cast_shadow" Value="0" />
+  <x:Prop Name="item/3/mesh_transform" Value="Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.4, 0)" />
+  <x:Prop Name="item/3/name" Value='"Item 3"' />
+  <x:Prop Name="item/3/navigation_layers" Value="16" />
+  <x:Prop Name="item/3/navigation_mesh" Value="{NavigationMesh1}" />
+  <x:Prop
+      Name="item/3/navigation_mesh_transform"
+      Value="Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.4)" />
+  <x:Prop Name="item/3/preview" Value="{GradientTexture2D1}" />
+  <x:Prop
+      Name="item/3/shapes"
+      Value='[SubResource("BoxShape3D1"), Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 0, 0)]' />
+  <x:Prop Name="item/4/category" Value='&amp;"Category 1"' />
+  <x:Prop Name="item/4/mesh" Value="{BoxMesh7}" />
+  <x:Prop Name="item/4/mesh_cast_shadow" Value="2" />
+  <x:Prop Name="item/4/mesh_transform" Value="Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)" />
+  <x:Prop Name="item/4/name" Value='"Item 4"' />
+  <x:Prop Name="item/4/navigation_layers" Value="32" />
+  <x:Prop Name="item/4/navigation_mesh" Value="{NavigationMesh1}" />
+  <x:Prop
+      Name="item/4/navigation_mesh_transform"
+      Value="Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.5)" />
+  <x:Prop Name="item/4/preview" Value="{GradientTexture2D1}" />
+  <x:Prop
+      Name="item/4/shapes"
+      Value='[SubResource("BoxShape3D1"), Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 0, 0)]' />
+  <x:Prop Name="item/5/category" Value='&amp;"Category 2"' />
+  <x:Prop Name="item/5/mesh" Value="{BoxMesh8}" />
+  <x:Prop Name="item/5/mesh_cast_shadow" Value="3" />
+  <x:Prop Name="item/5/mesh_transform" Value="Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)" />
+  <x:Prop Name="item/5/name" Value='"Item 5"' />
+  <x:Prop Name="item/5/navigation_layers" Value="64" />
+  <x:Prop Name="item/5/navigation_mesh" Value="{NavigationMesh1}" />
+  <x:Prop
+      Name="item/5/navigation_mesh_transform"
+      Value="Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.6)" />
+  <x:Prop Name="item/5/preview" Value="{GradientTexture2D1}" />
+  <x:Prop
+      Name="item/5/shapes"
+      Value='[SubResource("BoxShape3D1"), Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 0, 0)]' />
+  <x:Prop Name="item/6/category" Value='&amp;"Category 0"' />
+  <x:Prop Name="item/6/mesh" Value="{BoxMesh9}" />
+  <x:Prop Name="item/6/mesh_cast_shadow" Value="0" />
+  <x:Prop Name="item/6/mesh_transform" Value="Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.7, 0)" />
+  <x:Prop Name="item/6/name" Value='"Item 6"' />
+  <x:Prop Name="item/6/navigation_layers" Value="128" />
+  <x:Prop Name="item/6/navigation_mesh" Value="{NavigationMesh1}" />
+  <x:Prop
+      Name="item/6/navigation_mesh_transform"
+      Value="Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.7)" />
+  <x:Prop Name="item/6/preview" Value="{GradientTexture2D1}" />
+  <x:Prop
+      Name="item/6/shapes"
+      Value='[SubResource("BoxShape3D1"), Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 0, 0)]' />
+  <x:Prop Name="item/7/category" Value='&amp;"Category 1"' />
+  <x:Prop Name="item/7/mesh" Value="{BoxMesh10}" />
+  <x:Prop Name="item/7/mesh_cast_shadow" Value="2" />
+  <x:Prop Name="item/7/mesh_transform" Value="Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, 0)" />
+  <x:Prop Name="item/7/name" Value='"Item 7"' />
+  <x:Prop Name="item/7/navigation_layers" Value="256" />
+  <x:Prop Name="item/7/navigation_mesh" Value="{NavigationMesh1}" />
+  <x:Prop
+      Name="item/7/navigation_mesh_transform"
+      Value="Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.8)" />
+  <x:Prop Name="item/7/preview" Value="{GradientTexture2D1}" />
+  <x:Prop
+      Name="item/7/shapes"
+      Value='[SubResource("BoxShape3D1"), Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 0, 0)]' />
+  <x:Prop Name="item/8/category" Value='&amp;"Category 2"' />
+  <x:Prop Name="item/8/mesh" Value="{BoxMesh11}" />
+  <x:Prop Name="item/8/mesh_cast_shadow" Value="3" />
+  <x:Prop Name="item/8/mesh_transform" Value="Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)" />
+  <x:Prop Name="item/8/name" Value='"Item 8"' />
+  <x:Prop Name="item/8/navigation_layers" Value="512" />
+  <x:Prop Name="item/8/navigation_mesh" Value="{NavigationMesh1}" />
+  <x:Prop
+      Name="item/8/navigation_mesh_transform"
+      Value="Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.9)" />
+  <x:Prop Name="item/8/preview" Value="{GradientTexture2D1}" />
+  <x:Prop
+      Name="item/8/shapes"
+      Value='[SubResource("BoxShape3D1"), Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 0, 0)]' />
+  <x:Prop Name="item/9/category" Value='&amp;"Category 0"' />
+  <x:Prop Name="item/9/mesh" Value="{BoxMesh12}" />
+  <x:Prop Name="item/9/mesh_cast_shadow" Value="0" />
+  <x:Prop Name="item/9/mesh_transform" Value="Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)" />
+  <x:Prop Name="item/9/name" Value='"Item 9"' />
+  <x:Prop Name="item/9/navigation_layers" Value="1024" />
+  <x:Prop Name="item/9/navigation_mesh" Value="{NavigationMesh1}" />
+  <x:Prop
+      Name="item/9/navigation_mesh_transform"
+      Value="Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1)" />
+  <x:Prop Name="item/9/preview" Value="{GradientTexture2D1}" />
+  <x:Prop
+      Name="item/9/shapes"
+      Value='[SubResource("BoxShape3D1"), Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9, 0, 0)]' />
+</MeshLibrary>
