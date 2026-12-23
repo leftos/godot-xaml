@@ -67,11 +67,17 @@ Unarmed or off the main thread, `_RecognizePath` returns false after one volatil
 4. A candidate naming no file, sidecar or remap is safe (map decision 1).
 5. A VisualShader string is self-contained: refuse one where the comment stripper or tokenizer ends inside a quote or comment (map decision 2), and judge containers joined as well as by element.
 6. The guard is armed only on the scripts-off path, on the main thread, from before `XscnPreviewScene.LoadAndInstantiate` (`:106`) until `host.AddChild(viewport)` (`XscnPreviewServer.cs:780`) returns, and disarmed in `finally`. A canary proves it at both ends.
+
+   Open: a scene tile is built later than that, in `TileMapLayer`'s deferred update, so the guard as designed does not see what a tile's text asks for (row "Scene tile" below).
 7. A guard record or an unanswered canary refuses the preview and frees the root: `Instantiate` (`:65`).
 8. The stand-in is plain, path-preset and unreferenced after the call.
 9. Translation is contained in two scopes, which together replace judging messages (map decision 4):
    - **Build scope**: the main domain's `Enabled` is false for the synchronous build and restored in `finally`, because a node outside the tree translates in the main domain. What this does to other threads that translate at that moment was not measured.
    - **Show scope**: the preview viewport has a private, empty domain, set before the root is added (`XscnPreviewServer`, `:770-780`). `translation_domain` is a bound method, not a property (`object.cpp:1985`), so no document can override it.
+
+   Neither scope covers a scene tile, whose nodes are made outside the tree after the build scope has closed. So the strip also writes `auto_translate_mode` Disabled first on every node that may be a `RichTextLabel`, the only class that turns translated text into a load, and drops every other write of that mode.
+
+   Accepted: a `TextMesh` is a resource and always translates in the main domain (`primitive_meshes.cpp:3696`), so its text is still looked up while Preview Translation is on. No load follows from it.
 10. In tests, every path the recorder saw was predicted by the judge.
 
 ## Actors and moments
@@ -81,6 +87,7 @@ Unarmed or off the main thread, `_RecognizePath` returns false after one volatil
 | Build, synchronous, main thread: each `text`, `bbcode_enabled` or `scroll_active` set re-parses (`rich_text_label.cpp:7572, 7606, 5561`); `Shader::set_code`; `ShaderMaterial::set_shader` forcing `get_rid` (`material.cpp:402`) | judge and guard |
 | A VisualShader nothing compiled: its update is never queued (`modules/visual_shader/visual_shader.cpp:2314`) | no load on either engine; the judge still refuses its string |
 | Enter tree: `NOTIFICATION_POST_ENTER_TREE` sends `TRANSLATION_CHANGED` (`node.cpp:188`), which parses the text again (`rich_text_label.cpp:2781`), so each path is asked for again | judge; guard, still armed through `host.AddChild(viewport)` |
+| Scene tile: `TileMapLayer` instances its tiles in a deferred update after the viewport entered the tree, and again on a later TileSet change (4.7.2 `scene/2d/tile_map_layer.cpp:1637`, 4.8 `modules/tilemap/tile_map_layer.cpp:1630`) | judge only; the guard is disarmed by then |
 | While shown: TRANSLATION_CHANGED or layout direction re-parses (`:2780`); an include's `changed` recompiles (`shader.cpp:64`) | judge only: same strings, same paths, given invariant 9 |
 | Other threads: thumbnail, import and scan; RichTextLabel's `threaded` only shapes (`:4041`) | not the preview's; the guard ignores them |
 
