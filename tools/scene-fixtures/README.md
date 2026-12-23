@@ -94,7 +94,7 @@ Written to `tests/fixtures/tscn48/` by `-FourEight`:
 - `scene_meta.tscn`: the scene's own properties in a `[resource]` section before the first node, `resource_name` and a metadata value.
 - `embedded_scene.tscn`: an embedded scene and a plain sub-resource, both referred to from the scene's `[resource]`.
 - `embedded_only.tscn`: an embedded scene no node uses, only a meta value on the root, which still gets a bare `[resource]` section.
-- `embedded_empty.tscn`: an unpacked PackedScene as a meta value, which holds no nodes but still gets the bare `[resource]` section.
+- `embedded_empty.tscn`: an unpacked PackedScene as a meta value, which holds no nodes and has no `[resource]` section, since 4.8 stable refuses one; the 4.8 betas write a bare one, which the committed fixture leaves out.
 - `scene_holder.tres`: a `.tres` holding an embedded scene, its PackedScene sub-resource carrying its own `[node]` sections.
 - `embedded_target.tscn`: the scene `embedded_instance` instances, a `Node2D` root with a `Part` child.
 - `embedded_instance.tscn`: an embedded scene holding an editable instance of `embedded_target`, a property override on the instance's `Part`, a sub-resource material and a connection, beside a sub-resource of the main scene, so the reader's id order is proven.

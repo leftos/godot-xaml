@@ -357,7 +357,8 @@ public sealed class TscnWriterTests
     [Fact]
     public void SceneHolderWritesBackByteIdentical() => AssertWritesBack("scene_holder.tres");
 
-    // 4.8 :2122-2130: an unpacked PackedScene sub-resource has no nodes, and the scene still gets its bare [resource].
+    // An unpacked PackedScene sub-resource has no nodes, and Godot 4.8 stable refuses a [resource] section in a scene
+    // (4.8-stable :699-704), so the scene has none.
     [Fact]
     public void EmbeddedEmptyWritesBackByteIdentical() => AssertWritesBack("embedded_empty.tscn");
 

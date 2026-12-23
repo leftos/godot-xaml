@@ -308,7 +308,7 @@ A placeholder's properties are never dropped as defaults, since Godot saves them
 
 ## The scene's own properties and embedded scenes
 
-Two constructs exist only for Godot 4.8 or later, which saves a scene's own properties and a `PackedScene` that holds a node tree. A file that uses either, read with the metadata of an older Godot, is an error (`GX0122`), though the node inside a `PackedScene` is still read. The examples here need Godot 4.8, so the docs tests do not check them against the 4.7 metadata.
+Two constructs hold what only the Godot 4.8 betas save and load: a scene's own properties and a `PackedScene` that holds a node tree. Godot 4.8 stable reverted that format and refuses both. The format accepts them under 4.8 metadata. A file that uses either, read with the metadata of an older Godot, is an error (`GX0122`), though the node inside a `PackedScene` is still read. The examples here need 4.8 metadata, so the docs tests do not check them against the 4.7 metadata.
 
 **`x:Scene`** holds the scene's own properties, those of the `PackedScene` that Godot saves the scene as. It is a child of the root node, written after `x:Resources`, and takes the properties of `PackedScene` as attributes, `x:Prop` and property elements (`<x:Scene.Prop>`). A scene has one (`GX0123`), and only on its root node (`GX0111`), so an `.xres` has none:
 
@@ -319,7 +319,7 @@ Two constructs exist only for Godot 4.8 or later, which saves a scene's own prop
 </Node>
 ```
 
-**An embedded scene** is a `PackedScene` resource that holds its own node tree, which Godot 4.8 saves as `[node]` sections inside the resource. In the format the scene's root is the resource element's last child, after its property elements, with its whole tree under it. The root is a node class, an `x:Instance` or a scene-namespace tag, and a resource holds at most one (`GX0111`):
+**An embedded scene** is a `PackedScene` resource that holds its own node tree, which the 4.8 betas save as `[node]` sections inside the resource. In the format the scene's root is the resource element's last child, after its property elements, with its whole tree under it. The root is a node class, an `x:Instance` or a scene-namespace tag, and a resource holds at most one (`GX0111`):
 
 ```xml
 <Control xmlns:x="https://github.com/leftos/godot-xaml/format/1" x:Godot="4.8" Name="Root">
@@ -335,7 +335,7 @@ Two constructs exist only for Godot 4.8 or later, which saves a scene's own prop
 
 The embedded tree declares no namespaces, `x:Godot` marker or tables of its own: it uses the file's.
 
-Both convert to and from a Godot 4.8 `.tscn` or `.tres`: `x:Scene` is the `[resource]` section's properties and an embedded scene is its PackedScene sub-resource's own `[node]`, `[connection]` and `[editable]` sections. The `.xscn` records no flag for the `[resource]` section, since the way back writes it when the scene has its own properties or any PackedScene sub-resource, as Godot 4.8 does.
+Both convert to and from a 4.8 beta's `.tscn` or `.tres`: `x:Scene` is the `[resource]` section's properties and an embedded scene is its PackedScene sub-resource's own `[node]`, `[connection]` and `[editable]` sections. The `.xscn` records no flag for the `[resource]` section, since the way back writes it only when the scene has its own properties or an embedded scene. A `PackedScene` stored as `_bundled`, or an empty one, brings none, so such a scene loads in 4.8 stable.
 
 Converting for an older Godot refuses the file (`GXC0123`), and an `.xres` whose root PackedScene holds a scene is refused under any version (`GXC0107`). A moved file is renamed inside `x:Scene` and embedded scenes too.
 
