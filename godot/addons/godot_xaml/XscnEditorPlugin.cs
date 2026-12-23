@@ -97,6 +97,7 @@ public partial class XscnEditorPlugin : EditorPlugin, ISerializationListener
         }
 
         RemoveExportPlugin(exportPlugin);
+        exportPlugin.Dispose(); // Freed here, not by the finalizer while a re-enabled plugin makes the next one.
         exportPlugin = null;
     }
 

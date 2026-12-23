@@ -339,6 +339,8 @@ public partial class Checks : Node
             ("C156", ASaveToANewPathWritesTheTableAndTheIds),
             ("C157", ANodeAddedToAFileWithNoIdsGetsNoId),
             ("C158", ASecondSaveOfAFileWithNoIdsChangesNothing),
+            // A logger's script stays alive between loggers, so making one never meets a script that is being freed.
+            ("C272", TheLoggersScriptOutlivesTheLogger),
             // The scene format only the 4.8 betas read is refused; a 4.8 marker on a file without it refuses nothing.
             ("C159", AFileInTheBetaSceneFormatIsRefused),
             ("C161", AFourEightMarkedFileWithoutTheConstructsLoadsInAnOlderGodot),
@@ -2509,6 +2511,18 @@ public partial class Checks : Node
     // The errors and warnings Godot logs while it is added, which may come from any thread, each with the severity Godot gave it.
     private sealed partial class WarningLog : Logger
     {
+        // Godot keeps only a raw pointer to this class's script: held here, it cannot die on the finalizer thread while the
+        // next logger is made. A Variant, not a Script: a caller's using would dispose the shared Script wrapper.
+        private static Variant script;
+
+        public WarningLog()
+        {
+            if (script.VariantType == Variant.Type.Nil)
+            {
+                script = GetScript();
+            }
+        }
+
         private readonly List<(Logger.ErrorType Type, string Text)> entries = [];
 
         /// <summary>The log's entries in order, each with the severity it was logged as.</summary>
@@ -2550,6 +2564,23 @@ public partial class Checks : Node
                 entries.Add(((Logger.ErrorType)errorType, $"{code} {rationale}"));
             }
         }
+    }
+
+    private static string TheLoggersScriptOutlivesTheLogger()
+    {
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        string first = LoggerScript();
+        string second = LoggerScript();
+        return first == second ? "" : $"the first logger's script was {first}, the next one's {second}";
+    }
+
+    // As text, which holds the instance id: a Script wrapper would keep the script alive.
+    private static string LoggerScript()
+    {
+        using var log = new WarningLog();
+        using Variant script = log.GetScript();
+        return script.ToString();
     }
 
     private static string RecognizesEveryResourceButAScript()

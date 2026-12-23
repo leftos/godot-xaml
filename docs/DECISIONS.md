@@ -425,6 +425,14 @@ Godot fact (4.7.2): C#'s `GodotObject.InstanceFromId`, and `IsInstanceIdValid` t
 
 So to ask whether such an id is alive, the addon calls Godot's own `is_instance_id_valid` through an `Expression` (`core/variant/variant_utility.cpp`), which makes no wrapper (`SubResourceOrigins`).
 
+Godot fact (4.7.2 and 4.8.0): GodotSharp's map from a C# type to its script holds only a raw pointer (`_scriptTypeBiMap`, `modules/mono/glue/GodotSharp/GodotSharp/Core/Bridge/ScriptManagerBridge.cs`), and the entry goes only in `CSharpScript::~CSharpScript` (`modules/mono/csharp_script.cpp`). Only live instances or another holder of the script keep it alive.
+
+So a `new` on the main thread, made while the .NET finalizer thread is destroying the last instance of the same class, finds a dying script, gets a null reference and aborts the process (`CSharpLanguage::tie_user_managed_to_unmanaged`). A script file of the class's own does not prevent it.
+
+Loading a C# script by its path reads the same pointer (`GetOrCreateScriptBridgeForPath`, and `ResourceFormatLoaderCSharpScript::load` in `modules/mono/csharp_script_resource_format.cpp`), and would fail with "Could not create C# script" instead of aborting. That is by reading the source, not reproduced.
+
+So a C# class that derives from a ref-counted Godot type and is made repeatedly with `new` is disposed on the main thread, or has its script held. The addon disposes its export plugin as the plugin leaves the tree (`XscnEditorPlugin`), and the checks' own logger holds its script (`WarningLog`, `godot/checks/Checks.cs`).
+
 Rejected: a shutdown hook that forces a GC and waits for the finalizers. It would add a full GC to every game's exit. Godot's generated dispatch leaves one `StringName` per C# loader per engine `_HandlesType` call, which is Godot's own code and outside the addon's reach; the check `LoadLeavesNothingToTheFinalizer` therefore calls each loader's `_HandlesType` directly.
 
 ## The editor checks fail on engine errors, not warnings

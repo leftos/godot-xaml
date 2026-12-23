@@ -94,6 +94,7 @@ func _run_all() -> void:
 	await _report("E10", await _check_save_as())
 	await _report("E11", await _check_rename_open())
 	await _report("E12", await _check_class_removed())
+	await _report("E20", _check_plugin_toggle())
 
 
 func _check_dialogs() -> String:
@@ -584,6 +585,37 @@ func _check_class_removed() -> String:
 		"%s to be gone and %s no longer found as its class" % [E12_SCRIPT_PATH, E12_XRES_PATH]
 	)
 	return await _wait_for(_class_removed_landed, what)
+
+
+func _check_plugin_toggle() -> String:
+	var editor_plugin := _xscn_editor_plugin()
+	if editor_plugin == null:
+		return "the editor holds no XscnEditorPlugin"
+	var id := _export_plugin_id(editor_plugin)
+	if id == 0:
+		return "the plugin has no export plugin"
+	EditorInterface.set_plugin_enabled("godot_xaml", false)
+	var valid := is_instance_id_valid(id)
+	EditorInterface.set_plugin_enabled("godot_xaml", true)
+	if valid:
+		return "turning the plugin off left its export plugin to the finalizer"
+	return ""
+
+
+func _xscn_editor_plugin() -> Node:
+	for child in get_parent().get_children():
+		var script := child.get_script() as Script
+		if script != null and script.resource_path.ends_with("/XscnEditorPlugin.cs"):
+			return child
+	return null
+
+
+# Only the id is returned: a caller that held the export plugin would keep it alive.
+func _export_plugin_id(plugin: Node) -> int:
+	var export_plugin = plugin.get("exportPlugin")
+	if export_plugin == null:
+		return 0
+	return export_plugin.get_instance_id()
 
 
 func _add_class_and_xres() -> String:
