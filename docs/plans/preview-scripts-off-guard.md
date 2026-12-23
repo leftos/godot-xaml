@@ -10,7 +10,9 @@ Orchestrator decisions, open to the owner:
 - The ports of Godot's comment stripper, tokenizer and BBCode path scan are pure functions with no Godot reference. They live in the addon, in files of their own that the core test project compiles by link, so xUnit reaches them and the core's public surface does not grow.
 - A `.gd` or `.tscn` named by BBCode is refused too, although the type hint stops it today. An imported font is refused until GXAML-204 (preview a scene that uses a compressed imported font).
 
-Order of work: the probes; GXAML-306 (it removes every string home inside an `Object()` value); the judge with GXAML-301 and GXAML-302; the guard; GXAML-307. One at a time, since all four edit the same addon files and `godot/checks/Checks.cs`, and after the second landing of GXAML-294 (remove the 4.8 betas' scene format), which edits them too.
+Owner ruling on the order: GXAML-306 and GXAML-307 come first in the next release, right after GXAML-294.
+
+Order of work: GXAML-306 (it removes every string home inside an `Object()` value); GXAML-307; the probes; the judge with GXAML-301 and GXAML-302; the guard. One at a time, since all four edit the same addon files and `godot/checks/Checks.cs`, and after the second landing of GXAML-294 (remove the 4.8 betas' scene format), which edits them too.
 
 ## Recommendation
 
@@ -121,3 +123,27 @@ The guard could be test-only, as the rig's recorder was. The fuzz says the ports
 4. Guard registered through a first scan and import of a large project: calls, time, no crash.
 5. The warm-cache hole in the editor with the judge bypassed: no ask, marker written on draw.
 6. An assembly reload with the guard registered: one live instance at the front afterwards.
+
+## The editor around the preview, measured (GXAML-306, GXAML-307)
+
+Measured in a real editor on Godot 4.7.2 and 4.8 through the preview server; tables, sites and the check outline are in GXAML-307's comments. All four claims of GXAML-307 hold, and more was found:
+
+- A `resource_path` in the document registers its resource under a project path, and the user's next ordinary scene save writes it out: existing `.tres` files were overwritten and new files created.
+- `RemoteTransform2D`, `RemoteTransform3D` or `BoneAttachment3D` can move nodes of the scene the user has open, and the next save writes the change.
+- A `ProjectSettings` or `AudioServer` node, an `Object(ProjectSettings)` value, or a native `PopupMenu` in an instanced `.tscn` crashes the editor.
+- A `ViewportTexture` with the path `/root` puts a picture of the whole editor in the reply.
+- On Godot 4.8 an autoplaying audio player sounds. `XROrigin3D.world_scale` and `ShaderGlobalsOverride` change the editor's own state.
+
+What the preview must do:
+
+- **Classes**: a node type is an instantiable core-API class that is a Node, a resource type one that is a Resource, and neither is a Script. Core API alone is not enough, since `ProjectSettings` and `AudioServer` are core. Every `Object(...)` value is refused; Godot does save one for metadata holding a plain object, so the message names the property and the class.
+- **Dropped in every home** (instances, referenced resources and `_bundled` too): `resource_path`, `force_native`, `use_native_dialog` and the other native-window flags, `world_scale`, audio `autoplay` and `playing`, `ShaderGlobalsOverride` values. A window is drawn in the picture with `exclusive = false`, and a `StatusIndicator` is hidden.
+- **Own world**: the preview viewport gets its own World3D and embeds sub-windows.
+- **NodePaths** that leave their own scene are emptied; the preview still draws.
+- **`ProcessMode = Disabled`** on the preview viewport is a second defence, once particles and `AnimatedSprite2D` are seen to draw the same.
+
+These five are orchestrator decisions, open to the owner, and so are refusing old class names such as `Spatial` in a `.tscn` and refusing an editor-API node in a user's own tool scene (documented in the limitations page).
+
+Open, to be asked with a rendered mock: a 3D scene with no light or sky of its own, which today borrows the editor's, renders dark in its own world.
+
+The editor check must mark the open scene unsaved and save it after the hostile previews, with no garbage collection between: the project files were written at that save, so a check without it passes today.
