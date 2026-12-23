@@ -445,7 +445,7 @@ public sealed class HoverTests
     }
 
     [Fact]
-    public async Task AnXSceneAttributeHoversAsPackedScenesProperty()
+    public async Task AnXSceneAttributeHasNoHover()
     {
         const string text = """
             <Node3D xmlns:x="https://github.com/leftos/godot-xaml/format/1" Name="Root">
@@ -456,11 +456,7 @@ public sealed class HoverTests
 
         JsonElement result = await HoverAsync(server, PositionOf(text, text.IndexOf("ResourceName", StringComparison.Ordinal) + 1));
 
-        Assert.Equal(JsonValueKind.Object, result.ValueKind);
-        string? value = result.GetProperty("contents").GetProperty("value").GetString();
-        Assert.StartsWith("```csharp\n", value, StringComparison.Ordinal);
-        Assert.Contains(" ResourceName\n```", value, StringComparison.Ordinal);
-        Assert.Contains(Member("Resource", "resource_name"), value, StringComparison.Ordinal);
+        Assert.Equal(JsonValueKind.Null, result.ValueKind);
         Assert.Equal(0, await server.ShutdownAndDrainAsync());
     }
 

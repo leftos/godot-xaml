@@ -29,7 +29,6 @@ internal sealed partial class AttributeCompletions(CompletionScope scope, XscnCu
         IEnumerable<CompletionCandidate>? all = scope.ShapeOf(context) switch
         {
             ElementShape.ClassElement => ClassElement(),
-            ElementShape.FormatElement when context.ElementName is "Scene" && context.Class is { } cls => SceneElement(cls),
             ElementShape.FormatElement when context.ElementName is { } name && XscnFormatVocabulary.Elements.Contains(name) => Format(
                 name,
                 IsRootInstance(name)
@@ -57,8 +56,6 @@ internal sealed partial class AttributeCompletions(CompletionScope scope, XscnCu
 
         return scope.Keywords(attributes);
     }
-
-    private IEnumerable<CompletionCandidate> SceneElement(GodotClassInfo cls) => Format("Scene", false).Concat(Members(cls, false));
 
     private bool IsRootInstance(string name) => name == "Instance" && context.Ancestors.IsEmpty;
 

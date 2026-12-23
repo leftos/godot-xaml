@@ -219,7 +219,7 @@ internal sealed partial class HoverHandler(DocumentStore store, ProjectCache pro
                 return name[..colon] == FormatPrefix() ? new Found(name, [FormatLine], context.Replace) : null;
             }
 
-            // A class tag's attribute, or x:Scene's, which names a PackedScene property.
+            // A class tag's attribute.
             if (NameRules.AttributeOwner(context) is not { } cls)
             {
                 return null;

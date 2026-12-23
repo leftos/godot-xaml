@@ -10,9 +10,8 @@ namespace GodotXaml.LanguageServer;
 internal static class NameRules
 {
     /// <summary>
-    /// The property a class tag's attribute names: the attribute's C# name on the tag's class, PackedScene's on
-    /// <c>x:Scene</c>. Any other format or scene tag, a property element, an unknown class, a prefixed attribute, a signal
-    /// and an unknown name have none.
+    /// The property a class tag's attribute names: the attribute's C# name on the tag's class. Any format or scene tag, a
+    /// property element, an unknown class, a prefixed attribute, a signal and an unknown name have none.
     /// </summary>
     /// <param name="metadata">The metadata.</param>
     /// <param name="context">A context on the attribute's name or value.</param>
@@ -51,16 +50,11 @@ internal static class NameRules
         return metadata.FindThemeOverride(cls, godot);
     }
 
-    /// <summary>
-    /// The class whose properties an element's start tag holds: a class tag's class, or PackedScene for <c>x:Scene</c> (the
-    /// context resolves a prefixed tag to a class only there); null for any other element.
-    /// </summary>
+    /// <summary>The class whose properties an element's start tag holds: a class tag's class; null for any other element.</summary>
     /// <param name="context">A context on or in the element's start tag.</param>
     /// <returns>The class, or null.</returns>
     public static GodotClassInfo? AttributeOwner(XscnCursorContext context) =>
-        context.ElementName is { } element
-        && !element.Contains('.', StringComparison.Ordinal)
-        && (context.ElementPrefix is null || element == "Scene")
+        context.ElementName is { } element && !element.Contains('.', StringComparison.Ordinal) && context.ElementPrefix is null
             ? context.Class
             : null;
 

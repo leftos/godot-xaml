@@ -850,51 +850,48 @@ public sealed partial class CompletionTests
         }
     }
 
-    [Fact]
-    public async Task OffersXSceneOnASceneRoot()
+    [Theory]
+    [InlineData("4.7")]
+    [InlineData("4.8")]
+    public async Task NeverOffersXSceneOnASceneRoot(string version)
     {
-        JsonElement result = await CompleteAsync(Marked("4.8", "<|"), seams: Seams48);
-
-        Assert.Contains("x:Scene", Labels(result));
-        Assert.Contains("x:Resources", Labels(result));
-    }
-
-    [Fact]
-    public async Task DoesNotOfferXSceneUnder47()
-    {
-        JsonElement result = await CompleteAsync(Marked("4.7", "<|"), seams: Seams48);
+        JsonElement result = await CompleteAsync(Marked(version, "<|"), seams: Seams48);
 
         Assert.DoesNotContain("x:Scene", Labels(result));
         Assert.Contains("x:Resources", Labels(result));
     }
 
     [Fact]
-    public async Task OffersPackedScenePropertiesOnXScene()
+    public async Task OffersNoPackedScenePropertyOnXScene()
     {
         JsonElement result = await CompleteAsync(Marked("4.8", "<x:Scene Res| />"), seams: Seams48);
 
-        Assert.Contains("ResourceName", Labels(result));
+        Assert.DoesNotContain("ResourceName", Labels(result));
     }
 
-    [Fact]
-    public async Task OffersNodeClassesInsideAPackedScene()
+    [Theory]
+    [InlineData("4.7")]
+    [InlineData("4.8")]
+    public async Task OffersNoNodeInsideAPackedScene(string version)
     {
         JsonElement result = await CompleteAsync(
-            Marked("4.8", "<x:Resources>\n    <PackedScene x:Key=\"P\">\n      <|\n    </PackedScene>\n  </x:Resources>"),
+            Marked(version, "<x:Resources>\n    <PackedScene x:Key=\"P\">\n      <|\n    </PackedScene>\n  </x:Resources>"),
             seams: Seams48
         );
 
         List<string> labels = Labels(result);
-        Assert.Contains("Node2D", labels);
-        Assert.Contains("x:Instance", labels);
         Assert.Contains("x:Prop", labels);
+        Assert.DoesNotContain("Node2D", labels);
+        Assert.DoesNotContain("x:Instance", labels);
     }
 
-    [Fact]
-    public async Task APackedScenesChildIsNoNodeUnder47()
+    [Theory]
+    [InlineData("4.7")]
+    [InlineData("4.8")]
+    public async Task APackedScenesChildIsNoNode(string version)
     {
         JsonElement result = await CompleteAsync(
-            Marked("4.7", "<x:Resources>\n    <PackedScene x:Key=\"P\">\n      <Foo |\n    </PackedScene>\n  </x:Resources>"),
+            Marked(version, "<x:Resources>\n    <PackedScene x:Key=\"P\">\n      <Foo |\n    </PackedScene>\n  </x:Resources>"),
             seams: Seams48
         );
 
@@ -903,12 +900,27 @@ public sealed partial class CompletionTests
         Assert.DoesNotContain("x:Groups", labels);
     }
 
-    [Fact]
-    public async Task ABoolValueOnXSceneOffersTrueAndFalse()
+    [Theory]
+    [InlineData("x:Override")]
+    [InlineData("x:Instance")]
+    public async Task AChildOfAFormatPropertyElementIsAResource(string element)
     {
-        JsonElement result = await CompleteAsync(Root("<x:Scene ResourceLocalToScene=\"|\" />"));
+        string attribute = element == "x:Override" ? "Path=\"A\"" : "Name=\"A\"";
+        JsonElement result = await CompleteAsync(
+            Root($"<{element} {attribute}>\n    <{element}.Theme>\n      <Foo |\n    </{element}.Theme>\n  </{element}>")
+        );
 
-        Assert.Equal(["False", "True"], Labels(result));
+        List<string> labels = Labels(result);
+        Assert.DoesNotContain("Name", labels);
+        Assert.DoesNotContain("x:Groups", labels);
+    }
+
+    [Fact]
+    public async Task OffersNothingInsideXScene()
+    {
+        JsonElement result = await CompleteAsync(Marked("4.8", "<x:Scene>\n    <|\n  </x:Scene>"), seams: Seams48);
+
+        Assert.Equal(JsonValueKind.Null, result.ValueKind);
     }
 
     // The test server's metadata: 4.7 bundled and a hand-made 4.8, each chosen by the file's x:Godot.

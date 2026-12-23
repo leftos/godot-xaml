@@ -210,11 +210,9 @@ Each component gets an entry here in the commit that adds its project.
 
   `TagCompletions` offers node classes, the `x:` elements the reader accepts there and `<Parent>.<Property>` property elements in a node; in a property element the hint's allowed classes (minus `-` exclusions); Resource classes in `x:Resources` and at a `.xres` root; only `x:Prop` (and the root tables at the root) in a resource.
 
-  In a document read with Godot 4.8 or later (`XscnFormatVocabulary.ReadsScenes`), it also offers `x:Scene` on a scene root that has none, and inside a `PackedScene` with no scene root yet, node classes and `x:Instance` for its scene. `x:Scene` and `x:Scene.<Property>` take `PackedScene`'s properties like a resource's.
-
   A scene prefix gets the scenes of its folder (`PathCompletions.Scenes`) at a scene's root and in a node, never directly in a `PackedScene`: each `.xscn` whose base name can be a tag, and a `.tscn` only when an `x:Uid` row lists its path, never the document itself.
 
-  `AttributeCompletions` offers stored properties, signals (on nodes), theme overrides, `Name` and the element kind's `x:` attributes, without the names already on the tag; on `x:Scene` it offers `PackedScene`'s, and its values and hover are those of `PackedScene`.
+  `AttributeCompletions` offers stored properties, signals (on nodes), theme overrides, `Name` and the element kind's `x:` attributes, without the names already on the tag.
 
   `ValueCompletions` offers, in a class element's property or theme override value (the property or theme item found as hover finds it), the enum members over the whole value.
 
