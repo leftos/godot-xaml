@@ -518,6 +518,20 @@ A scene file that holds a script resource is refused too, and so is every kind t
 
 An `Object(...)` value whose class is a Script class becomes null. Godot fact (4.7.2): `Object(GDScript, "script/source": …)` compiles and runs the script's `_static_init` (`GDScript::_set` calls `reload`), while `"source_code"` only stores the text; the strip therefore cannot leave such a value to load (GXAML-191).
 
+A built-in scene keeps its nodes in its `_bundled` value, and a node flagged there as an instance placeholder names its scene by a plain String among the `variants`, which the editor's instantiation loads as written, scripts included (`SceneState::set_bundled_scene` and the placeholder branch of `SceneState::instantiate`, `scene/resources/packed_scene.cpp`). The strip redirects references, and that String is not one.
+
+The owner's ruling: with scripts off, a file is refused with GXC0121 when a `_bundled` of a PackedScene in it names an instance placeholder or cannot be read with certainty; other built-in scenes, such as one a TileSet's scenes collection holds, keep previewing (`XscnPreviewBundled`).
+
+Every home is judged: a sub-resource, a resource file's root, an inline `Object(...)` value at any depth and a connection's bound argument. Only the types Godot's saver writes are read, since Godot converts others by rules that could hide a placeholder. The scene's own `_bundled` is refused whatever it holds.
+
+**Text Godot reads differently.** The preview judges names, types and paths from the parsed document, asks Godot's C# API about them and has Godot load what `TscnWriter` writes, so text that changes between these would pass unjudged. A file holding such text is refused with GXC0121 before anything of it is judged (`XscnPreviewText`):
+
+- Any string starting with U+FEFF, which the text loader and the C# API drop (`String::append_utf8` and `append_utf16`, `core/string/ustring.cpp`), or with U+FFFE, after which the C# API swaps the bytes and the text loader does not.
+- A quote, a backslash or a line break in a header field the writer does not escape, such as a `type` or an `id`, where a quote ends the field and the rest reads as more fields.
+- U+0007 or U+000B in a string the writer c-escapes, which it writes as `\a` and `\v` and Godot's string reader reads as the letters.
+
+For the same reason only text that is itself a `uid://` is asked about in the uid registry.
+
 A connection from or to a node of an instanced scene that lost its script is dropped, as one of the text's own stripped nodes is, unless the instance detaches its scene's script itself (`Script="{x:Null}"`), which a preview with scripts allowed would do as well.
 
 A typed array or dictionary whose element, key or value type is a removed script is typed `Object` instead, its values kept, since the text loader loads every script a type names and a GDScript runs its static initializer as it loads.

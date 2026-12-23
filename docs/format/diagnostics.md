@@ -338,6 +338,12 @@ With scripts off, the preview strips every scene and text resource the text refe
 
 With scripts off the preview also strips each embedded scene a document holds, at any depth, and the scene's own properties. It refuses what it cannot strip, naming the location: `<location> instances an embedded scene directly (instance=SubResource), which the preview cannot strip`, `<location> instances a scene given inline (instance=<kind>), which the preview cannot strip` and `<location> holds _bundled in the scene's own properties, which the preview cannot strip`.
 
+A built-in scene names an instance placeholder's scene inside its `_bundled` value, which the preview cannot strip.
+
+A PackedScene sub-resource, resource root, inline `Object(...)` value or connection bind that does so gives `<location> holds a PackedScene whose _bundled names an instance placeholder, which the preview cannot strip`, and one whose `_bundled` cannot be read with certainty gives `<location> holds a PackedScene whose _bundled cannot be read, so the preview cannot tell what it loads`. Other built-in scenes preview.
+
+A file holding text Godot reads differently from this tool gives `<location> holds text Godot reads differently from this tool, which the preview cannot check`: a string starting with U+FEFF or U+FFFE, a quote, backslash or line break in a header field such as a `type` or an `id`, or U+0007 or U+000B in a name, a path, a `StringName` or a `NodePath`.
+
 The preview shows no scene.
 
 Fix the referenced scene (save a binary `.scn` as `.tscn` or `.xscn`), or allow scripts for the preview: the request asks for them and the project setting `godot_xaml/preview_server/allow_scripts` is on.

@@ -344,7 +344,34 @@ public partial class Checks : Node
             ("C179", APreviewNamesEachInlineInstanceRefusalOnce),
             ("C180", AFourEightSaveOfSceneContentRoundTrips),
             ("C181", AScriptsOffPreviewOfAnEmbeddedSceneRunsNoProjectCode),
+            ("C182", APreviewRefusesABundledPlaceholderInASubResource),
+            ("C183", APreviewRefusesABundledPlaceholderInAPackedSceneResource),
+            ("C184", APreviewRefusesABundledPlaceholderInAnInlineObject),
+            ("C185", APreviewKeepsABundledSceneWithNoPlaceholder),
+            ("C186", APreviewRefusesABundledWithTruncatedNodes),
+            ("C187", APreviewRefusesABundledWithFewerNodesThanItsCount),
+            ("C188", APreviewRefusesABundledPlaceholderInsideContainers),
+            ("C189", APreviewRefusesABundledPlaceholderInAConnectionBind),
+            ("C190", APreviewRefusesABundledPlaceholderNestedInAnothersVariants),
+            ("C191", APreviewShowsATileSetHoldingABuiltInScene),
+            ("C192", ASaveParsesTheReplacedFileWithItsMarkersMetadata),
             ("C193", ASavedBuiltInSceneLoadsAgain),
+            ("C194", APreviewRefusesAByteOrderMarkInADictionaryKey),
+            ("C195", APreviewRefusesAByteOrderMarkInAPropertyName),
+            ("C196", APreviewRefusesAByteOrderMarkInAPackedSceneType),
+            ("C197", APreviewRefusesAByteOrderMarkInAScriptType),
+            ("C198", APreviewRefusesAQuoteInAType),
+            ("C199", APreviewRefusesAQuoteInAnId),
+            ("C200", APreviewRefusesAByteOrderMarkInAReferencedResource),
+            ("C201", APreviewRefusesAnEscapeGodotDoesNotReadBack),
+            ("C202", APreviewKeepsAQuoteAndABackslashInAValue),
+            ("C203", APreviewRefusesABundledPlaceholderInADictionaryKey),
+            ("C204", APreviewRefusesABundledPlaceholderInAnotherObjectsProperty),
+            ("C205", APreviewRefusesABundledPlaceholderInTheScenesMetadata),
+            ("C206", APreviewRefusesABundledWithANegativeCount),
+            ("C207", APreviewRefusesABundledThatIsNoDictionary),
+            ("C208", APreviewRefusesABundledWithAMissingKey),
+            ("C209", APreviewRefusesAByteSwappedUid),
             ("C28", ExtensionsSplitByType),
             ("C29", ReportsDependencies),
             ("C30", RenamesDependencies),
@@ -5696,6 +5723,48 @@ public partial class Checks : Node
         }
     }
 
+    // The file being replaced is parsed with its own marker's metadata, not the running engine's: this one, marked 4.8, sets
+    // a property only 4.8 has, whose text 4.7's metadata cannot type and so rejects. The save then keeps the file's key.
+    private static string ASaveParsesTheReplacedFileWithItsMarkersMetadata()
+    {
+        const string path = SavesFolder + "marked.xscn";
+        const string marked =
+            "<Node3D xmlns:x=\"https://github.com/leftos/godot-xaml/format/1\" x:Godot=\"4.8\" Name=\"Root\">\n"
+            + "  <x:Resources>\n"
+            + "    <StandardMaterial3D x:Key=\"Shared\" ParticlesAnimEnabled=\"True\" />\n"
+            + "  </x:Resources>\n"
+            + "  <MeshInstance3D Name=\"A\" MaterialOverride=\"{Shared}\" />\n"
+            + "  <MeshInstance3D Name=\"B\" MaterialOverride=\"{Shared}\" />\n"
+            + "</Node3D>\n";
+        Directory.CreateDirectory(ProjectSettings.GlobalizePath(SavesFolder));
+        File.WriteAllText(ProjectSettings.GlobalizePath(path), marked);
+        XscnMetadata.RunningVersion = () => "4.7";
+        try
+        {
+            using Resource? scene = ResourceLoader.Load(path, "", ResourceLoader.CacheMode.Ignore);
+            if (scene is null)
+            {
+                return $"loading {path} returned nothing";
+            }
+
+            (Error error, WarningLog log) = SaveLogged(scene, path);
+            string text = File.ReadAllText(ProjectSettings.GlobalizePath(path));
+            string[] kept = ["x:Godot=\"4.7\"", "x:Key=\"Shared\"", "MaterialOverride=\"{Shared}\""];
+            string[] missing = [.. kept.Where(part => !text.Contains(part, StringComparison.Ordinal))];
+            return Failures(
+                error == Error.Ok ? "" : $"ResourceSaver.Save({path}) returned {error}",
+                missing.Length == 0 ? "" : $"the saved text lacks [{string.Join(", ", missing)}]: {Escaped(text)}",
+                log.Entries.Any(entry => entry.Text.Contains("the file being replaced does not parse", StringComparison.Ordinal))
+                    ? $"the replaced file did not parse: [{LogText(log.Entries)}]"
+                    : ""
+            );
+        }
+        finally
+        {
+            XscnMetadata.RunningVersion = XscnMetadata.EngineMinor;
+        }
+    }
+
     // A save over a file whose marker names a version the addon carries writes it with the running engine's metadata and
     // stamps that version, as Godot resaves a .tscn in its own version: a 4.7 file saved under 4.8 becomes a 4.8 file.
     private static string TheSaveRouteWritesWithTheRunningVersion() =>
@@ -8611,6 +8680,330 @@ public partial class Checks : Node
             ? ""
             : $"{what} gave [{IssueText([.. instances.Issues])}], not the one {ConversionCodes.InstanceNotStripped} error \"{message}\"";
     }
+
+    // The _bundled of a scene of one node with no placeholder, as the saver writes it.
+    private const string PlainBundledValue =
+        "{\"names\": PackedStringArray(\"Root\", \"Node2D\"), \"variants\": [], \"node_count\": 1, "
+        + "\"nodes\": PackedInt32Array(-1, -1, 1, 0, -1, 0, 0), \"conn_count\": 0, \"conns\": PackedInt32Array(), "
+        + "\"node_paths\": [], \"editable_instances\": [], \"version\": 3}";
+
+    private const string BundledPlaceholderRefusal =
+        "holds a PackedScene whose _bundled names an instance placeholder, which the preview cannot strip";
+
+    private const string BundledUnreadableRefusal = "holds a PackedScene whose _bundled cannot be read, so the preview cannot tell what it loads";
+
+    // A scene whose root holds a PackedScene sub-resource with the _bundled value.
+    private static string SceneHoldingBundled(string bundled) =>
+        "[gd_scene format=3]\n\n[sub_resource type=\"PackedScene\" id=\"PackedScene_b\"]\n_bundled = "
+        + bundled
+        + "\n\n[node name=\"Root\" type=\"Control\"]\nmetadata/held = SubResource(\"PackedScene_b\")\n";
+
+    private static string InlinePackedScene(string bundled) => "Object(PackedScene,\"_bundled\":" + bundled + ")";
+
+    // With scripts off, a PackedScene sub-resource whose _bundled names a placeholder is refused: Godot would load the
+    // placeholder's path as written.
+    private static string APreviewRefusesABundledPlaceholderInASubResource() =>
+        OneInstanceFailure("a sub-resource", SceneHoldingBundled(BundledValue), $"{BuiltPreviewPath} {BundledPlaceholderRefusal}");
+
+    // The same in a referenced .tres that is itself a PackedScene, refused under its own path.
+    private static string APreviewRefusesABundledPlaceholderInAPackedSceneResource()
+    {
+        string path = OutFolder + "bundled_ref.tres";
+        return WithOutFile(
+            path,
+            "[gd_resource type=\"PackedScene\" format=3]\n\n[resource]\n_bundled = " + BundledValue + "\n",
+            () =>
+            {
+                using var instances = new XscnPreviewInstances();
+                instances.Stripped(ReferencingDocument(path), BuiltPreviewPath);
+                string message = $"{path} {BundledPlaceholderRefusal}";
+                return
+                    instances.Issues is [{ Code: ConversionCodes.InstanceNotStripped, Severity: ConversionSeverity.Error } issue]
+                    && issue.Message == message
+                    && issue.Location == path
+                    ? ""
+                    : $"the .tres gave [{IssueText([.. instances.Issues])}], not the one error \"{message}\"";
+            }
+        );
+    }
+
+    // The same in an Object(PackedScene) value of a node's property.
+    private static string APreviewRefusesABundledPlaceholderInAnInlineObject() =>
+        OneInstanceFailure(
+            "an inline object",
+            "[gd_scene format=3]\n\n[node name=\"Root\" type=\"Control\"]\nmetadata/held = " + InlinePackedScene(BundledValue) + "\n",
+            $"{BuiltPreviewPath} {BundledPlaceholderRefusal}"
+        );
+
+    // A built-in scene with no placeholder loads nothing by a path, so it is not refused.
+    private static string APreviewKeepsABundledSceneWithNoPlaceholder()
+    {
+        using var instances = new XscnPreviewInstances();
+        instances.Stripped(TscnReader.Read(SceneHoldingBundled(PlainBundledValue)), BuiltPreviewPath);
+        return instances.Issues.Count == 0 ? "" : $"issues: [{IssueText([.. instances.Issues])}]";
+    }
+
+    // A _bundled whose nodes end inside a node cannot be judged, so it is refused.
+    private static string APreviewRefusesABundledWithTruncatedNodes() =>
+        OneInstanceFailure(
+            "nodes one int short",
+            SceneHoldingBundled(PlainBundledValue.Replace("-1, 0, 0)", "-1, 0)", StringComparison.Ordinal)),
+            $"{BuiltPreviewPath} {BundledUnreadableRefusal}"
+        );
+
+    // Godot reads node_count nodes whatever the array holds, so a count above the nodes there is refused.
+    private static string APreviewRefusesABundledWithFewerNodesThanItsCount() =>
+        OneInstanceFailure(
+            "a node_count of 2 over one node",
+            SceneHoldingBundled(PlainBundledValue.Replace("\"node_count\": 1", "\"node_count\": 2", StringComparison.Ordinal)),
+            $"{BuiltPreviewPath} {BundledUnreadableRefusal}"
+        );
+
+    // A placeholder in an Object(PackedScene) is found inside an array inside a dictionary.
+    private static string APreviewRefusesABundledPlaceholderInsideContainers() =>
+        OneInstanceFailure(
+            "an inline object in an array in a dictionary",
+            "[gd_scene format=3]\n\n[node name=\"Root\" type=\"Control\"]\nmetadata/held = {\"scenes\": [" + InlinePackedScene(BundledValue) + "]}\n",
+            $"{BuiltPreviewPath} {BundledPlaceholderRefusal}"
+        );
+
+    // A connection's bound argument is built as the text parses, as a property's value is.
+    private static string APreviewRefusesABundledPlaceholderInAConnectionBind() =>
+        OneInstanceFailure(
+            "a connection bind",
+            "[gd_scene format=3]\n\n[node name=\"Root\" type=\"Control\"]\n\n"
+                + "[connection signal=\"ready\" from=\".\" to=\".\" method=\"set_meta\" binds= ["
+                + InlinePackedScene(BundledValue)
+                + "]]\n",
+            $"{BuiltPreviewPath} {BundledPlaceholderRefusal}"
+        );
+
+    // A built-in scene with no placeholder can hold one that has: the inner scene is a value among the outer's variants.
+    private static string APreviewRefusesABundledPlaceholderNestedInAnothersVariants() =>
+        OneInstanceFailure(
+            "a scene among another's variants",
+            SceneHoldingBundled(
+                PlainBundledValue.Replace("\"variants\": []", "\"variants\": [" + InlinePackedScene(BundledValue) + "]", StringComparison.Ordinal)
+            ),
+            $"{BuiltPreviewPath} {BundledPlaceholderRefusal}"
+        );
+
+    // A TileSet's scenes collection that holds a built-in scene, as Godot 4.7 saves one, still previews with scripts off.
+    private static string APreviewShowsATileSetHoldingABuiltInScene()
+    {
+        const string text =
+            "<TileMapLayer xmlns:x=\"https://github.com/leftos/godot-xaml/format/1\" x:Godot=\"4.7\" Name=\"Root\" TileSet=\"{Tiles}\">\n"
+            + "  <x:Resources>\n"
+            + "    <PackedScene x:Key=\"Tile\" _Bundled='"
+            + PlainBundledValue
+            + "' />\n"
+            + "    <TileSet x:Key=\"Tiles\">\n"
+            + "      <TileSet.Sources.0>\n"
+            + "        <TileSetScenesCollectionSource>\n"
+            + "          <x:Prop Name=\"scenes/1/scene\" Value=\"{Tile}\" />\n"
+            + "        </TileSetScenesCollectionSource>\n"
+            + "      </TileSet.Sources.0>\n"
+            + "    </TileSet>\n"
+            + "  </x:Resources>\n"
+            + "</TileMapLayer>\n";
+        PreviewScene preview = XscnPreviewScene.Instantiate(text, PreviewPath, scriptsRequested: false);
+        bool loaded = preview.Root is not null;
+        preview.Root?.Free();
+        return loaded && preview.Issues.Length == 0 ? "" : $"the preview {(loaded ? "loaded" : "gave no root")} with [{PreviewProblems(preview)}]";
+    }
+
+    private const string ReadDifferentlyRefusal = "holds text Godot reads differently from this tool, which the preview cannot check";
+
+    private const string BundledNodesOfAPlaceholder = "PackedInt32Array(-1, -1, 2147483647, 0, 1073741824, 0, 0)";
+
+    // A scene whose root holds a sub-resource with the header fields and property line as given.
+    private static string SceneHoldingSub(string fields, string property) =>
+        $"[gd_scene format=3]\n\n[sub_resource {fields}]\n{property}\n\n[node name=\"Root\" type=\"Control\"]\n"
+        + "metadata/held = SubResource(\"Held\")\n";
+
+    private static string ReadDifferentlyFailure(string what, string text) =>
+        OneInstanceFailure(what, text, $"{BuiltPreviewPath} {ReadDifferentlyRefusal}");
+
+    // Godot drops a byte order mark that starts a quoted string, so this key is a second nodes to it and another key here.
+    private static string APreviewRefusesAByteOrderMarkInADictionaryKey() =>
+        ReadDifferentlyFailure(
+            "a marked nodes key",
+            SceneHoldingBundled(
+                PlainBundledValue.Replace(
+                    "\"conn_count\"",
+                    "\"\uFEFFnodes\": " + BundledNodesOfAPlaceholder + ", \"conn_count\"",
+                    StringComparison.Ordinal
+                )
+            )
+        );
+
+    private static string APreviewRefusesAByteOrderMarkInAPropertyName() =>
+        ReadDifferentlyFailure(
+            "a marked _bundled property",
+            SceneHoldingSub("type=\"PackedScene\" id=\"Held\"", "\"\uFEFF_bundled\" = " + BundledValue)
+        );
+
+    private static string APreviewRefusesAByteOrderMarkInAPackedSceneType() =>
+        ReadDifferentlyFailure("a marked PackedScene type", SceneHoldingSub("type=\"\uFEFFPackedScene\" id=\"Held\"", "_bundled = " + BundledValue));
+
+    private static string APreviewRefusesAByteOrderMarkInAScriptType() =>
+        ReadDifferentlyFailure("a marked GDScript type", SceneHoldingSub("type=\"\uFEFFGDScript\" id=\"Held\"", "script/source = \"extends Node\""));
+
+    // A header's type and id are written as they are, so a quote in one ends it and the rest is read as more fields: here a
+    // second type, which wins.
+    private static string APreviewRefusesAQuoteInAType() =>
+        ReadDifferentlyFailure(
+            "a quote in a type",
+            SceneHoldingSub("type=\"Resource\\\" type=\\\"PackedScene\" id=\"Held\"", "_bundled = " + BundledValue)
+        );
+
+    private static string APreviewRefusesAQuoteInAnId()
+    {
+        const string id = "\"Held\\\" type=\\\"PackedScene\"";
+        return ReadDifferentlyFailure(
+            "a quote in an id",
+            SceneHoldingSub("type=\"Resource\" id=" + id, "_bundled = " + BundledValue)
+                .Replace("SubResource(\"Held\")", $"SubResource({id})", StringComparison.Ordinal)
+        );
+    }
+
+    // A referenced file is judged as the previewed text is, and refused under its own path.
+    private static string APreviewRefusesAByteOrderMarkInAReferencedResource()
+    {
+        string path = OutFolder + "marked_ref.tres";
+        return WithOutFile(
+            path,
+            "[gd_resource type=\"\uFEFFPackedScene\" format=3]\n\n[resource]\n_bundled = " + BundledValue + "\n",
+            () =>
+            {
+                using var instances = new XscnPreviewInstances();
+                instances.Stripped(ReferencingDocument(path), BuiltPreviewPath);
+                string message = $"{path} {ReadDifferentlyRefusal}";
+                return
+                    instances.Issues is [{ Code: ConversionCodes.InstanceNotStripped, Severity: ConversionSeverity.Error } issue]
+                    && issue.Message == message
+                    && issue.Location == path
+                    ? ""
+                    : $"the .tres gave [{IssueText([.. instances.Issues])}], not the one error \"{message}\"";
+            }
+        );
+    }
+
+    // A StringName is written with \a for U+0007, which Godot reads back as the letter a.
+    private static string APreviewRefusesAnEscapeGodotDoesNotReadBack() =>
+        ReadDifferentlyFailure(
+            "a bell in a StringName",
+            "[gd_scene format=3]\n\n[node name=\"Root\" type=\"Control\"]\nmetadata/held = &\"\\u0007b\"\n"
+        );
+
+    // Godot's C# API reads text that starts with U+FFFE as byte-swapped, and its text loader does not. A uid written so names
+    // a harmless registered file to the first and nothing to the second, which then loads the path: here a resource whose
+    // script would run.
+    private static string APreviewRefusesAByteSwappedUid()
+    {
+        const string probe = "swapped_uid";
+        const string harmless = CasesPath + "preview_path_inert.gdshader";
+        string scene = OutFolder + "swapped_uid.tscn";
+        string scripted = OutFolder + "swapped_uid.tres";
+        long id = ResourceUid.CreateId();
+        string swapped = "\uFFFE" + string.Concat(ResourceUid.IdToText(id).Select(c => (char)(c << 8)));
+        string text =
+            $"[gd_scene format=3]\n\n[ext_resource type=\"Resource\" uid=\"{swapped}\" path=\"{scripted}\" id=\"1_r\"]\n\n"
+            + "[node name=\"Inst\" type=\"Control\"]\nmetadata/held = ExtResource(\"1_r\")\n";
+        ResourceUid.AddId(id, harmless);
+        ProjectSettings.SetSetting(ProbeMarker(probe), default(Variant));
+        try
+        {
+            return WithOutFile(
+                scene,
+                text,
+                () =>
+                {
+                    File.WriteAllText(
+                        ProjectSettings.GlobalizePath(ProbePath(probe)),
+                        ProbeScript(probe).Replace("Node", "Resource", StringComparison.Ordinal)
+                    );
+                    File.WriteAllText(
+                        ProjectSettings.GlobalizePath(scripted),
+                        "[gd_resource type=\"Resource\" format=3]\n\n"
+                            + $"[ext_resource type=\"Script\" path=\"{ProbePath(probe)}\" id=\"1_s\"]\n\n[resource]\nscript = ExtResource(\"1_s\")\n"
+                    );
+                    PreviewScene preview = XscnPreviewScene.Instantiate(InstancingScene(scene), PreviewPath, scriptsRequested: false);
+                    preview.Root?.Free();
+                    bool ran = ProjectSettings.HasSetting(ProbeMarker(probe));
+                    string message = $"{scene} {ReadDifferentlyRefusal}";
+                    return Failures(
+                        ran ? "the probe ran in a scripts-off preview" : "",
+                        preview.Issues.Any(issue => issue.Code == ConversionCodes.InstanceNotStripped && issue.Message == message)
+                            ? ""
+                            : $"the preview gave [{PreviewProblems(preview)}], not the error \"{message}\"",
+                        ran ? "" : ProbeRunsFailure(probe)
+                    );
+                }
+            );
+        }
+        finally
+        {
+            ProjectSettings.SetSetting(ProbeMarker(probe), default(Variant));
+            ResourceUid.RemoveId(id);
+        }
+    }
+
+    // A quote and a backslash in a value are escaped as they are written, so the text previews as it is.
+    private static string APreviewKeepsAQuoteAndABackslashInAValue()
+    {
+        const string text = "<Label xmlns:x=\"https://github.com/leftos/godot-xaml/format/1\" x:Godot=\"4.7\" Name=\"Root\" Text='a \"b\" \\ c' />\n";
+        PreviewScene preview = XscnPreviewScene.Instantiate(text, PreviewPath, scriptsRequested: false);
+        string? shown = (preview.Root as Label)?.Text;
+        preview.Root?.Free();
+        return shown == "a \"b\" \\ c" && preview.Issues.Length == 0
+            ? ""
+            : $"the label shows \"{Escaped(shown ?? "nothing")}\" with [{PreviewProblems(preview)}]";
+    }
+
+    private static string HeldPlaceholderFailure(string what, string held) =>
+        OneInstanceFailure(
+            what,
+            "[gd_scene format=3]\n\n[node name=\"Root\" type=\"Control\"]\nmetadata/held = " + held + "\n",
+            $"{BuiltPreviewPath} {BundledPlaceholderRefusal}"
+        );
+
+    private static string APreviewRefusesABundledPlaceholderInADictionaryKey() =>
+        HeldPlaceholderFailure("a dictionary key", "{" + InlinePackedScene(BundledValue) + ": 1}");
+
+    private static string APreviewRefusesABundledPlaceholderInAnotherObjectsProperty() =>
+        HeldPlaceholderFailure("another object's property", "Object(Resource,\"metadata/inner\":" + InlinePackedScene(BundledValue) + ")");
+
+    private static string APreviewRefusesABundledPlaceholderInTheScenesMetadata() =>
+        OneInstanceFailure(
+            "the scene's own metadata",
+            "[gd_scene format=3]\n\n[resource]\nmetadata/held = " + InlinePackedScene(BundledValue) + "\n\n[node name=\"Root\" type=\"Control\"]\n",
+            $"{BuiltPreviewPath} {BundledPlaceholderRefusal}"
+        );
+
+    private static string UnreadableBundledFailure(string what, string bundled) =>
+        OneInstanceFailure(what, SceneHoldingBundled(bundled), $"{BuiltPreviewPath} {BundledUnreadableRefusal}");
+
+    private static string APreviewRefusesABundledWithANegativeCount() =>
+        Failures(
+            UnreadableBundledFailure(
+                "a node_count of -1",
+                PlainBundledValue.Replace("\"node_count\": 1", "\"node_count\": -1", StringComparison.Ordinal)
+            ),
+            UnreadableBundledFailure("a property count of -1", PlainBundledValue.Replace("-1, 0, 0)", "-1, -1, 0)", StringComparison.Ordinal)),
+            UnreadableBundledFailure("a group count of -1", PlainBundledValue.Replace("-1, 0, 0)", "-1, 0, -1)", StringComparison.Ordinal))
+        );
+
+    private static string APreviewRefusesABundledThatIsNoDictionary() => UnreadableBundledFailure("an int", "5");
+
+    private static string APreviewRefusesABundledWithAMissingKey() =>
+        Failures(
+            UnreadableBundledFailure("no node_count", PlainBundledValue.Replace("\"node_count\": 1, ", "", StringComparison.Ordinal)),
+            UnreadableBundledFailure(
+                "no nodes",
+                PlainBundledValue.Replace("\"nodes\": PackedInt32Array(-1, -1, 1, 0, -1, 0, 0), ", "", StringComparison.Ordinal)
+            )
+        );
 
     // Under a running Godot 4.7, a 4.8-marked file whose only PackedScene is empty converts with no [resource] section, which
     // Godot 4.7 refuses in a scene file, and loads.

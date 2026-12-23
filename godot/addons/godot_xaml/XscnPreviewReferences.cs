@@ -839,8 +839,15 @@ internal static partial class XscnPreviewReferences
     private static bool IsAny(string extension, params string[] candidates) =>
         candidates.Any(candidate => candidate.Equals(extension, StringComparison.OrdinalIgnoreCase));
 
+    // The path the uid text is registered to, or null. Only text that is itself a uid:// is asked about: Godot's C# API can
+    // read other text as one, by a byte order mark the text loader does not take (XscnPreviewText).
     private static string? RegisteredPath(string uidText)
     {
+        if (!IsUid(uidText))
+        {
+            return null;
+        }
+
         long id = ResourceUid.TextToId(uidText);
         return id != ResourceUid.InvalidId && ResourceUid.HasId(id) ? ResourceUid.GetIdPath(id) : null;
     }

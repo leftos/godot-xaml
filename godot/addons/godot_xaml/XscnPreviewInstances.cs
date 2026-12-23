@@ -18,7 +18,9 @@ namespace GodotXaml.Addon;
 /// its file, stripped as the previewed text is (<see cref="XscnPreviewScene.WithoutScripts(TscnDocument)"/>), and written to
 /// the addon's temp folder, and the ext_resource that names it points at that copy. Godot would otherwise load a referenced
 /// file from disk with its scripts. A node's <c>instance_placeholder</c>, whose scene the editor's instantiation loads as an
-/// instance, is pointed at that scene's stripped copy too, and a placeholder whose scene cannot be stripped is refused. A
+/// instance, is pointed at that scene's stripped copy too, and a placeholder whose scene cannot be stripped is refused, as is a
+/// built-in scene whose <c>_bundled</c> names a placeholder or cannot be read (<see cref="XscnPreviewBundled"/>), and a
+/// document with text Godot would read back as other text (<see cref="XscnPreviewText"/>). A
 /// <c>Resource()</c> value is loaded by its path, never a copy: one that names a script
 /// is made null, and one that names a file the preview would copy or refuse is refused. A referenced resource whose header
 /// type is a Script class is a script, never copied, and a script ext_resource is never copied. Disposing deletes the copies. Main
@@ -93,8 +95,17 @@ internal sealed class XscnPreviewInstances : IDisposable
 
     private TscnDocument Stripped(TscnDocument document, string location, out HashSet<string> lost)
     {
+        // First, since every later judgement is of the document's text; nothing of a document that fails is kept.
+        if (XscnPreviewText.ReadsDifferently(document))
+        {
+            Failed(location, $"{location} holds text Godot reads differently from this tool, which the preview cannot check");
+            lost = [];
+            return new TscnDocument { Kind = document.Kind };
+        }
+
         RefuseInlineInstances(document, location);
         RefuseBundledSceneProperties(document, location);
+        RefuseBundledPlaceholders(document, location);
 
         // The editor stops Godot making placeholder nodes (editor_node.cpp) and loads each placeholder's scene as a real
         // instance, so a placeholder is pointed at that scene's stripped copy too (packed_scene.cpp), in every scene the
@@ -185,6 +196,15 @@ internal sealed class XscnPreviewInstances : IDisposable
         if (document.SceneProperties.Any(property => string.Equals(property.Name, "_bundled", StringComparison.Ordinal)))
         {
             Failed(location, $"{location} holds _bundled in the scene's own properties, which the preview cannot strip");
+        }
+    }
+
+    // A built-in scene's placeholder names its scene by a String no copy can stand in for (XscnPreviewBundled).
+    private void RefuseBundledPlaceholders(TscnDocument document, string location)
+    {
+        foreach (string message in XscnPreviewBundled.Refusals(document, location))
+        {
+            Failed(location, message);
         }
     }
 
