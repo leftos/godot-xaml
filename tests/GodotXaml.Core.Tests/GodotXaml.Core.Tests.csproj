@@ -12,11 +12,23 @@
          computed names against. Editor classes' API is in GodotSharpEditor (bindings_generator.cpp), not GodotSharp. -->
     <PackageReference Include="GodotSharp" ExcludeAssets="all" GeneratePathProperty="true" />
     <PackageReference Include="GodotSharpEditor" ExcludeAssets="all" GeneratePathProperty="true" />
+    <!-- One project references one version of a package, so the second version is only downloaded, not referenced.
+         GodotSharp 4.8 ships lib/net10.0, 4.7 lib/net8.0. -->
+    <PackageDownload Include="GodotSharp" Version="[4.8.0]" />
+    <PackageDownload Include="GodotSharpEditor" Version="[4.8.0]" />
   </ItemGroup>
 
   <ItemGroup>
-    <AssemblyMetadata Include="GodotSharpPath" Value="$(PkgGodotSharp)\lib\net8.0\GodotSharp.dll" />
-    <AssemblyMetadata Include="GodotSharpEditorPath" Value="$(PkgGodotSharpEditor)\lib\net8.0\GodotSharpEditor.dll" />
+    <AssemblyMetadata Include="GodotSharpPath-4.7" Value="$(PkgGodotSharp)\lib\net8.0\GodotSharp.dll" />
+    <AssemblyMetadata Include="GodotSharpEditorPath-4.7" Value="$(PkgGodotSharpEditor)\lib\net8.0\GodotSharpEditor.dll" />
+    <AssemblyMetadata
+      Include="GodotSharpPath-4.8"
+      Value="$([MSBuild]::EnsureTrailingSlash('$(NuGetPackageRoot)'))godotsharp\4.8.0\lib\net10.0\GodotSharp.dll"
+    />
+    <AssemblyMetadata
+      Include="GodotSharpEditorPath-4.8"
+      Value="$([MSBuild]::EnsureTrailingSlash('$(NuGetPackageRoot)'))godotsharpeditor\4.8.0\lib\net10.0\GodotSharpEditor.dll"
+    />
   </ItemGroup>
 
   <ItemGroup>

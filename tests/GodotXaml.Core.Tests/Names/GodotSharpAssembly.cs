@@ -8,8 +8,8 @@ using System.Reflection.PortableExecutable;
 namespace GodotXaml.Core.Tests.Names;
 
 /// <summary>
-/// Reads the C# API Godot 4.7.2 generates out of the NuGet packages' DLLs with System.Reflection.Metadata: the assemblies are
-/// never loaded or run, so no Godot static constructor runs.
+/// Reads the C# API a Godot version generates out of the NuGet packages' DLLs with System.Reflection.Metadata: the assemblies
+/// are never loaded or run, so no Godot static constructor runs.
 /// </summary>
 internal static class GodotSharpAssembly
 {
@@ -19,14 +19,10 @@ internal static class GodotSharpAssembly
     private const byte OpCall = 0x28;
     private const byte OpStsfld = 0x80;
 
-    /// <summary>The GodotSharp.dll path, from the test project's assembly metadata.</summary>
-    public static string GodotSharpPath => PathOf("GodotSharpPath");
-
-    /// <summary>The GodotSharpEditor.dll path, from the test project's assembly metadata.</summary>
-    public static string GodotSharpEditorPath => PathOf("GodotSharpEditorPath");
-
-    /// <summary>Both packages' DLL paths: GodotSharp's, then GodotSharpEditor's.</summary>
-    public static IReadOnlyList<string> Paths => [GodotSharpPath, GodotSharpEditorPath];
+    /// <summary>Both packages' DLL paths for one Godot version: GodotSharp's, then GodotSharpEditor's.</summary>
+    /// <param name="version">The Godot minor version (<c>4.7</c>, <c>4.8</c>).</param>
+    public static IReadOnlyList<string> Paths(string version) =>
+        [PathOf($"GodotSharpPath-{version}", version), PathOf($"GodotSharpEditorPath-{version}", version)];
 
     /// <summary>The enums an assembly defines, keyed by full name with nested types joined by '.', each with its literal fields.</summary>
     public static Dictionary<string, List<(string Name, long Value)>> EnumMembers(string path) =>
@@ -75,8 +71,12 @@ internal static class GodotSharpAssembly
     public static HashSet<string> TypeNames(string path) =>
         Read<HashSet<string>>(path, (reader, _) => [.. reader.TypeDefinitions.Select(handle => FullName(reader, reader.GetTypeDefinition(handle)))]);
 
-    private static string PathOf(string key) =>
-        typeof(GodotSharpAssembly).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().Single(a => a.Key == key).Value!;
+    private static string PathOf(string key, string version) =>
+        typeof(GodotSharpAssembly).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().SingleOrDefault(a => a.Key == key)?.Value
+        ?? throw new InvalidOperationException(
+            $"The test project names no GodotSharp for Godot {version}: add its PackageDownload and its two AssemblyMetadata "
+                + "items to GodotXaml.Core.Tests.csproj."
+        );
 
     private static TResult Read<TResult>(string path, Func<MetadataReader, PEReader, TResult> read)
     {

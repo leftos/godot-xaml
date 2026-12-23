@@ -5,36 +5,39 @@ using GodotXaml.Core.Tests.Values;
 
 namespace GodotXaml.Core.Tests.Names;
 
-// Every class and global enum in metadata/godot-4.7.json, named by GodotEnumNames through GodotMetadata, against the enum
-// GodotSharp 4.7.2 compiles, read from the NuGet package's DLL with System.Reflection.Metadata (never loaded or run).
+// Every class and global enum in metadata/godot-4.7.json and metadata/godot-4.8.json, named by GodotEnumNames through
+// GodotMetadata, against the enum GodotSharp 4.7.2 and 4.8.0 compile, read from the NuGet packages' DLLs with
+// System.Reflection.Metadata (never loaded or run).
 public sealed class GodotSharpEnumTests
 {
-    [Fact]
-    public void NamesEveryEnumMemberAsGodotSharpDoes()
+    public static TheoryData<string> Versions => [.. GodotMetadata.BundledVersions];
+
+    [Theory]
+    [MemberData(nameof(Versions))]
+    public void NamesEveryEnumMemberAsGodotSharpDoes(string version)
     {
-        var metadata = GodotMetadata.Load(MetadataPath);
-        Dictionary<string, List<(string Name, long Value)>> godotSharp = EnumMembers();
+        var metadata = GodotMetadata.LoadBundled(version);
+        Dictionary<string, List<(string Name, long Value)>> godotSharp = EnumMembers(version);
         var failures = new List<string>();
         int checkedCount = 0;
-        foreach ((string qualifiedName, string[] typeNames) in EnumsToCheck(metadata))
+        foreach ((string qualifiedName, string[] typeNames) in EnumsToCheck(metadata, version))
         {
-            string? failure = Compare(metadata.FindEnum(qualifiedName)!, typeNames, godotSharp);
+            string? failure = Compare(metadata.FindEnum(qualifiedName)!, typeNames, godotSharp, version);
             failures.AddRange(failure is null ? [] : [failure]);
             checkedCount++;
         }
 
-        Assert.True(failures.Count == 0, $"{failures.Count} enums differ from GodotSharp:\n{string.Join('\n', failures)}");
-        Assert.True(checkedCount > 0, "No enum was checked.");
+        Assert.True(failures.Count == 0, $"{failures.Count} enums differ from GodotSharp {version}:\n{string.Join('\n', failures)}");
+        Assert.True(checkedCount > 0, $"No enum was checked in Godot {version}.");
     }
 
-    private static string MetadataPath => RepoFiles.PathOf("metadata", "godot-4.7.json");
-
-    // The enums both assemblies define: Godot's C# API splits into GodotSharp (core classes) and GodotSharpEditor (editor
-    // classes, bindings_generator.cpp generate_cs_editor_project), and neither assembly defines a type the other does.
-    private static Dictionary<string, List<(string Name, long Value)>> EnumMembers()
+    // The enums both assemblies define for a Godot version: Godot's C# API splits into GodotSharp (core classes) and
+    // GodotSharpEditor (editor classes, bindings_generator.cpp generate_cs_editor_project), and neither assembly defines a
+    // type the other does.
+    private static Dictionary<string, List<(string Name, long Value)>> EnumMembers(string version)
     {
         var enums = new Dictionary<string, List<(string Name, long Value)>>(StringComparer.Ordinal);
-        foreach (string path in GodotSharpAssembly.Paths)
+        foreach (string path in GodotSharpAssembly.Paths(version))
         {
             foreach ((string name, List<(string Name, long Value)> members) in GodotSharpAssembly.EnumMembers(path))
             {
@@ -48,19 +51,24 @@ public sealed class GodotSharpEnumTests
         return enums;
     }
 
-    private static string? Compare(GodotEnumInfo info, string[] typeNames, Dictionary<string, List<(string Name, long Value)>> godotSharp)
+    private static string? Compare(
+        GodotEnumInfo info,
+        string[] typeNames,
+        Dictionary<string, List<(string Name, long Value)>> godotSharp,
+        string version
+    )
     {
         string? typeName = typeNames.FirstOrDefault(godotSharp.ContainsKey);
         if (typeName is null)
         {
-            return $"{info.QualifiedName}: no enum {string.Join(" or ", typeNames)} in GodotSharp";
+            return $"{info.QualifiedName}: no enum {string.Join(" or ", typeNames)} in GodotSharp {version}";
         }
 
         string[] ours = Sorted(info.Members.Select(m => (m.CSharpName, m.Value)));
         string[] theirs = Sorted(godotSharp[typeName]);
         string onlyOurs = string.Join(", ", ours.Except(theirs));
         string onlyTheirs = string.Join(", ", theirs.Except(ours));
-        return ours.SequenceEqual(theirs) ? null : $"{info.QualifiedName} ({typeName}): ours [{onlyOurs}], GodotSharp's [{onlyTheirs}]";
+        return ours.SequenceEqual(theirs) ? null : $"{info.QualifiedName} ({typeName}): ours [{onlyOurs}], GodotSharp {version} [{onlyTheirs}]";
     }
 
     private static string[] Sorted(IEnumerable<(string Name, long Value)> members) =>
@@ -68,9 +76,9 @@ public sealed class GodotSharpEnumTests
 
     // Each enum's qualified name with the GodotSharp types it may be: Godot.<Class>.<Enum>, or <Enum>Enum where the enum
     // clashes with a member (bindings_generator.cpp, where it populates enums); Godot.<Enum> for a global.
-    private static List<(string QualifiedName, string[] TypeNames)> EnumsToCheck(GodotMetadata metadata)
+    private static List<(string QualifiedName, string[] TypeNames)> EnumsToCheck(GodotMetadata metadata, string version)
     {
-        using var json = JsonDocument.Parse(File.ReadAllText(MetadataPath));
+        using var json = JsonDocument.Parse(File.ReadAllText(RepoFiles.PathOf("metadata", $"godot-{version}.json")));
         var found = new List<(string QualifiedName, string[] TypeNames)>();
         foreach (JsonProperty godotClass in json.RootElement.GetProperty("classes").EnumerateObject())
         {
