@@ -146,7 +146,7 @@ These five are orchestrator decisions, open to the owner, and so are refusing ol
 
 **Light in its own world** (owner's ruling, on the mock [`canvases/preview-unlit-3d/index.html`](canvases/preview-unlit-3d/index.html)): a 3D scene previews with the editor's default sun and sky, which it borrowed from the editor's world before. As in the editor's 3D view, a scene with a `DirectionalLight3D` of its own gets no added sun, and one with a `WorldEnvironment` no added sky.
 
-The values are `Node3DEditor::_load_default_preview_settings`'s and `_sun_direction_draw`'s (`editor/scene/3d/node_3d_editor_plugin.cpp`), never the user's changed ones, and the added nodes are the preview's own, outside the document's tree. Rendered with them in a viewport of its own world, the mock's scenes came out byte-identical to today's preview.
+The values are `Node3DEditor::_load_default_preview_settings`'s and `_preview_settings_changed`'s (`editor/scene/3d/node_3d_editor_plugin.cpp`), never the user's changed ones, and the added nodes are the preview's own, outside the document's tree. Rendered with them in a viewport of its own world, the mock's scenes came out byte-identical to today's preview.
 
 - Sun: rotation (-60°, 150°, 0), white, energy 1, shadows on with 4 splits, shadow distance 100.
 - Sky: a procedural sky, top colour (0.385, 0.454, 0.55), ground colour (0.2, 0.169, 0.133), the horizon computed from the two, energy 1.
