@@ -176,7 +176,7 @@ public static partial class XscnToTscn
             GodotClassInfo? cls = NodeClass(placed, sorted, location);
             ImmutableArray<XscnProperty> ordered = order.Sort(cls, RestoreLayoutMode(placed, sorted), sources);
             ReportSourceFailures(location);
-            DiscoverInOrder((placed.Element as XscnNode)?.Type, ordered, location, placed.Home.Site + placed.Path);
+            DiscoverInOrder(cls, ordered, location, placed.Home.Site + placed.Path);
         }
 
         private void DiscoverBinds(PlacedElement placed)

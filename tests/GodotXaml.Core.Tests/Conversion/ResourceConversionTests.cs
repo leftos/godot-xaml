@@ -326,13 +326,15 @@ public sealed partial class ResourceConversionTests
     // The scene importer takes glb and gltf, fbx, blend and dae, and gives the class its import type
     // (resource_importer_scene.cpp, ResourceImporterScene::get_resource_type). Of the scene import types, PackedScene is
     // registered first (editor_node.cpp, EditorNode::EditorNode), and an extension's importer is the first with the highest
-    // priority (resource_importer.cpp, ResourceFormatImporter::get_importer_by_file). Letter case does not matter.
+    // priority (resource_importer.cpp, ResourceFormatImporter::get_importer_by_file). The text scene importer takes escn and
+    // loads a PackedScene too (resource_importer_scene.cpp, EditorSceneFormatImporterESCN). Letter case does not matter.
     [Theory]
     [InlineData("res://cockpit.glb")]
     [InlineData("res://a.gltf")]
     [InlineData("res://a.fbx")]
     [InlineData("res://a.blend")]
     [InlineData("res://a.dae")]
+    [InlineData("res://a.escn")]
     [InlineData("res://A.GLB")]
     public void ExtResourceOfAnImportedSceneExtensionIsPackedScene(string path)
     {

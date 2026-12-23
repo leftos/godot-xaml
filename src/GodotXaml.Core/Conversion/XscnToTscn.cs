@@ -26,6 +26,7 @@ public static partial class XscnToTscn
         [".tscn"] = "PackedScene",
         [".xscn"] = "PackedScene",
         [".scn"] = "PackedScene",
+        [".escn"] = "PackedScene",
         [".glb"] = "PackedScene",
         [".gltf"] = "PackedScene",
         [".fbx"] = "PackedScene",
@@ -213,10 +214,15 @@ public static partial class XscnToTscn
             resource.SceneRoot is null ? resource.Properties : [.. resource.Properties.Where(property => property.GodotName != BundledProperty)];
 
         private void DiscoverProperties(XscnType? owner, ImmutableArray<XscnProperty> properties, string location, string site) =>
-            DiscoverInOrder(owner, properties.OrderBy(property => property.GodotName, StringComparer.Ordinal), location, site);
+            DiscoverInOrder(
+                (owner as XscnClassType)?.Class,
+                properties.OrderBy(property => property.GodotName, StringComparer.Ordinal),
+                location,
+                site
+            );
 
         // The properties' references followed in the order given: a resource's sorted, a node's as its section writes them.
-        private void DiscoverInOrder(XscnType? owner, IEnumerable<XscnProperty> properties, string location, string site)
+        private void DiscoverInOrder(GodotClassInfo? owner, IEnumerable<XscnProperty> properties, string location, string site)
         {
             foreach (XscnProperty property in properties)
             {
@@ -326,10 +332,24 @@ public static partial class XscnToTscn
             subUses.Add(new SubUse(resource, location, site));
         }
 
-        private string? DeclaredType(XscnType? owner, string property) =>
-            owner is XscnClassType { Class: var owningClass } && metadata.FindProperty(owningClass, property) is { ClassName.Length: > 0 } info
-                ? CommonClass(info.ClassName)
-                : null;
+        // An AnimationMixer declares each libraries/<name> property as an AnimationLibrary whatever file holds it (4.7.2
+        // animation_mixer.cpp:128-136); the type only hints at loading. An override or instance root with one property resolves
+        // no class, and an element inside an imported scene such as a .glb resolves none either, since the class lookup reads
+        // only text scenes; both keep the extension's type.
+        private string? DeclaredType(GodotClassInfo? owner, string property)
+        {
+            if (owner is null)
+            {
+                return null;
+            }
+
+            if (property.StartsWith("libraries/", StringComparison.Ordinal) && metadata.Inherits(owner, "AnimationMixer"))
+            {
+                return "AnimationLibrary";
+            }
+
+            return metadata.FindProperty(owner, property) is { ClassName.Length: > 0 } info ? CommonClass(info.ClassName) : null;
+        }
 
         // A property may take any of several classes (PrimitiveMesh.material: "BaseMaterial3D,ShaderMaterial"); the
         // declared type is then the nearest class all of them inherit from, or null when the metadata knows none.
