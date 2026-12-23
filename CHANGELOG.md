@@ -8,6 +8,7 @@
 
 ### Fixed
 
+- With scripts off, the live preview refuses a scene whose built-in scenes or odd text could hide a scene or script it would load.
 - Reading a `.tscn` follows Godot 4.8's loader: a node with no `name` is an error naming its line.
 - `godot-xaml upgrade` no longer warns `GXT0008` for a property the newer Godot lists dynamically, such as `AnimationNodeBlendSpace2D.triangles`.
 - The CLI and language server find the project's Godot version when a setting before it spans several lines.
