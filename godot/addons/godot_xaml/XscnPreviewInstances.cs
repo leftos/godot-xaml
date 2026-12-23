@@ -40,9 +40,6 @@ internal sealed class XscnPreviewInstances : IDisposable
     // answer.
     private readonly Dictionary<string, PreviewClassification> classifications = new(StringComparer.Ordinal);
 
-    // Each copied scene's res:// path to the paths, from its root, of its nodes that lost their script.
-    private readonly Dictionary<string, HashSet<string>> lostScripts = new(StringComparer.Ordinal);
-
     private readonly List<ConversionIssue> issues = [];
 
     /// <summary>Each referenced scene that could not be read or stripped, as an error; the preview then loads nothing.</summary>
@@ -50,8 +47,8 @@ internal sealed class XscnPreviewInstances : IDisposable
 
     /// <summary>
     /// The document stripped of its scripts, each ext_resource that resolves to a scene pointed at that scene's stripped copy
-    /// with no uid, and no connection from or to an instanced node that lost its script. A project that declares a global
-    /// class whose native base is <c>ResourceFormatLoader</c> gets the document back as it was, with one issue per class:
+    /// with no uid. A project that declares a global class whose native base is <c>ResourceFormatLoader</c>
+    /// gets the document back as it was, with one issue per class:
     /// nothing is read, classified or copied.
     /// </summary>
     /// <param name="document">A converted scene whose ext_resource paths are resource paths.</param>
@@ -68,7 +65,7 @@ internal sealed class XscnPreviewInstances : IDisposable
             Failed(path, LoaderClassRefusal(className));
         }
 
-        return loaderClasses.Count > 0 ? document : Stripped(document, resPath, out _);
+        return loaderClasses.Count > 0 ? document : Judged(document, resPath);
     }
 
     // Why a project's loader class leaves nothing to preview.
@@ -93,13 +90,13 @@ internal sealed class XscnPreviewInstances : IDisposable
         copies.Clear();
     }
 
-    private TscnDocument Stripped(TscnDocument document, string location, out HashSet<string> lost)
+    // The document stripped, its references pointed at stripped copies, with an issue for each thing in it that cannot be.
+    private TscnDocument Judged(TscnDocument document, string location)
     {
         // First, since every later judgement is of the document's text; nothing of a document that fails is kept.
         if (XscnPreviewText.ReadsDifferently(document))
         {
             Failed(location, $"{location} holds text Godot reads differently from this tool, which the preview cannot check");
-            lost = [];
             return new TscnDocument { Kind = document.Kind };
         }
 
@@ -118,20 +115,7 @@ internal sealed class XscnPreviewInstances : IDisposable
             },
             scene => scene with { Nodes = [.. scene.Nodes.Select(RedirectedPlaceholder)] }
         );
-        HashSet<string> instanced = LostUnderInstances(document, document.MainScene);
-
-        // An embedded scene is not part of an instance tree, so its own lost nodes only drop its own connections.
-        var embedded = new Dictionary<string, IReadOnlySet<string>>(StringComparer.Ordinal);
-        foreach (TscnSubResource sub in document.SubResources)
-        {
-            if (sub.Scene is { } scene)
-            {
-                embedded[sub.Id] = LostUnderInstances(document, scene);
-            }
-        }
-
-        lost = [.. instanced, .. XscnPreviewScene.ScriptedNodePaths(document)];
-        return XscnPreviewScene.WithoutScripts(redirected, instanced, embedded, KindOf, RefusePathValue);
+        return XscnPreviewScene.WithoutScripts(redirected, KindOf, RefusePathValue);
     }
 
     // A node whose instance= is anything but an ExtResource instances what the value builds as written (packed_scene.cpp,
@@ -235,45 +219,6 @@ internal sealed class XscnPreviewInstances : IDisposable
             );
         }
     }
-
-    // The paths, from the scene's own root, of the nodes in its instanced scenes that lost their script; the document gives
-    // the ext_resources the instances name. An instance that detaches its scene's script itself keeps its connections, as
-    // it would with scripts allowed. A placeholder's scene is loaded as an instance is, so its nodes join the same way.
-    private HashSet<string> LostUnderInstances(TscnDocument document, TscnScene scene)
-    {
-        var lost = new HashSet<string>(StringComparer.Ordinal);
-        foreach (TscnNode node in scene.Nodes)
-        {
-            if (InstancedScenePath(document, node) is not { } path || !lostScripts.TryGetValue(path, out HashSet<string>? inside))
-            {
-                continue;
-            }
-
-            string at = XscnPreviewScene.NodePath(node);
-            bool detached = XscnPreviewScene.DetachesScript(node);
-            lost.UnionWith(inside.Where(path => !(detached && path == ".")).Select(path => Joined(at, path)));
-        }
-
-        return lost;
-    }
-
-    // The path of the scene the node loads: the ext_resource its instance names, or the scene its placeholder loads
-    // (_validate_local_path, resource_loader.cpp, resolves the placeholder's path as a load's). A placeholder whose uid is
-    // unregistered names no path, and Godot loads nothing for it.
-    private static string? InstancedScenePath(TscnDocument document, TscnNode node)
-    {
-        if (node.Instance is GodotResourceRef { Kind: GodotRefKind.External } reference)
-        {
-            return document.ExtResources.FirstOrDefault(ext => ext.Id == reference.Id) is { } ext ? XscnPreviewReferences.ResolvedPath(ext) : null;
-        }
-
-        return node.InstancePlaceholder is { } placeholder ? XscnPreviewReferences.PlaceholderPath(placeholder) : null;
-    }
-
-    private static string Joined(string at, string path) =>
-        at == "." ? path
-        : path == "." ? at
-        : XscnPreviewScene.Simplified(at + "/" + path);
 
     // A text scene or text resource is pointed at its stripped copy, the uid dropped since a registered uid wins over the
     // path in the text loader (resource_format_text.cpp:491-507); a file that cannot be stripped is an issue. Scripts are
@@ -446,8 +391,7 @@ internal sealed class XscnPreviewInstances : IDisposable
             Header = document.Header with { Uid = null },
             ExtResources = [.. document.ExtResources.Select(ext => ext with { Path = XscnLoading.Localized(resPath, ext.Path) })],
         };
-        File.WriteAllText(copy, TscnWriter.Write(Stripped(localized, resPath, out HashSet<string> lost)));
-        lostScripts[resPath] = lost;
+        File.WriteAllText(copy, TscnWriter.Write(Judged(localized, resPath)));
         return copy;
     }
 

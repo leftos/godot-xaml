@@ -333,7 +333,7 @@ public partial class Checks : Node
             ("C168", AScriptOnTheSceneResourceIsRemoved),
             ("C169", AScriptInSceneMetadataIsNulled),
             ("C170", AnEmbeddedSceneInsideAnEmbeddedSceneIsStripped),
-            ("C171", AConnectionFromAStrippedEmbeddedNodeIsDropped),
+            ("C171", AConnectionInAnyStrippedSceneIsDropped),
             ("C172", AnInstanceOfAnEmbeddedSceneIsRefused),
             ("C173", AReferencedFourEightTscnIsStrippedSceneByScene),
             ("C174", ADocumentWithoutEmbeddedScenesStripsAsBefore),
@@ -372,6 +372,7 @@ public partial class Checks : Node
             ("C207", APreviewRefusesABundledThatIsNoDictionary),
             ("C208", APreviewRefusesABundledWithAMissingKey),
             ("C209", APreviewRefusesAByteSwappedUid),
+            ("C216", PreviewKeepsAStreamedTextureWhereGodotLoadsOne),
             ("C28", ExtensionsSplitByType),
             ("C29", ReportsDependencies),
             ("C30", RenamesDependencies),
@@ -516,6 +517,22 @@ public partial class Checks : Node
             // The preview's Control rectangles and source spans (GXAML-166).
             ("C103", PreviewRectsFollowTheTreeAndSpans),
             ("C104", PreviewRectsSelectTheInstanceElement),
+            // With scripts off, no signal calls a method and no animation writes a property once the preview is in the tree.
+            ("C210", APreviewWithScriptsOffCallsNothingThroughAConnection),
+            ("C211", AScriptsOffPreviewDropsATileScenesConnection),
+            ("C212", AScriptsOffPreviewStopsAnAnimationTree),
+            ("C213", AScriptsOffPreviewStopsACurrentAnimation),
+            ("C214", AScriptsOffPreviewStopsAnOldActiveNameAndAutoplay),
+            ("C215", AScriptsOffPreviewStopsATileScenesAnimationPlayer),
+            ("C217", APreviewRefusesABundledWithAPropertyNameOutsideItsNames),
+            ("C218", AScriptsOffPreviewReadsOnlyTheLastBundled),
+            ("C219", AScriptsOffPreviewNullsAnInlinePlayer),
+            ("C220", AScriptsOffPreviewStopsAMixerByItsOldClassName),
+            ("C221", AScriptsOffPreviewDropsTheOldNameOfTheCurrentAnimation),
+            ("C222", AnOverrideDoesNotActivateAStoppedMixer),
+            ("C223", AnOverrideInATileSceneDoesNotActivateAStoppedMixer),
+            ("C224", AScriptsOffPreviewStillsAPackedSceneResource),
+            ("C225", AScriptsOffPreviewStillsAnInlinePackedScene),
             // The preview server, talked to over loopback while the frame loop pumps it (GXAML-167).
             ("C140", async () => Failures(await PreviewServerAuthenticatesTheFirstPing(), await PreviewServerCapsConnections())),
             ("C141", PreviewServerRefusesMalformedFrames),
@@ -2819,7 +2836,7 @@ public partial class Checks : Node
     }
 
     // An explicit null script on an instance detaches the instanced scene's script, and stays in a stripped preview: the
-    // instance has no script and keeps its connections.
+    // instance has no script. Its connection between plain nodes is dropped, as a stripped preview drops every connection.
     private static string PreviewKeepsAnExplicitNullScript() =>
         WithPreview(
             PreviewNullScriptScene,
@@ -2835,7 +2852,9 @@ public partial class Checks : Node
                 using Variant script = instance.GetScript();
                 return Failures(
                     script.VariantType == Variant.Type.Nil ? "" : "the instance has its scene's script back",
-                    root.GetNodeOrNull("Plain") is { } plain && IncomingConnections(plain) == 1 ? "" : "Plain does not have its 1 incoming connection"
+                    root.GetNodeOrNull("Plain") is { } plain && IncomingConnections(plain) == 0
+                        ? ""
+                        : "Plain is missing or has an incoming connection"
                 );
             }
         );
@@ -8440,9 +8459,8 @@ public partial class Checks : Node
         return Failures(NoScriptFailure(written), DanglingFailure(written));
     }
 
-    // A connection from an embedded scene's node that lost its script is dropped, by that scene's own paths; the main
-    // scene's connections, one from a node of the same name included, stay.
-    private static string AConnectionFromAStrippedEmbeddedNodeIsDropped()
+    // Every connection is dropped, in an embedded scene and in the main one, whether or not its nodes lost a script.
+    private static string AConnectionInAnyStrippedSceneIsDropped()
     {
         const string text =
             "[gd_scene format=3]\n\n"
@@ -8461,12 +8479,8 @@ public partial class Checks : Node
         string[] embedded = [.. (stripped.SubResources.Single().Scene?.Connections ?? []).Select(c => $"{c.From}>{c.To}")];
         string[] main = [.. stripped.Connections.Select(c => $"{c.From}>{c.To}")];
         return Failures(
-            embedded.SequenceEqual(["Plain>."], StringComparer.Ordinal)
-                ? ""
-                : $"the embedded scene's connections are [{string.Join(", ", embedded)}], not [Plain>.]",
-            main.SequenceEqual(["Emitter>."], StringComparer.Ordinal)
-                ? ""
-                : $"the main scene's connections are [{string.Join(", ", main)}], not [Emitter>.]"
+            embedded.Length == 0 ? "" : $"the embedded scene's connections are [{string.Join(", ", embedded)}], not []",
+            main.Length == 0 ? "" : $"the main scene's connections are [{string.Join(", ", main)}], not []"
         );
     }
 
@@ -9467,6 +9481,433 @@ public partial class Checks : Node
         return ProjectSettings.HasSetting(ProbeMarker(probe))
             ? ""
             : $"loading {ProbePath(probe)} did not run its _static_init, so the probes prove nothing";
+    }
+
+    // A connection between unscripted nodes calls a built-in method as the preview enters the tree, and Node.duplicate loads
+    // the node's scene_file_path (node.cpp, 4.7.2 :2790, 4.8 :2823): with scripts off the scene still previews and no
+    // connection calls anything.
+    private async Task<string> APreviewWithScriptsOffCallsNothingThroughAConnection()
+    {
+        const string scene = CasesPath + "preview_duplicate.tscn";
+        const string meta = "gx_preview_duplicate";
+        const string text =
+            "<Control xmlns:x=\"https://github.com/leftos/godot-xaml/format/1\" Name=\"Root\">\n  <Node Name=\"Copied\">\n"
+            + "    <x:Prop Name=\"scene_file_path\" Value='\""
+            + scene
+            + "\"' />\n"
+            + "    <x:Connect Signal=\"Ready\" To=\"Copied\" Method=\"duplicate\" />\n  </Node>\n</Control>\n";
+        Godot.GodotObject engine = Engine.Singleton;
+        engine.RemoveMeta(meta);
+        try
+        {
+            string failure = await WithPreviewRects(text, (_, _) => "");
+            return Failures(failure, engine.HasMeta(meta) ? $"{scene}'s script ran its _static_init in a stripped preview" : "");
+        }
+        finally
+        {
+            engine.RemoveMeta(meta);
+        }
+    }
+
+    // A looping animation whose value track writes the text of a RichTextLabel named Label, in a library, as sub-resources.
+    private const string LabelAnimation =
+        "[sub_resource type=\"Animation\" id=\"A\"]\nlength = 1.0\nloop_mode = 1\ntracks/0/type = \"value\"\ntracks/0/imported = false\n"
+        + "tracks/0/enabled = true\ntracks/0/path = NodePath(\"Label:text\")\ntracks/0/interp = 1\ntracks/0/loop_wrap = true\n"
+        + "tracks/0/keys = {\"times\": PackedFloat32Array(0), \"transitions\": PackedFloat32Array(1), \"update\": 1, \"values\": [\"played\"]}\n\n"
+        + "[sub_resource type=\"AnimationLibrary\" id=\"L\"]\n_data = {&\"a\": SubResource(\"A\")}\n\n";
+
+    // The tree_root of an AnimationTree that plays the animation.
+    private const string LabelTree = "[sub_resource type=\"AnimationNodeAnimation\" id=\"N\"]\nanimation = &\"a\"\n\n";
+
+    private const string LabelTreeRoot = "tree_root = SubResource(\"N\")\n";
+
+    // A scene whose Label's text is saved, beside a node of the mixer class holding the animation, with the property lines.
+    private static string AnimatedScene(string mixer, string subResources, string lines) =>
+        "[gd_scene format=3]\n\n"
+        + LabelAnimation
+        + subResources
+        + "[node name=\"Root\" type=\"Control\"]\n\n[node name=\"Label\" type=\"RichTextLabel\" parent=\".\"]\ntext = \"saved\"\n\n"
+        + $"[node name=\"Mixer\" type=\"{mixer}\" parent=\".\"]\nlibraries/ = SubResource(\"L\")\n{lines}";
+
+    // A scene that instances the one at the path and sets the property lines on the instance's Mixer, whose type it omits.
+    private static string OverridingScene(string path, string lines) =>
+        $"[gd_scene format=3]\n\n[ext_resource type=\"PackedScene\" path=\"{path}\" id=\"1_i\"]\n\n"
+        + "[node name=\"Root\" type=\"Control\"]\n\n[node name=\"Held\" parent=\".\" instance=ExtResource(\"1_i\")]\n\n"
+        + $"[node name=\"Mixer\" parent=\"Held\"]\n{lines}\n[editable path=\"Held\"]\n";
+
+    private static string SceneExt(string type, string name) => $"[ext_resource type=\"{type}\" path=\"{OutFolder}{name}\" id=\"1_i\"]\n\n";
+
+    // A TileMapLayer with one cell, a scene tile whose scene is the value, after the header's resources.
+    private static string TileSetScene(string resources, string scene) =>
+        "[gd_scene format=3]\n\n"
+        + resources
+        + $"[sub_resource type=\"TileSetScenesCollectionSource\" id=\"S\"]\nscenes/1/scene = {scene}\n\n"
+        + "[sub_resource type=\"TileSet\" id=\"T\"]\nsources/0 = SubResource(\"S\")\n\n"
+        + "[node name=\"Root\" type=\"TileMapLayer\"]\n"
+        + "tile_map_data = PackedByteArray(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0)\ntile_set = SubResource(\"T\")\n";
+
+    // A scene tile whose scene is a sub-resource with the _bundled value.
+    private static string TileScene(string bundled) =>
+        TileSetScene(LabelAnimation + LabelTree + $"[sub_resource type=\"PackedScene\" id=\"P\"]\n_bundled = {bundled}\n\n", "SubResource(\"P\")");
+
+    // The same, its variants naming the scene file under the out folder as ExtResource("1_i").
+    private static string TileSceneOver(string name, string bundled) =>
+        TileSetScene(SceneExt("PackedScene", name) + $"[sub_resource type=\"PackedScene\" id=\"P\"]\n_bundled = {bundled}\n\n", "SubResource(\"P\")");
+
+    // A _bundled with no connection.
+    private static string Bundled(string names, string variants, int count, string nodes) =>
+        $"{{\"names\": PackedStringArray({names}), \"variants\": [{variants}], \"node_count\": {count}, \"nodes\": PackedInt32Array({nodes}), "
+        + "\"conn_count\": 0, \"conns\": PackedInt32Array(), \"node_paths\": [], \"editable_instances\": [], \"version\": 3}";
+
+    // A _bundled whose label sets its own text as it is ready.
+    private const string BundledConnection =
+        "{\"names\": PackedStringArray(\"Label\", \"RichTextLabel\", \"text\", \"ready\", \"set_text\"), "
+        + "\"variants\": [\"saved\", \"played\"], \"node_count\": 1, \"nodes\": PackedInt32Array(-1, -1, 1, 0, -1, 1, 2, 0, 0), "
+        + "\"conn_count\": 1, \"conns\": PackedInt32Array(0, 0, 3, 4, 2, 1, 1, 0), "
+        + "\"node_paths\": [], \"editable_instances\": [], \"version\": 3}";
+
+    // A _bundled of a label beside a node of the class, which plays the animation as an AnimationTree does.
+    private static string BundledTree(string mixer) =>
+        Bundled(
+            $"\"Root\", \"Control\", \"Label\", \"RichTextLabel\", \"text\", \"Mixer\", \"{mixer}\", \"libraries/\", \"tree_root\"",
+            "\"saved\", SubResource(\"L\"), SubResource(\"N\")",
+            3,
+            "-1, -1, 1, 0, -1, 0, 0, 0, 0, 3, 2, -1, 1, 4, 0, 0, 0, 0, 6, 5, -1, 2, 7, 1, 8, 2, 0"
+        );
+
+    // The scenes are written under the out folder, then the last one is previewed, instanced, with scripts off and then allowed:
+    // its one label keeps its saved text only with scripts off, so a scene that changes nothing by itself fails too.
+    private async Task<string> OnlyAnAllowedPreviewChangesTheText(string what, params (string Name, string Text)[] scenes)
+    {
+        (string stripped, string allowed) = await BothPreviews(LabelText, scenes);
+        return Failures(
+            stripped == "saved" ? "" : $"{what}, scripts off: the label's text is \"{stripped}\", not \"saved\"",
+            allowed is "saved" or "" || allowed.StartsWith("the preview", StringComparison.Ordinal)
+                ? $"{what}, scripts allowed: the label's text is \"{allowed}\", so nothing was tested"
+                : ""
+        );
+    }
+
+    // The same for another reading of the live preview, whose two values are known.
+    private async Task<string> PreviewsRead(
+        string what,
+        Func<Node, string> read,
+        (string Stripped, string Allowed) expected,
+        params (string Name, string Text)[] scenes
+    )
+    {
+        (string stripped, string allowed) = await BothPreviews(read, scenes);
+        return Failures(
+            stripped == expected.Stripped ? "" : $"{what}, scripts off: \"{stripped}\", not \"{expected.Stripped}\"",
+            allowed == expected.Allowed ? "" : $"{what}, scripts allowed: \"{allowed}\", not \"{expected.Allowed}\", so nothing was tested"
+        );
+    }
+
+    private async Task<(string Stripped, string Allowed)> BothPreviews(Func<Node, string> read, (string Name, string Text)[] scenes) =>
+        (await PreviewOfTheLast(scenes, scriptsAllowed: false, read), await PreviewOfTheLast(scenes, scriptsAllowed: true, read));
+
+    // Writes the scenes under the out folder and reads the last one's live preview, instanced.
+    private async Task<string> PreviewOfTheLast((string Name, string Text)[] scenes, bool scriptsAllowed, Func<Node, string> read)
+    {
+        DeleteFolder(OutFolder);
+        Directory.CreateDirectory(ProjectSettings.GlobalizePath(OutFolder));
+        using var previous = new PreviewSettingScope();
+        try
+        {
+            foreach ((string name, string text) in scenes)
+            {
+                File.WriteAllText(ProjectSettings.GlobalizePath(OutFolder + name), text);
+            }
+
+            ProjectSettings.SetSetting(PreviewScriptsSetting, scriptsAllowed);
+            return await LivePreview(InstancingScene(OutFolder + scenes[^1].Name), read);
+        }
+        finally
+        {
+            DeleteFolder(OutFolder);
+        }
+    }
+
+    // What the read gives of the preview after twelve frames in a viewport, where a scene tile appears and an animation
+    // processes, or why there is no preview.
+    private async Task<string> LivePreview(string text, Func<Node, string> read)
+    {
+        PreviewScene preview = XscnPreviewScene.Instantiate(text, PreviewPath, scriptsRequested: true);
+        if (preview.Root is not { } root)
+        {
+            return $"the preview has no root: {PreviewProblems(preview)}";
+        }
+
+        var viewport = new SubViewport { Size = new Vector2I(640, 480) };
+        viewport.AddChild(root);
+        try
+        {
+            AddChild(viewport);
+            for (int frame = 0; frame < 12; frame++)
+            {
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            }
+
+            return read(root);
+        }
+        finally
+        {
+            viewport.Free();
+        }
+    }
+
+    private static string LabelText(Node root) => TheOne<RichTextLabel>(root, label => label.Text);
+
+    // The read of the tree's one node of the class, or why there is not one.
+    private static string TheOne<T>(Node root, Func<T, string> read)
+        where T : Node
+    {
+        using var found = (Godot.Collections.Array)root.FindChildren("*", typeof(T).Name, recursive: true, owned: false);
+        return found.Count == 1 ? read((T)found[0]) : $"the preview has {found.Count} nodes of class {typeof(T).Name}, not one";
+    }
+
+    // A connection in a scene tile's _bundled sets the label's text as the tile map instances the tile, after the preview's
+    // own tree is built.
+    private Task<string> AScriptsOffPreviewDropsATileScenesConnection() =>
+        OnlyAnAllowedPreviewChangesTheText("a tile scene's connection", ("tile_connection.tscn", TileScene(BundledConnection)));
+
+    // An AnimationTree is active unless its scene says otherwise, and its value track writes any property.
+    private Task<string> AScriptsOffPreviewStopsAnAnimationTree() =>
+        OnlyAnAllowedPreviewChangesTheText("an AnimationTree", ("animation_tree.tscn", AnimatedScene("AnimationTree", LabelTree, LabelTreeRoot)));
+
+    // An AnimationPlayer with the lines written on the node itself, and on an override of an instance's player.
+    private async Task<string> PlayerLinesPlayOnlyWhenAllowed(string name, string lines) =>
+        Failures(
+            await OnlyAnAllowedPreviewChangesTheText($"{name} on the node", ($"{name}_node.tscn", AnimatedScene("AnimationPlayer", "", lines))),
+            await OnlyAnAllowedPreviewChangesTheText(
+                $"{name} on an override",
+                ($"{name}_inner.tscn", AnimatedScene("AnimationPlayer", "", "")),
+                ($"{name}_override.tscn", OverridingScene(OutFolder + $"{name}_inner.tscn", lines))
+            )
+        );
+
+    private Task<string> AScriptsOffPreviewStopsACurrentAnimation() =>
+        PlayerLinesPlayOnlyWhenAllowed("current_animation", "current_animation = \"a\"\n");
+
+    // playback_active is AnimationPlayer's old name for active (animation_player.cpp, AnimationPlayer::_set).
+    private async Task<string> AScriptsOffPreviewStopsAnOldActiveNameAndAutoplay() =>
+        Failures(
+            await PlayerLinesPlayOnlyWhenAllowed("playback_active", "active = false\nplayback_active = true\ncurrent_animation = \"a\"\n"),
+            await PlayerLinesPlayOnlyWhenAllowed("autoplay", "autoplay = \"a\"\n")
+        );
+
+    private Task<string> AScriptsOffPreviewStopsATileScenesAnimationPlayer() =>
+        OnlyAnAllowedPreviewChangesTheText(
+            "a tile scene's AnimationPlayer",
+            (
+                "tile_animation.tscn",
+                TileScene(
+                    "{\"names\": PackedStringArray(\"Root\", \"Control\", \"Label\", \"RichTextLabel\", \"text\", \"Mixer\", "
+                        + "\"AnimationPlayer\", \"libraries/\", \"current_animation\"), "
+                        + "\"variants\": [\"saved\", SubResource(\"L\"), \"a\"], \"node_count\": 3, "
+                        + "\"nodes\": PackedInt32Array(-1, -1, 1, 0, -1, 0, 0, 0, 0, 3, 2, -1, 1, 4, 0, 0, 0, 0, 6, 5, -1, 2, 7, 1, 8, 2, 0), "
+                        + "\"conn_count\": 0, \"conns\": PackedInt32Array(), \"node_paths\": [], \"editable_instances\": [], \"version\": 3}"
+                )
+            )
+        );
+
+    // A property's name index equal to the names' count names nothing to Godot, which refuses the scene, and would name the
+    // active a strip appends for the tile's own player: the _bundled is refused, not rewritten.
+    // Only the stripped preview runs, since instancing the scene as written crashes Godot.
+    private async Task<string> APreviewRefusesABundledWithAPropertyNameOutsideItsNames()
+    {
+        const string inner = "index_inner.tscn";
+        string bundled = Bundled(
+            "\"Root\", \"Control\", \"Held\", \"Mixer\", \"Other\", \"AnimationPlayer\"",
+            "ExtResource(\"1_i\"), true",
+            4,
+            "-1, -1, 1, 0, -1, 0, 0, 0, 0, 2147483647, 2, 0, 0, 0, 1, -1, 2147483647, 3, -1, 1, 6, 1, 0, 0, 0, 5, 4, -1, 0, 0"
+        );
+        string stripped = await PreviewOfTheLast(
+            [(inner, AnimatedScene("AnimationTree", LabelTree, LabelTreeRoot)), ("index_tile.tscn", TileSceneOver(inner, bundled))],
+            scriptsAllowed: false,
+            LabelText
+        );
+        return stripped.Contains(BundledUnreadableRefusal, StringComparison.Ordinal) ? "" : $"the preview was not refused: \"{stripped}\"";
+    }
+
+    // Godot keeps the base scene of a resource's first _bundled when a second names none, so the second's root, a Control in
+    // its own text, is the first's AnimationTree with active set.
+    private async Task<string> AScriptsOffPreviewReadsOnlyTheLastBundled()
+    {
+        const string name = "base_inner.tscn";
+        string inner =
+            "[gd_scene format=3]\n\n"
+            + LabelAnimation
+            + LabelTree
+            + "[node name=\"Mixer\" type=\"AnimationTree\"]\nroot_node = NodePath(\".\")\nlibraries/ = SubResource(\"L\")\n"
+            + LabelTreeRoot;
+        string first = Bundled("\"Root\", \"Control\"", "", 1, "-1, -1, 1, 0, -1, 0, 0")
+            .Replace("\"version\"", "\"base_scene\": 0, \"version\"", StringComparison.Ordinal);
+        string last = Bundled(
+            "\"Mixer\", \"Control\", \"active\", \"Label\", \"RichTextLabel\", \"text\"",
+            "ExtResource(\"1_i\"), true, \"saved\"",
+            2,
+            "-1, -1, 1, 0, -1, 1, 2, 1, 0, 0, 0, 4, 3, -1, 1, 5, 2, 0"
+        );
+        return Failures(
+            await OnlyAnAllowedPreviewChangesTheText(
+                "two _bundled lines",
+                (name, inner),
+                ("base_lines.tscn", TileSceneOver(name, $"{first}\n_bundled = {last}"))
+            ),
+            await OnlyAnAllowedPreviewChangesTheText(
+                "an Object() with two _bundled",
+                (name, inner),
+                ("base_object.tscn", TileSetScene(SceneExt("PackedScene", name), $"Object(PackedScene,\"_bundled\":{first},\"_bundled\":{last})"))
+            )
+        );
+    }
+
+    // A player given inline is in no tree, yet the stop it defers seeks, which writes its tracks.
+    private Task<string> AScriptsOffPreviewNullsAnInlinePlayer()
+    {
+        static string HeldDescription(Node root)
+        {
+            using Variant held = root.GetNode("Inst").GetMeta("held", default(Variant));
+            if (held.Obj is not Node player)
+            {
+                return "none";
+            }
+
+            string description = player.EditorDescription;
+            player.Free();
+            return description;
+        }
+
+        return PreviewsRead(
+            "an Object(AnimationPlayer)",
+            HeldDescription,
+            ("none", "played"),
+            (
+                "inline_player.tscn",
+                "[gd_scene format=3]\n\n"
+                    + LabelAnimation.Replace("Label:text", ".:editor_description", StringComparison.Ordinal)
+                    + "[node name=\"Root\" type=\"Control\"]\nmetadata/held = Object(AnimationPlayer,\"root_node\":NodePath(\".\"),"
+                    + "\"libraries/\":SubResource(\"L\"),\"playback/play\":\"a\",\"current_animation\":\"[stop]\")\n"
+            )
+        );
+    }
+
+    // Godot makes an AnimationTree of the old class name AnimationTreePlayer (register_scene_types.cpp,
+    // add_compatibility_class), which ClassDB does not list.
+    private async Task<string> AScriptsOffPreviewStopsAMixerByItsOldClassName() =>
+        Failures(
+            await OnlyAnAllowedPreviewChangesTheText(
+                "an AnimationTreePlayer",
+                ("old_class.tscn", AnimatedScene("AnimationTreePlayer", LabelTree, LabelTreeRoot))
+            ),
+            await OnlyAnAllowedPreviewChangesTheText(
+                "a tile scene's AnimationTreePlayer",
+                ("old_class_tile.tscn", TileScene(BundledTree("AnimationTreePlayer")))
+            )
+        );
+
+    // A property whose name starts with playback/play sets the current animation (animation_player.cpp,
+    // AnimationPlayer::_set), which an inactive player holds without processing it.
+    private async Task<string> AScriptsOffPreviewDropsTheOldNameOfTheCurrentAnimation()
+    {
+        static string Current(Node root) => TheOne<AnimationPlayer>(root, player => player.CurrentAnimation);
+        const string line = "playback/play = \"a\"\n";
+        return Failures(
+            await PreviewsRead("playback/play on the node", Current, ("", "a"), ("play_node.tscn", AnimatedScene("AnimationPlayer", "", line))),
+            await PreviewsRead(
+                "playback/play on an override",
+                Current,
+                ("", "a"),
+                ("play_inner.tscn", AnimatedScene("AnimationPlayer", "", "")),
+                ("play_override.tscn", OverridingScene(OutFolder + "play_inner.tscn", line))
+            )
+        );
+    }
+
+    // An override names no class, so its active and playback_active are dropped unless false. Only an AnimationPlayer knows
+    // playback_active, and one with no current animation writes nothing, so its own active is read.
+    private async Task<string> AnOverrideDoesNotActivateAStoppedMixer() =>
+        Failures(
+            await OnlyAnAllowedPreviewChangesTheText(
+                "active on an override",
+                ("active_inner.tscn", AnimatedScene("AnimationTree", LabelTree, LabelTreeRoot + "active = false\n")),
+                ("active_override.tscn", OverridingScene(OutFolder + "active_inner.tscn", "active = true\n"))
+            ),
+            await PreviewsRead(
+                "playback_active on an override",
+                root => TheOne<AnimationPlayer>(root, player => player.Active ? "active" : "inactive"),
+                ("inactive", "active"),
+                ("old_active_inner.tscn", AnimatedScene("AnimationPlayer", "", "active = false\n")),
+                ("old_active_override.tscn", OverridingScene(OutFolder + "old_active_inner.tscn", "playback_active = true\n"))
+            )
+        );
+
+    private Task<string> AnOverrideInATileSceneDoesNotActivateAStoppedMixer()
+    {
+        const string inner = "tile_active_inner.tscn";
+        string bundled = Bundled(
+            "\"Root\", \"Control\", \"Held\", \"Mixer\", \"active\"",
+            "ExtResource(\"1_i\"), true",
+            3,
+            "-1, -1, 1, 0, -1, 0, 0, 0, 0, 2147483647, 2, 0, 0, 0, 1, -1, 2147483647, 3, -1, 1, 4, 1, 0"
+        );
+        return OnlyAnAllowedPreviewChangesTheText(
+            "active on an override in a tile scene",
+            (inner, AnimatedScene("AnimationTree", LabelTree, LabelTreeRoot + "active = false\n")),
+            ("tile_active.tscn", TileSceneOver(inner, bundled))
+        );
+    }
+
+    // A .tres that is itself a PackedScene, its _bundled among the resource's own properties.
+    private async Task<string> AScriptsOffPreviewStillsAPackedSceneResource()
+    {
+        static (string Name, string Text)[] Scenes(string name, string bundled) =>
+            [
+                (
+                    name + ".tres",
+                    "[gd_resource type=\"PackedScene\" format=3]\n\n" + LabelAnimation + LabelTree + $"[resource]\n_bundled = {bundled}\n"
+                ),
+                (name + ".tscn", TileSetScene(SceneExt("Resource", name + ".tres"), "ExtResource(\"1_i\")")),
+            ];
+        return Failures(
+            await OnlyAnAllowedPreviewChangesTheText("a .tres scene's connection", Scenes("resource_connection", BundledConnection)),
+            await OnlyAnAllowedPreviewChangesTheText("a .tres scene's AnimationTree", Scenes("resource_tree", BundledTree("AnimationTree")))
+        );
+    }
+
+    private async Task<string> AScriptsOffPreviewStillsAnInlinePackedScene()
+    {
+        static string Tile(string bundled) => TileSetScene(LabelAnimation + LabelTree, InlinePackedScene(bundled));
+        return Failures(
+            await OnlyAnAllowedPreviewChangesTheText("an inline scene's connection", ("inline_connection.tscn", Tile(BundledConnection))),
+            await OnlyAnAllowedPreviewChangesTheText("an inline scene's AnimationTree", ("inline_tree.tscn", Tile(BundledTree("AnimationTree"))))
+        );
+    }
+
+    // Godot 4.8 imports a streamed texture to a .stex, which its own loader claims (streamed_texture.cpp:626-628); Godot 4.7
+    // has no such loader, so there the file stays refused.
+    private static string PreviewKeepsAStreamedTextureWhereGodotLoadsOne()
+    {
+        const string source = "user://gxaml-preview-streamed.png";
+        DeleteFiles(source);
+        File.WriteAllText(
+            Globalized(source + ".import"),
+            "[remap]\n\nimporter=\"streamed_texture_2d\"\ntype=\"StreamedTexture2D\"\n"
+                + "path.s3tc=\"res://.godot/imported/gxaml-preview-streamed.s3tc.stex\"\n"
+        );
+        try
+        {
+            PreviewReferenceKind kind = XscnPreviewReferences.ClassifyFile(source);
+            return (kind == PreviewReferenceKind.Kept) == FourEightRuns()
+                ? ""
+                : $"{source} is classified {kind} under Godot {XscnMetadata.EngineMinor()}";
+        }
+        finally
+        {
+            DeleteFiles(source + ".import");
+        }
     }
 
     // A scene whose only node instances the scene at the path.

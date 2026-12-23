@@ -145,8 +145,9 @@ internal static partial class XscnPreviewReferences
         "repl",
     ];
 
-    // The extensions Godot's own loaders claim besides the binary loader's, as Godot 4.7.2 registers them with
-    // ResourceLoader::add_resource_format_loader (core/register_core_types.cpp, scene/register_scene_types.cpp,
+    // The extensions Godot's own loaders claim besides the binary loader's, as Godot 4.7.2 registers them (4.8
+    // the same, and stex, StreamedTextureExtension) with ResourceLoader::add_resource_format_loader
+    // (core/register_core_types.cpp, scene/register_scene_types.cpp,
     // modules/*/register_types.cpp): po, mo (TranslationLoaderPO, core/io/translation_loader_po.cpp); image
     // (ResourceFormatLoaderImage, core/io/image_resource_format.cpp); crt, key, pub (ResourceFormatLoaderCrypto,
     // core/crypto/crypto_resource_format.cpp); json (ResourceFormatLoaderJSON, core/io/json_resource_format.cpp); ctex,
@@ -193,6 +194,12 @@ internal static partial class XscnPreviewReferences
         XscnLoading.SceneExtension,
         XscnLoading.ResourceExtension,
     ];
+
+    // The one extension Godot 4.8 adds to these (ResourceFormatLoaderStreamedTexture2D, scene/resources/streamed_texture.cpp).
+    // No loader of 4.7 claims it, so there a project's loader script could, and it stays refused.
+    private const string StreamedTextureExtension = "stex";
+
+    private static readonly Version StreamedTextureVersion = new(4, 8);
 
     // Where the importer writes the files it loads in a source file's place (ResourceFormatImporter, the .import sidecar's
     // path=); a binary resource there is the importer's output, not a project file.
@@ -456,7 +463,7 @@ internal static partial class XscnPreviewReferences
     // hint or may fail, and the more restrictive answer wins.
     private static PreviewClassification Unremapped(string path, string extension)
     {
-        bool ownClaimed = IsAny(extension, OwnLoaderExtensions) || IsAny(extension, BinaryExtensions);
+        bool ownClaimed = IsAny(extension, OwnLoaderExtensions) || IsAny(extension, BinaryExtensions) || IsStreamedTexture(extension);
         PreviewClassification? imported = FileAccess.FileExists(path + ".import") ? Imported(path, ownClaimed) : null;
         if (!ownClaimed)
         {
@@ -466,6 +473,10 @@ internal static partial class XscnPreviewReferences
         PreviewClassification own = OwnLoaded(path, extension);
         return imported is null || Restriction(own.Kind) > Restriction(imported.Kind) ? own : imported;
     }
+
+    // Whether the running engine's own streamed texture loader claims the extension.
+    private static bool IsStreamedTexture(string extension) =>
+        IsAny(extension, StreamedTextureExtension) && Version.Parse(XscnMetadata.EngineMinor()) >= StreamedTextureVersion;
 
     // What one of Godot's own loaders loads from the file: its content and the editor's class. A missing file holds
     // nothing to strip; Godot reports it as missing when the text loads.

@@ -451,11 +451,15 @@ Headless Godot cannot produce an image: the dummy renderer's `render_target_get_
 
 **Scripts.** Scripts are stripped from the previewed scene, with the exported property values kept where the node class has them, unless the request asks for scripts and the project setting allows it; the default is off.
 
-Stripping (`XscnPreviewScene.WithoutScripts`, on the converted text before the load) removes every `script` property that names a script (an explicit `Script="{x:Null}"` stays), every Script-class sub_resource and ext_resource (built-in scripts included) and anything a removed `script` pointed to, sets every reference to a removed resource to null, and drops each connection whose From or To node lost its script; every other property stays, which is how the exported values survive.
+Stripping (`XscnPreviewScene.WithoutScripts`, on the converted text before the load) removes every `script` property that names a script (an explicit `Script="{x:Null}"` stays), every Script-class sub_resource and ext_resource (built-in scripts included) and anything a removed `script` pointed to, and sets every reference to a removed resource to null; apart from the playback below, every other property stays, which is how the exported values survive.
 
-Connection paths are compared after Godot's own simplification (`.` dropped, `name/..` collapsed).
+The owner's rulings: with scripts off every connection is dropped, and playback is stopped rather than the scene refused. Either would call a method or write a property of the preview's nodes, which can load a script (`Node::_duplicate`, `scene/main/node.cpp`). This covers the main scene, instances, embedded scenes and each built-in scene's `_bundled`.
 
-The allowing setting is `godot_xaml/preview_server/allow_scripts`. With scripts off, nothing the previewed text references loads a script: the strip covers the text's own scripts, every scene and text resource file the text or its files reference at any depth, and the script types of typed containers.
+An `AnimationPlayer` or `AnimationTree` is written `active = false` and loses `current_animation`, `autoplay`, `playback_active` and `playback/play`, so the scene shows as its nodes are saved. A class ClassDB does not know is treated as a mixer, since Godot maps `AnimationTreePlayer` to `AnimationTree`.
+
+A node that is an instance, or names no class, loses those properties too, keeping an `active` or `playback_active` only when it is false (`XscnPreviewScene.PlaybackOf` and `Keeps`).
+
+The allowing setting is `godot_xaml/preview_server/allow_scripts`. With scripts off, the strip covers the text's own scripts, every scene and text resource file the text or its files reference at any depth, and the script types of typed containers, and leaves no connection and no animation that plays. A file path inside a plain string is not judged yet (GXAML-301).
 
 A socket that hands text to an in-editor instantiate would otherwise run any `[Tool]` script class of the project, with the text choosing which and with which properties (a C# class without `[Tool]` is a placeholder in the editor; `modules/mono/csharp_script.h`, `is_tool`).
 
@@ -473,7 +477,7 @@ Every ext_resource, in the text and in each stripped copy, is classified by the 
 
   The owner's ruling: "With scripts off, a project-authored binary resource the previewed text reaches … is refused with GXC0121 naming the file … Turning on `godot_xaml/preview_server/allow_scripts` previews it. Imported assets are unaffected." An imported binary resource under `res://.godot/imported/` is the exception the ruling names; one anywhere else is a project binary resource.
 - A `.gdextension` file: refused as a native library.
-- An extension none of Godot's own loaders claims, missing file or not: refused, since a loader a script registers by itself may claim it (a project that declares a loader class is refused whole, below). Godot's own loaders are the text and binary resource loaders, the importer through a `.import` sidecar and the addon's `.xscn` and `.xres` loaders. Such a file is called own-claimed.
+- An extension none of Godot's own loaders claims, missing file or not: refused, since a loader a script registers by itself may claim it (a project that declares a loader class is refused whole, below). Godot's own loaders are the text and binary resource loaders, the importer through a `.import` sidecar and the addon's `.xscn` and `.xres` loaders. Such a file is called own-claimed. `.stex` is one only on Godot 4.8 or newer, by the running engine's version, since 4.7 has no loader for it.
 - Anything else is kept.
 
 The order of classification for a file is: the extension fast path (script, scene, `.gdextension`); remaps; the `.import` sidecar; the content head; then the editor's class and the declared type, which only add refusals.
@@ -516,9 +520,9 @@ The path is classified as a declared `PackedScene`, the hint Godot loads it with
 
 A placeholder whose path is a script is refused with GXC0121 "<path> is a script that an instance placeholder would load; turn on godot_xaml/preview_server/allow_scripts to preview it", and a text resource with "<path> is a text resource that an instance placeholder would load as a scene; turn on …".
 
-A scene file that holds a script resource is refused too, and so is every kind the preview already refuses, with its existing message. Connections into a placeholder's children are dropped, as they are for an instance whose scripts were stripped.
+A scene file that holds a script resource is refused too, and so is every kind the preview already refuses, with its existing message. Connections into a placeholder's children are dropped with every other connection.
 
-An `Object(...)` value whose class is a Script class becomes null. Godot fact (4.7.2): `Object(GDScript, "script/source": …)` compiles and runs the script's `_static_init` (`GDScript::_set` calls `reload`), while `"source_code"` only stores the text; the strip therefore cannot leave such a value to load (GXAML-191).
+An `Object(...)` value whose class is a Script class, may be an `AnimationMixer` or is unknown to ClassDB becomes null (a player in no tree still seeks through the stop it defers). Godot fact (4.7.2): `Object(GDScript, "script/source": …)` compiles and runs the script's `_static_init` (`GDScript::_set` calls `reload`), while `"source_code"` only stores the text; the strip therefore cannot leave such a value to load (GXAML-191).
 
 A built-in scene keeps its nodes in its `_bundled` value, and a node flagged there as an instance placeholder names its scene by a plain String among the `variants`, which the editor's instantiation loads as written, scripts included (`SceneState::set_bundled_scene` and the placeholder branch of `SceneState::instantiate`, `scene/resources/packed_scene.cpp`). The strip redirects references, and that String is not one.
 
@@ -533,9 +537,6 @@ Every home is judged: a sub-resource, a resource file's root, an inline `Object(
 - U+0007 or U+000B in a string the writer c-escapes, which it writes as `\a` and `\v` and Godot's string reader reads as the letters.
 
 For the same reason only text that is itself a `uid://` is asked about in the uid registry.
-
-A connection from or to a node of an instanced scene that lost its script is dropped, as one of the text's own stripped nodes is, unless the instance detaches its scene's script itself (`Script="{x:Null}"`), which a preview with scripts allowed would do as well.
-
 A typed array or dictionary whose element, key or value type is a removed script is typed `Object` instead, its values kept, since the text loader loads every script a type names and a GDScript runs its static initializer as it loads.
 
 **Errors.** When the text does not parse or convert, the server returns the last good image for that document, with `stale` true, and the new diagnostics and issues. A fresh render, including one that loads with issues, has `stale` false. The last good image is kept per connection and document, at most 16 per connection, and dropped when the connection closes or the server stops.

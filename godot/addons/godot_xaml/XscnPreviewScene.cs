@@ -44,6 +44,12 @@ internal static class XscnPreviewScene
 
     private const string ScriptProperty = "script";
 
+    /// <summary>AnimationMixer's property that lets it process.</summary>
+    internal const string ActiveProperty = "active";
+
+    // The base of AnimationPlayer and AnimationTree, the nodes that play an animation by themselves.
+    private const string MixerClass = "AnimationMixer";
+
     // The base of every script class; outside the editor the conversion types a script's ext_resource with it.
     private const string ScriptClass = "Script";
 
@@ -121,10 +127,11 @@ internal static class XscnPreviewScene
     /// The document with no script from its own text: no <c>script</c> property that names a script (an explicit null
     /// stays), no Script-class sub-resource, no ext_resource whose resolved file is a script
     /// (<see cref="XscnPreviewReferences.Classify(TscnExtResource, Func{string, PreviewReferenceKind})"/>) or whose type is a
-    /// Script class, no tag field the model does not hold, and no connection from or to a node whose script was removed.
-    /// Every scene it holds is stripped so, the main scene and each embedded scene by paths from its own root, and the
-    /// <c>[resource]</c> section's properties as a sub-resource's are, in a scene as in a resource. Every other property
-    /// stays: Godot sets each stored node property with <c>node->set</c> and is silent on one the class lacks
+    /// Script class, no tag field the model does not hold, no connection, and no animation that plays
+    /// (<see cref="Playback"/>): either would call a method or write a property of the preview's nodes, which can load a
+    /// script. Every scene it holds is stripped so, the main scene, each embedded scene and each <c>_bundled</c> value
+    /// (<see cref="XscnPreviewBundled"/>), and the <c>[resource]</c> section's properties as a sub-resource's are, in a scene
+    /// as in a resource. Every other property stays: Godot sets each stored node property with <c>node->set</c> and is silent on one the class lacks
     /// (packed_scene.cpp:372-383), so a script's exported values stay where the class has them. The scenes the document
     /// instances are stripped apart (<see cref="XscnPreviewInstances"/>).
     /// </summary>
@@ -136,37 +143,20 @@ internal static class XscnPreviewScene
     /// <param name="document">The converted scene.</param>
     /// <returns>
     /// The stripped scene. A reference to a removed resource, a <c>Resource()</c> value whose file is a script, or an
-    /// <c>Object()</c> value whose class is a Script class, in a property value, a node's <c>instance</c>, a bind or an
+    /// <c>Object()</c> value whose class is a Script class or may be an AnimationMixer, in a property value, a node's <c>instance</c>, a bind or an
     /// <c>Object()</c> value's property becomes <c>null</c>; as a typed container's element, key or value type it becomes
     /// <c>Object</c>, the values kept, since the text loader loads every script a type names and a GDScript runs its static
     /// initializer as it loads. A <c>Resource()</c> type becomes <c>Object</c> whatever it names.
     /// </returns>
-    internal static TscnDocument WithoutScripts(TscnDocument document) =>
-        WithoutScripts(
-            document,
-            new HashSet<string>(StringComparer.Ordinal),
-            new Dictionary<string, IReadOnlySet<string>>(StringComparer.Ordinal),
-            XscnPreviewReferences.ClassifyFile,
-            (_, _) => { }
-        );
+    internal static TscnDocument WithoutScripts(TscnDocument document) => WithoutScripts(document, XscnPreviewReferences.ClassifyFile, (_, _) => { });
 
-    /// <summary>
-    /// The document with no script from its own text, as <see cref="WithoutScripts(TscnDocument)"/> gives it, and no
-    /// connection from or to a node that lost its script in a scene the document instances.
-    /// </summary>
+    /// <summary>The document with no script from its own text, as <see cref="WithoutScripts(TscnDocument)"/> gives it.</summary>
     /// <param name="document">The converted scene or resource.</param>
-    /// <param name="lostScripts">The paths from the root, simplified, of the instanced nodes whose script was removed.</param>
-    /// <param name="embeddedLostScripts">
-    /// By each embedded scene's sub-resource id, the paths from that scene's root, simplified, of its instanced nodes whose
-    /// script was removed; an id it lacks has none.
-    /// </param>
     /// <param name="kindOf">What the preview makes of a resolved path, read for every ext_resource and path value.</param>
     /// <param name="pathValue">Called with each <c>Resource()</c> value's resolved path and kind, the strip's own answer.</param>
     /// <returns>The stripped document.</returns>
     internal static TscnDocument WithoutScripts(
         TscnDocument document,
-        IReadOnlySet<string> lostScripts,
-        IReadOnlyDictionary<string, IReadOnlySet<string>> embeddedLostScripts,
         Func<string, PreviewReferenceKind> kindOf,
         Action<string, PreviewReferenceKind> pathValue
     )
@@ -200,7 +190,6 @@ internal static class XscnPreviewScene
         AddScriptReferences(document.ResourceProperties, removedExts, removedSubs);
         AddScriptReferences(document.SceneProperties, removedExts, removedSubs);
         var removed = new RemovedResources(removedExts, removedSubs, kindOf, pathValue);
-        var none = new HashSet<string>(StringComparer.Ordinal);
         return WithoutUnknownFields(
             document with
             {
@@ -212,52 +201,105 @@ internal static class XscnPreviewScene
                         .Select(sub =>
                             sub with
                             {
-                                Properties = Stripped(sub.Properties, removed),
-                                // An embedded scene is not part of an instance tree, so only its own lost nodes lose connections.
-                                Scene = sub.Scene is { } scene
-                                    ? StrippedScene(scene, embeddedLostScripts.GetValueOrDefault(sub.Id, none), removed)
-                                    : null,
+                                Properties = XscnPreviewBundled.Stilled(sub.Type, Stripped(sub.Properties, removed)),
+                                Scene = sub.Scene is { } scene ? StrippedScene(scene, removed) : null,
                             }
                         ),
                 ],
-                ResourceProperties = Stripped(document.ResourceProperties, removed),
+                ResourceProperties = XscnPreviewBundled.Stilled(document.Header.Type, Stripped(document.ResourceProperties, removed)),
                 SceneProperties = Stripped(document.SceneProperties, removed),
-                MainScene = StrippedScene(document.MainScene, lostScripts, removed),
+                MainScene = StrippedScene(document.MainScene, removed),
             }
         );
     }
 
-    // One scene with no script: each node's script removed and its values, instance and binds nulled where they name a
-    // removed resource, each connection from or to a node that lost its script dropped (by paths from the scene's own
-    // root), and no tag field the model does not hold.
-    private static TscnScene StrippedScene(TscnScene scene, IReadOnlySet<string> lostScripts, RemovedResources removed)
-    {
-        var strippedNodes = new HashSet<string>(lostScripts, StringComparer.Ordinal);
-        strippedNodes.UnionWith(ScriptedNodePaths(scene));
-        return scene with
+    // One scene with no script: each node's script removed, its values and instance nulled where they name a removed
+    // resource and its animation stopped, no connection, and no tag field the model does not hold.
+    private static TscnScene StrippedScene(TscnScene scene, RemovedResources removed) =>
+        scene with
         {
             // The text loader parses a node's instance= as a value too, a Resource() path loading as it is parsed.
             Nodes =
             [
-                .. scene.Nodes.Select(node =>
-                    node with
-                    {
-                        Properties = Stripped(node.Properties, removed),
-                        Instance = node.Instance is { } instance ? Nulled(instance, removed) : null,
-                        Extra = [],
-                    }
-                ),
-            ],
-            // Godot logs an error for each connection whose signal or method went with the script (object.cpp:1529,1550).
-            Connections =
-            [
                 .. scene
-                    .Connections.Where(connection =>
-                        !strippedNodes.Contains(Simplified(connection.From)) && !strippedNodes.Contains(Simplified(connection.To))
-                    )
-                    .Select(connection => connection with { Binds = [.. connection.Binds.Select(bind => Nulled(bind, removed))], Extra = [] }),
+                    .Nodes.Select(Stilled)
+                    .Select(node =>
+                        node with
+                        {
+                            Properties = Stripped(node.Properties, removed),
+                            Instance = node.Instance is { } instance ? Nulled(instance, removed) : null,
+                            Extra = [],
+                        }
+                    ),
             ],
+            // A connection calls any method of a node, and some built-in ones load a file, scripts included
+            // (Node::_duplicate, scene/main/node.cpp), so which nodes lost a script does not say which are safe.
+            Connections = [],
             Editables = [.. scene.Editables.Select(editable => editable with { Extra = [] })],
+        };
+
+    /// <summary>What the strip does to the properties that make a node play an animation.</summary>
+    internal enum Playback
+    {
+        /// <summary>The node's class plays nothing by itself.</summary>
+        Unchanged,
+
+        /// <summary>The node's class may be an AnimationMixer, active unless told otherwise: it is written inactive.</summary>
+        Stopped,
+
+        /// <summary>
+        /// The node's class is another scene's to say, so whatever would start a player is dropped. The scene that creates
+        /// the player has it inactive.
+        /// </summary>
+        NotStarted,
+    }
+
+    /// <summary>What the strip does to a node's playback.</summary>
+    /// <param name="type">The class the node names, or null when it names none.</param>
+    /// <param name="instanced">Whether the node is an instance's root, whose class Godot takes from the instanced scene.</param>
+    /// <returns>The treatment.</returns>
+    internal static Playback PlaybackOf(string? type, bool instanced) =>
+        type is not null && MayBeMixer(type) ? Playback.Stopped
+        : type is null || instanced ? Playback.NotStarted
+        : Playback.Unchanged;
+
+    // Whether Godot may make an AnimationMixer of the class. One nothing here knows may be an old name that Godot maps to
+    // another class as it loads (ClassDB::add_compatibility_class: AnimationTreePlayer becomes AnimationTree), and active is
+    // a property any other class ignores.
+    private static bool MayBeMixer(string type) => XscnPreviewReferences.Inherits(type, MixerClass) != false;
+
+    /// <summary>
+    /// Whether the property stays under the treatment. <c>playback_active</c> is AnimationPlayer's old name for
+    /// <c>active</c>, and any name that starts with <c>playback/play</c> one for <c>current_animation</c>, which no other
+    /// class has (animation_player.cpp, AnimationPlayer::_set). An animation is never set to an empty name instead: that
+    /// asks a playing player for a stop, which seeks (AnimationPlayer::set_current_animation).
+    /// </summary>
+    /// <param name="playback">The node's treatment.</param>
+    /// <param name="name">The property's name.</param>
+    /// <param name="value">The property's value.</param>
+    /// <returns>False for a property to drop.</returns>
+    internal static bool Keeps(Playback playback, string? name, GodotValue? value) =>
+        name?.StartsWith("playback/play", StringComparison.Ordinal) != true
+        && (
+            playback == Playback.Unchanged
+            || name switch
+            {
+                "current_animation" or "autoplay" => false,
+                ActiveProperty or "playback_active" => playback == Playback.NotStarted && value is GodotBool { Value: false },
+                _ => true,
+            }
+        );
+
+    // The node with nothing that plays an animation. A name in node_paths makes Godot set the property to a node instead of
+    // the value written (packed_scene.cpp, SceneState::instantiate), so active leaves that list too.
+    private static TscnNode Stilled(TscnNode node)
+    {
+        Playback playback = PlaybackOf(node.Type, node.Instance is not null || node.InstancePlaceholder is not null);
+        IEnumerable<TscnProperty> kept = node.Properties.Where(property => Keeps(playback, property.Name, property.Value));
+        return node with
+        {
+            Properties = playback == Playback.Stopped ? [.. kept, new TscnProperty(ActiveProperty, new GodotBool(false))] : [.. kept],
+            NodePaths = [.. node.NodePaths.Where(name => Keeps(playback, name, value: null))],
         };
     }
 
@@ -309,27 +351,6 @@ internal static class XscnPreviewScene
     private static bool IsScriptReference(TscnProperty property) =>
         string.Equals(property.Name, ScriptProperty, StringComparison.Ordinal) && property.Value is GodotResourceRef or GodotPathRef;
 
-    /// <summary>The paths of the document's nodes whose script the strip removes.</summary>
-    /// <param name="document">The converted scene.</param>
-    /// <returns>Each path from the root, simplified.</returns>
-    internal static IEnumerable<string> ScriptedNodePaths(TscnDocument document) => ScriptedNodePaths(document.MainScene);
-
-    // The paths of the scene's nodes whose script the strip removes, from the scene's own root.
-    private static IEnumerable<string> ScriptedNodePaths(TscnScene scene) =>
-        scene.Nodes.Where(node => node.Properties.Any(IsScriptReference)).Select(NodePath);
-
-    /// <summary>Whether the node sets its script to something other than a script, as an instance does to detach its scene's.</summary>
-    /// <param name="node">The node.</param>
-    /// <returns>True when a <c>script</c> property names no script.</returns>
-    internal static bool DetachesScript(TscnNode node) =>
-        node.Properties.Any(property => string.Equals(property.Name, ScriptProperty, StringComparison.Ordinal) && !IsScriptReference(property));
-
-    /// <summary>A node's path from the root, as a connection's from and to name it: "." for the root.</summary>
-    /// <param name="node">The node.</param>
-    /// <returns>The path, simplified.</returns>
-    internal static string NodePath(TscnNode node) =>
-        node.Parent is null ? "." : Simplified(node.Parent == "." ? node.Name : node.Parent + "/" + node.Name);
-
     /// <summary>
     /// A relative path simplified as NodePath::simplify does (core/string/node_path.cpp): empty and "." segments are dropped,
     /// a ".." removes itself and the segment before it unless that segment is another "..", when both stay; nothing left is
@@ -362,22 +383,25 @@ internal static class XscnPreviewScene
     // value whose class is a Script class made null, inside containers and objects too: the text loader loads a
     // Resource() value by its path as it parses it (variant_parser.cpp:1124-1176), inside an Object() value too
     // (:1011-1085), and an Object(GDScript, "script/source": …) compiles its source and runs its static initializer as it
-    // is set (modules/gdscript/gdscript.cpp, GDScript::_set and reload).
+    // is set (modules/gdscript/gdscript.cpp, GDScript::_set and reload). An Object() value that may be an AnimationMixer
+    // becomes null too: a player in no tree still seeks through the stop it defers (AnimationPlayer::set_current_animation).
     private static GodotValue Nulled(GodotValue value, RemovedResources removed) =>
         value switch
         {
             GodotResourceRef reference => removed.Contains(reference) ? GodotNull.Instance : value,
             GodotPathRef reference => removed.RemovesPath(reference) ? GodotNull.Instance : value,
-            ObjectValue objectValue when IsScriptClass(objectValue.ClassName) => GodotNull.Instance,
+            ObjectValue objectValue when IsScriptClass(objectValue.ClassName) || MayBeMixer(objectValue.ClassName) => GodotNull.Instance,
             GodotArray array => new GodotArray([.. array.Items.Select(item => Nulled(item, removed))], Retyped(array.ElementType, removed)),
             GodotDictionary dictionary => new GodotDictionary(
                 [.. dictionary.Entries.Select(entry => new GodotEntry(Nulled(entry.Key, removed), Nulled(entry.Value, removed)))],
                 Retyped(dictionary.KeyType, removed),
                 Retyped(dictionary.ValueType, removed)
             ),
-            ObjectValue objectValue => new ObjectValue(
-                objectValue.ClassName,
-                [.. objectValue.Properties.Select(property => property with { Value = Nulled(property.Value, removed) })]
+            ObjectValue objectValue => XscnPreviewBundled.Stilled(
+                new ObjectValue(
+                    objectValue.ClassName,
+                    [.. objectValue.Properties.Select(property => property with { Value = Nulled(property.Value, removed) })]
+                )
             ),
             _ => value,
         };

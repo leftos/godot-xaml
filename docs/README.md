@@ -75,7 +75,7 @@
 - **Scene lookup**: the host's reader of another scene file's text (`ISceneFiles`), which the way back uses to learn the class of an instanced node or an override, and to read a shader's uniforms or a mesh's blend shapes from an external file.
 - **Scene namespace**: an XML namespace on the root binding a prefix to a `res://` folder (`xmlns:c="res://ui/"`), so a scene in that folder is instanced as a tag (`<c:Modal Name="Confirm" />`).
 - **Scene properties**: the stored properties of the `PackedScene` a scene is saved as (`resource_name`, `metadata/…`, a script); the 4.8 betas write them as a `[resource]` section (4.8 stable refuses it) before the first node (`TscnDocument.SceneProperties`), and the format as `x:Scene`.
-- **Scripts off**: the preview's default mode, in which nothing the previewed text references loads a script; the request or the project setting `godot_xaml/preview_server/allow_scripts` turns it on.
+- **Scripts off**: the preview's default mode, which strips the previewed text and what it references of scripts, signal connections and playing animation; scripts run only when the request asks and the project setting `godot_xaml/preview_server/allow_scripts` allows it.
 - **Seed scene**: the one-node scene `tools/scene-fixtures/` saves first so the inherited-scene case can be saved from it; a script cannot set up scene inheritance directly.
 - **Sidecar**: the `.uid` file beside a file that has no header to hold its uid (`main.xscn.uid`); `convert` moves a uid between a `.tscn` header and it.
 - **Site key**: where a sub-resource is used in an `.xscn` (its element path and property, nested), from which the way back mints its id, so ids do not shift when the file is edited elsewhere.
