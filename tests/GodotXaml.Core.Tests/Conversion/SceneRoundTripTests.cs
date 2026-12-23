@@ -68,8 +68,16 @@ public sealed class SceneRoundTripTests
         Assert.Equal(Comparable(TscnReader.Read(text)), Comparable(ThroughText(text, XscnDocumentKind.Scene, Metadata)));
     }
 
-    // Godot 4.8's saves of the dynamic property families it added.
-    public static TheoryData<string> Fixtures48 => new("popup_indeterminate", "bone_modifiers_48", "animation_tree_48");
+    // Files Godot 4.8 stable saved, which hold what 4.7 does not write or a 4.7 fixture does not cover.
+    public static TheoryData<string> Fixtures48 =>
+        new(
+            "popup_indeterminate",
+            "bone_modifiers_48",
+            "animation_tree_48",
+            "bone_chain_settings_48",
+            "two_bone_ik_modifiers_48",
+            "animation_player_library_48"
+        );
 
     [Theory]
     [MemberData(nameof(Fixtures48))]

@@ -17,6 +17,7 @@ const INHERITED_SEED := (
 
 var _out_dir := ""
 var _written: int = 0
+var _suffix := ""
 
 
 func _initialize() -> void:
@@ -76,7 +77,7 @@ func _run() -> String:
 		_animation_nodes,
 		_animation_player_library,
 		_skeleton_modification_chains,
-		_skeleton_modification_singles,
+		FamilyCases.skeleton_modification_singles.bind(self),
 		FamilyCases.physics_bones.bind(self),
 		FamilyCases.tile_set_layers.bind(self),
 		FamilyCases.gui_item_arrays.bind(self),
@@ -841,41 +842,6 @@ func _skeleton_modification_chains() -> String:
 	return _save_scene("skeleton_modification_chains", skeleton)
 
 
-## A SkeletonModification2DLookAt with every stored key off its default, set in
-## SkeletonModification2DLookAt::_get_property_list order (the constraint keys are listed only
-## once enable_constraint is on), holding under metadata/extra a SkeletonModification2DStackHolder
-## whose held stack has one modification and a SkeletonModification2DTwoBoneIK with its four joint
-## keys (scene/resources/2d/skeleton/). The editor/ rows are listed only under an editor hint and
-## are never stored by a script run.
-func _skeleton_modification_singles() -> String:
-	var look_at := SkeletonModification2DLookAt.new()
-	look_at.set("bone_index", 2)
-	look_at.set("bone2d_node", NodePath("Skeleton2D/bone_2"))
-	look_at.set("target_nodepath", NodePath("Target"))
-	look_at.set("enable_constraint", true)
-	look_at.set("constraint_angle_min", -30.0)
-	look_at.set("constraint_angle_max", 45.0)
-	look_at.set("constraint_angle_invert", true)
-	look_at.set("constraint_in_localspace", false)
-	look_at.set("additional_rotation", 90.0)
-
-	var held := SkeletonModificationStack2D.new()
-	var held_look_at := SkeletonModification2DLookAt.new()
-	held_look_at.set("bone_index", 1)
-	held.add_modification(held_look_at)
-	var holder := SkeletonModification2DStackHolder.new()
-	holder.set("held_modification_stack", held)
-
-	var two_bone := SkeletonModification2DTwoBoneIK.new()
-	two_bone.set("joint_one_bone_idx", 3)
-	two_bone.set("joint_one_bone2d_node", NodePath("Skeleton2D/bone_3"))
-	two_bone.set("joint_two_bone_idx", 4)
-	two_bone.set("joint_two_bone2d_node", NodePath("Skeleton2D/bone_3/bone_4"))
-
-	look_at.set_meta("extra", [holder, two_bone])
-	return _save("skeleton_modification_singles.tres", look_at)
-
-
 ## An AnimationNodeAnimation that plays the named animation.
 func _animation_node(animation: String) -> AnimationNodeAnimation:
 	var node := AnimationNodeAnimation.new()
@@ -957,7 +923,15 @@ func _save_scene(case_name: String, root: Node) -> String:
 	root.free()
 	if packed_error != OK:
 		return "cannot pack %s (%s)" % [case_name, error_string(packed_error)]
-	return _save(case_name + ".tscn", packed)
+	return _save(case_name + _suffix + ".tscn", packed)
+
+
+## Runs a 4.7 case in the 4.8 mode, its scene saved under a <case>_48 stem.
+func as_four_eight(case: Callable) -> String:
+	_suffix = "_48"
+	var error: String = case.call()
+	_suffix = ""
+	return error
 
 
 func _save(file_name: String, resource: Resource) -> String:

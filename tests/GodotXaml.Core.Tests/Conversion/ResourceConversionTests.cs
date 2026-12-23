@@ -77,8 +77,9 @@ public sealed partial class ResourceConversionTests
         Assert.Equal(Renumber(UnorderedNames.Text(fixture, text)), Renumber(TscnWriter.Write(UnorderedNames.Sort(fixture, back.Document))));
     }
 
-    // Godot 4.8's saves of the dynamic property families it added.
-    public static TheoryData<string> Fixtures48 => new("theme_sounds.tres", "mesh_library_category.tres", "visual_shader_group.tres");
+    // Files Godot 4.8 stable saved, which hold what 4.7 does not write or a 4.7 fixture does not cover.
+    public static TheoryData<string> Fixtures48 =>
+        new("theme_sounds.tres", "mesh_library_category.tres", "visual_shader_group.tres", "built_in_scene_48.tres");
 
     // With the forward ids kept, the way back writes the bytes Godot 4.8 wrote.
     [Theory]

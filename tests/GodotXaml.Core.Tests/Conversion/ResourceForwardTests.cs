@@ -63,7 +63,7 @@ public sealed class ResourceForwardTests
         Assert.Equal(golden, XscnWriter.Write(parsed.Document, Metadata));
     }
 
-    public static TheoryData<string> Resources48 => new("theme_sounds", "mesh_library_category", "visual_shader_group");
+    public static TheoryData<string> Resources48 => new("theme_sounds", "mesh_library_category", "visual_shader_group", "built_in_scene_48");
 
     [Theory]
     [MemberData(nameof(Resources48))]

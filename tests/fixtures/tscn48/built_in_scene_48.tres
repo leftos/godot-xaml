@@ -1,0 +1,25 @@
+[gd_resource type="Resource" format=3]
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_sh4r3"]
+light_mode = 1
+
+[sub_resource type="PackedScene" id="PackedScene_1nn3r"]
+resource_name = "Inner"
+_bundled = {
+"conn_count": 1,
+"conns": PackedInt32Array(2, 0, 11, 10, 2, 0, 0),
+"editable_instances": [],
+"id_paths": [],
+"names": PackedStringArray("Root", "position", "Node2D", "Body", "modulate", "material", "tagged", "Sprite2D", "Timer", "wait_time", "queue_redraw", "timeout"),
+"node_count": 3,
+"node_ids": PackedInt32Array(452879449, 1508272512, 168791341),
+"node_paths": [],
+"nodes": PackedInt32Array(-1, -1, 2, 0, -1, 1, 1, 0, 0, 0, 0, 7, 3, -1, 2, 4, 1, 5, 2, 1, 6, 1, 0, 8, 8, -1, 1, 9, 3, 0),
+"variants": [Vector2(4, 2), Color(1, 0.5, 0.25, 1), SubResource("CanvasItemMaterial_sh4r3"), 2.5],
+"version": 3
+}
+metadata/note = "kept"
+
+[resource]
+metadata/material = SubResource("CanvasItemMaterial_sh4r3")
+metadata/scene = SubResource("PackedScene_1nn3r")

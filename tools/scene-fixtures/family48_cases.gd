@@ -1,6 +1,7 @@
 extends RefCounted
 ## The Godot 4.8 cases, which generate.gd runs with --four-eight: the dynamic property families
-## Godot 4.8 added to classes 4.7 has, and the classes with families that only 4.8 has.
+## Godot 4.8 added to classes 4.7 has, the classes with families that only 4.8 has, the 4.7 cases
+## that 4.8 saves with keys of its own, and a built-in scene.
 ##
 ## Each case is a static function that takes the generator and builds its scene or resource
 ## through the generator's helpers (_root, _add, _save_scene, _save), returning an error or "".
@@ -49,6 +50,10 @@ static func steps(generator) -> Array[Callable]:
 		bone_modifiers_48.bind(generator),
 		visual_shader_group.bind(generator),
 		animation_tree_48.bind(generator),
+		generator.as_four_eight.bind(generator._bone_chain_settings),
+		generator.as_four_eight.bind(generator._two_bone_ik_modifiers),
+		generator.as_four_eight.bind(generator._animation_player_library),
+		built_in_scene_48.bind(generator),
 	]
 
 
@@ -254,6 +259,37 @@ static func animation_tree_48(generator) -> String:
 	for key: String in values:
 		tree.set("parameters/" + key, values[key])
 	return generator._save_scene("animation_tree_48", root)
+
+
+## A Resource whose metadata holds a built-in PackedScene: a Node2D with a Sprite2D Body sharing
+## the CanvasItemMaterial with the holder and its Timer child, the Timer connected persistently to
+## the root, packed with a resource name and a meta of its own. Godot 4.8 saves the packed scene
+## as one _bundled sub-resource.
+static func built_in_scene_48(generator) -> String:
+	var shared := CanvasItemMaterial.new()
+	shared.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+	shared.resource_scene_unique_id = "CanvasItemMaterial_sh4r3"
+	var root: Node2D = generator._root("Node2D")
+	root.position = Vector2(4, 2)
+	var body: Sprite2D = generator._add(root, "Body", "Sprite2D")
+	body.modulate = Color(1, 0.5, 0.25, 1)
+	body.material = shared
+	body.add_to_group("tagged", true)
+	var timer: Timer = generator._add(body, "Timer", "Timer")
+	timer.wait_time = 2.5
+	timer.timeout.connect(root.queue_redraw, CONNECT_PERSIST)
+	var inner := PackedScene.new()
+	var packed_error := inner.pack(root)
+	root.free()
+	if packed_error != OK:
+		return "cannot pack built_in_scene_48 (%s)" % error_string(packed_error)
+	inner.resource_name = "Inner"
+	inner.set_meta("note", "kept")
+	inner.resource_scene_unique_id = "PackedScene_1nn3r"
+	var holder := Resource.new()
+	holder.set_meta("material", shared)
+	holder.set_meta("scene", inner)
+	return generator._save("built_in_scene_48.tres", holder)
 
 
 ## The node with the fixed sub-resource id <class>_<suffix>.

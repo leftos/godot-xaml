@@ -11,7 +11,15 @@ public sealed partial class SceneForwardTests
 {
     private static readonly GodotMetadata Metadata48 = GodotMetadata.LoadBundled("4.8");
 
-    public static TheoryData<string> Scenes48 => new("popup_indeterminate", "bone_modifiers_48", "animation_tree_48");
+    public static TheoryData<string> Scenes48 =>
+        new(
+            "popup_indeterminate",
+            "bone_modifiers_48",
+            "animation_tree_48",
+            "bone_chain_settings_48",
+            "two_bone_ik_modifiers_48",
+            "animation_player_library_48"
+        );
 
     [Theory]
     [MemberData(nameof(Scenes48))]

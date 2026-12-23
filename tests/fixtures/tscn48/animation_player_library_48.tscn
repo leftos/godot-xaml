@@ -1,0 +1,763 @@
+[gd_scene format=3]
+
+[sub_resource type="Animation" id="Animation_7l6ko"]
+markers = [{
+"color": Color(1, 1, 1, 1),
+"name": &"m0",
+"time": 0.0
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"m1",
+"time": 0.25
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"m2",
+"time": 0.5
+}]
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Target:position:x")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.5),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [0.0, 1.0]
+}
+
+[sub_resource type="Animation" id="Animation_rbykj"]
+length = 1.125
+markers = [{
+"color": Color(1, 1, 1, 1),
+"name": &"m0",
+"time": 0.0625
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"m1",
+"time": 0.3125
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"m2",
+"time": 0.5625
+}]
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Target:position:x")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.5),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [1.0, 2.0]
+}
+
+[sub_resource type="Animation" id="Animation_5ae8i"]
+length = 2.25
+markers = [{
+"color": Color(1, 1, 1, 1),
+"name": &"m0",
+"time": 0.625
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"m1",
+"time": 0.875
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"m2",
+"time": 1.125
+}]
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Target:position:x")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.5),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [10.0, 11.0]
+}
+
+[sub_resource type="Animation" id="Animation_42mj1"]
+length = 2.375
+markers = [{
+"color": Color(1, 1, 1, 1),
+"name": &"m0",
+"time": 0.6875
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"m1",
+"time": 0.9375
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"m2",
+"time": 1.1875
+}]
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Target:position:x")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.5),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [11.0, 12.0]
+}
+
+[sub_resource type="Animation" id="Animation_r8gt6"]
+length = 1.25
+markers = [{
+"color": Color(1, 1, 1, 1),
+"name": &"m0",
+"time": 0.125
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"m1",
+"time": 0.375
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"m2",
+"time": 0.625
+}]
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Target:position:x")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.5),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [2.0, 3.0]
+}
+
+[sub_resource type="Animation" id="Animation_7iegm"]
+length = 1.375
+markers = [{
+"color": Color(1, 1, 1, 1),
+"name": &"m0",
+"time": 0.1875
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"m1",
+"time": 0.4375
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"m2",
+"time": 0.6875
+}]
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Target:position:x")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.5),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [3.0, 4.0]
+}
+
+[sub_resource type="Animation" id="Animation_4ns6t"]
+length = 1.5
+markers = [{
+"color": Color(1, 1, 1, 1),
+"name": &"m0",
+"time": 0.25
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"m1",
+"time": 0.5
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"m2",
+"time": 0.75
+}]
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Target:position:x")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.5),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [4.0, 5.0]
+}
+
+[sub_resource type="Animation" id="Animation_dhd0h"]
+length = 1.625
+_compression = {
+"bounds": [AABB(1, 2, 3, 3, 3, 3)],
+"format_version": 1,
+"fps": 120,
+"pages": [{
+"data": PackedByteArray(12, 0, 0, 0, 1, 0, 0, 0, 16, 0, 0, 0, 0, 0, 0, 16, 0, 0, 0, 0, 0, 0, 17, 81, 188, 10, 0, 0),
+"time_offset": 0.0
+}]
+}
+markers = [{
+"color": Color(1, 1, 1, 1),
+"name": &"m0",
+"time": 0.3125
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"m1",
+"time": 0.5625
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"m2",
+"time": 0.8125
+}]
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Target:position:x")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.5),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [5.0, 6.0]
+}
+tracks/1/type = "position_3d"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Target")
+tracks/1/compressed_track = 0
+
+[sub_resource type="Animation" id="Animation_jxiu8"]
+length = 1.75
+markers = [{
+"color": Color(1, 1, 1, 1),
+"name": &"m0",
+"time": 0.375
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"m1",
+"time": 0.625
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"m2",
+"time": 0.875
+}]
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Target:position:x")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.5),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [6.0, 7.0]
+}
+
+[sub_resource type="Animation" id="Animation_j8mki"]
+length = 1.875
+markers = [{
+"color": Color(1, 1, 1, 1),
+"name": &"m0",
+"time": 0.4375
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"m1",
+"time": 0.6875
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"m2",
+"time": 0.9375
+}]
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Target:position:x")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.5),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [7.0, 8.0]
+}
+
+[sub_resource type="Animation" id="Animation_5v4vn"]
+length = 2.0
+markers = [{
+"color": Color(1, 1, 1, 1),
+"name": &"m0",
+"time": 0.5
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"m1",
+"time": 0.75
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"m2",
+"time": 1.0
+}]
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Target:position:x")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.5),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [8.0, 9.0]
+}
+
+[sub_resource type="Animation" id="Animation_vqdnr"]
+length = 2.125
+markers = [{
+"color": Color(1, 1, 1, 1),
+"name": &"m0",
+"time": 0.5625
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"m1",
+"time": 0.8125
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"m2",
+"time": 1.0625
+}]
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Target:position:x")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.5),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [9.0, 10.0]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_uqssn"]
+_data = {
+&"a0": SubResource("Animation_7l6ko"),
+&"a1": SubResource("Animation_rbykj"),
+&"a10": SubResource("Animation_5ae8i"),
+&"a11": SubResource("Animation_42mj1"),
+&"a2": SubResource("Animation_r8gt6"),
+&"a3": SubResource("Animation_7iegm"),
+&"a4": SubResource("Animation_4ns6t"),
+&"a5": SubResource("Animation_dhd0h"),
+&"a6": SubResource("Animation_jxiu8"),
+&"a7": SubResource("Animation_j8mki"),
+&"a8": SubResource("Animation_5v4vn"),
+&"a9": SubResource("Animation_vqdnr")
+}
+
+[sub_resource type="Animation" id="Animation_bo355"]
+length = 3.0
+markers = [{
+"color": Color(1, 1, 1, 1),
+"name": &"m0",
+"time": 0.0
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"m1",
+"time": 0.25
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"m2",
+"time": 0.5
+}]
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Target:position:x")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.5),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [2.0, 3.0]
+}
+
+[sub_resource type="Animation" id="Animation_j1bag"]
+length = 3.125
+markers = [{
+"color": Color(1, 1, 1, 1),
+"name": &"m0",
+"time": 0.0625
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"m1",
+"time": 0.3125
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"m2",
+"time": 0.5625
+}]
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Target:position:x")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.5),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [3.0, 4.0]
+}
+
+[sub_resource type="Animation" id="Animation_w5u4l"]
+length = 4.25
+markers = [{
+"color": Color(1, 1, 1, 1),
+"name": &"m0",
+"time": 0.625
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"m1",
+"time": 0.875
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"m2",
+"time": 1.125
+}]
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Target:position:x")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.5),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [12.0, 13.0]
+}
+
+[sub_resource type="Animation" id="Animation_bcmn1"]
+length = 4.375
+markers = [{
+"color": Color(1, 1, 1, 1),
+"name": &"m0",
+"time": 0.6875
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"m1",
+"time": 0.9375
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"m2",
+"time": 1.1875
+}]
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Target:position:x")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.5),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [13.0, 14.0]
+}
+
+[sub_resource type="Animation" id="Animation_flgwv"]
+length = 3.25
+markers = [{
+"color": Color(1, 1, 1, 1),
+"name": &"m0",
+"time": 0.125
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"m1",
+"time": 0.375
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"m2",
+"time": 0.625
+}]
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Target:position:x")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.5),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [4.0, 5.0]
+}
+
+[sub_resource type="Animation" id="Animation_xl5fq"]
+length = 3.375
+markers = [{
+"color": Color(1, 1, 1, 1),
+"name": &"m0",
+"time": 0.1875
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"m1",
+"time": 0.4375
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"m2",
+"time": 0.6875
+}]
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Target:position:x")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.5),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [5.0, 6.0]
+}
+
+[sub_resource type="Animation" id="Animation_rfyvt"]
+length = 3.5
+markers = [{
+"color": Color(1, 1, 1, 1),
+"name": &"m0",
+"time": 0.25
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"m1",
+"time": 0.5
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"m2",
+"time": 0.75
+}]
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Target:position:x")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.5),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [6.0, 7.0]
+}
+
+[sub_resource type="Animation" id="Animation_qsi5q"]
+length = 3.625
+markers = [{
+"color": Color(1, 1, 1, 1),
+"name": &"m0",
+"time": 0.3125
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"m1",
+"time": 0.5625
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"m2",
+"time": 0.8125
+}]
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Target:position:x")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.5),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [7.0, 8.0]
+}
+
+[sub_resource type="Animation" id="Animation_jgpxo"]
+length = 3.75
+markers = [{
+"color": Color(1, 1, 1, 1),
+"name": &"m0",
+"time": 0.375
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"m1",
+"time": 0.625
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"m2",
+"time": 0.875
+}]
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Target:position:x")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.5),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [8.0, 9.0]
+}
+
+[sub_resource type="Animation" id="Animation_16uhs"]
+length = 3.875
+markers = [{
+"color": Color(1, 1, 1, 1),
+"name": &"m0",
+"time": 0.4375
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"m1",
+"time": 0.6875
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"m2",
+"time": 0.9375
+}]
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Target:position:x")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.5),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [9.0, 10.0]
+}
+
+[sub_resource type="Animation" id="Animation_gncx6"]
+length = 4.0
+markers = [{
+"color": Color(1, 1, 1, 1),
+"name": &"m0",
+"time": 0.5
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"m1",
+"time": 0.75
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"m2",
+"time": 1.0
+}]
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Target:position:x")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.5),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [10.0, 11.0]
+}
+
+[sub_resource type="Animation" id="Animation_gs4ur"]
+length = 4.125
+markers = [{
+"color": Color(1, 1, 1, 1),
+"name": &"m0",
+"time": 0.5625
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"m1",
+"time": 0.8125
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"m2",
+"time": 1.0625
+}]
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Target:position:x")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.5),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [11.0, 12.0]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_4oxb1"]
+_data = {
+&"b0": SubResource("Animation_bo355"),
+&"b1": SubResource("Animation_j1bag"),
+&"b10": SubResource("Animation_w5u4l"),
+&"b11": SubResource("Animation_bcmn1"),
+&"b2": SubResource("Animation_flgwv"),
+&"b3": SubResource("Animation_xl5fq"),
+&"b4": SubResource("Animation_rfyvt"),
+&"b5": SubResource("Animation_qsi5q"),
+&"b6": SubResource("Animation_jgpxo"),
+&"b7": SubResource("Animation_16uhs"),
+&"b8": SubResource("Animation_gncx6"),
+&"b9": SubResource("Animation_gs4ur")
+}
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_p1d44"]
+animation = &"a0"
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_8h4mw"]
+animation = &"a1"
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_h1ind"]
+animation = &"a2"
+
+[sub_resource type="AnimationNodeBlendSpace1D" id="AnimationNodeBlendSpace1D_5p1v4"]
+blend_point_0/node = SubResource("AnimationNodeAnimation_p1d44")
+blend_point_0/pos = -1.0
+blend_point_0/name = &"p0"
+blend_point_1/node = SubResource("AnimationNodeAnimation_8h4mw")
+blend_point_1/pos = 0.0
+blend_point_1/name = &"p1"
+blend_point_2/node = SubResource("AnimationNodeAnimation_h1ind")
+blend_point_2/pos = 1.0
+blend_point_2/name = &"p2"
+
+[node name="Root" type="Node" unique_id=1541220838]
+
+[node name="Player" type="AnimationPlayer" parent="." unique_id=2031999416]
+libraries/ = SubResource("AnimationLibrary_uqssn")
+libraries/extra = SubResource("AnimationLibrary_4oxb1")
+next/a0 = &"extra/b0"
+next/a1 = &"extra/b1"
+next/a10 = &"extra/b10"
+next/a11 = &"extra/b11"
+next/a2 = &"extra/b2"
+next/a3 = &"extra/b3"
+next/a4 = &"extra/b4"
+next/a5 = &"extra/b5"
+next/a6 = &"extra/b6"
+next/a7 = &"extra/b7"
+next/a8 = &"extra/b8"
+next/a9 = &"extra/b9"
+blend_times = [&"a0", &"extra/b1", 0.25, &"a1", &"extra/b2", 0.5, &"a2", &"extra/b3", 0.75, &"a3", &"extra/b4", 1.0]
+
+[node name="Tree" type="AnimationTree" parent="." unique_id=28598333]
+tree_root = SubResource("AnimationNodeBlendSpace1D_5p1v4")
+anim_player = NodePath("../Player")
+parameters/blend_position = 0.375
+parameters/observer = null

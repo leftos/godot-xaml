@@ -17,7 +17,7 @@ $env:GODOT_PATH, then $env:GODOT_BIN.
 Folder the fixtures are written to. Defaults to the repo's tests/fixtures/scenes/ folder, or tests/fixtures/tscn48/ with -FourEight.
 
 .PARAMETER FourEight
-Writes the Godot 4.8 cases (the dynamic property families Godot 4.8 added) instead of the 4.7 ones, to tests/fixtures/tscn48/ unless -OutDir is given.
+Writes the Godot 4.8 cases (family48_cases.gd) instead of the 4.7 ones, to tests/fixtures/tscn48/ unless -OutDir is given.
 
 .EXAMPLE
 pwsh -NoProfile -File tools/scene-fixtures/generate.ps1 -Godot F:/Godot/Godot_console.exe

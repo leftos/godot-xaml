@@ -91,7 +91,7 @@ A 4.8 fixture joins `SceneForwardTests.Scenes48` and its twins `SceneBackTests.F
 
 ## Cases under Godot 4.8
 
-Written to `tests/fixtures/tscn48/` by `-FourEight`, each holding a dynamic property family, or a key of one, that Godot 4.8 added; numbered entry lists run past ten:
+Written to `tests/fixtures/tscn48/` by `-FourEight`; numbered entry lists run past ten. These each hold a dynamic property family, or a key of one, that Godot 4.8 added:
 
 - `theme_sounds.tres`: a Theme of 12 types, each with a sound, a colour and an icon, so the way back must keep `sounds/` in the Theme's one sorted list.
 - `popup_indeterminate.tscn`: a PopupMenu and a MenuButton of 12 items each, some `indeterminate`, so the way back must list that key between `checked` and `id`.
@@ -99,6 +99,16 @@ Written to `tests/fixtures/tscn48/` by `-FourEight`, each holding a dynamic prop
 - `bone_modifiers_48.tscn`: a Skeleton3D of a 12-bone chain with a `skin_scale` per bone, holding a CopyTransformModifier3D and a ConvertTransformModifier3D (`global`), a FABRIK3D of 12 limited joints (`use_rest_for_limitation`) and a BoneSpaceAdjuster3D of 12 settings, so the way back must keep each class's key order and set `setting_size` before the adjuster's settings.
 - `visual_shader_group.tres`: a Resource holding a VisualShaderGroup of 12 input and 12 output ports with nodes at ids 2 to 12 and connections, so the way back must set the ports before the nodes, each node's `node` first and the connections last.
 - `animation_tree_48.tscn`: an AnimationTree on a blend tree that holds a BlendSpace2D, a OneShot, a state machine and a nested blend tree, with stored parameters and 4.8's `observer`, so the way back must list each node's own parameters before its children's and one node's keys in Godot's order.
+
+These are 4.7 cases run again in the 4.8 mode (`as_four_eight` in `generate.gd`, which saves the scene under a `<case>_48` stem), for the keys Godot 4.8 writes in them and 4.7 does not. The other 4.7 cases come out of 4.8 with the same bytes, node `unique_id`s and a built-in scene's `node_ids` aside, except `skeleton_bones` and `physics_bones`, which gain only the `skin_scale` that `bone_modifiers_48` holds:
+
+- `bone_chain_settings_48.tscn`: `bone_chain_settings` with 4.8's `skin_scale` on each bone and `use_rest_for_limitation` on the FABRIK3D's joints.
+- `two_bone_ik_modifiers_48.tscn`: `two_bone_ik_modifiers` with 4.8's `skin_scale` on each bone and `global` on the CopyTransformModifier3D's and ConvertTransformModifier3D's settings.
+- `animation_player_library_48.tscn`: `animation_player_library` with 4.8's `parameters/observer` on the AnimationTree.
+
+This one holds no dynamic property family:
+
+- `built_in_scene_48.tres`: a Resource whose metadata holds a built-in PackedScene, saved as a `_bundled` value with variants, a group and a persistent connection, with a resource name and metadata of its own, and a CanvasItemMaterial that the built-in scene and the holder share.
 
 `godot/compare.ps1` proves these pairs in Godot only under a 4.8 engine (see `docs/DEVELOPMENT.md`, Godot-side harnesses): it then copies each with its golden in `tests/fixtures/converted48/`.
 

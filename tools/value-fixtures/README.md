@@ -1,6 +1,6 @@
 # value-fixtures
 
-Writes `tests/fixtures/values/`: the text Godot 4.7 itself gives values in its text grammar (the right-hand side of `name = value` in `.tscn` and `.tres`). The core's value reader and writer are tested against these files, so the expected bytes come from Godot, never from hand.
+Writes `tests/fixtures/values/`: the text Godot 4.7 itself gives values in its text grammar (the right-hand side of `name = value` in `.tscn` and `.tres`). The core's value reader and writer are tested against these files, so the expected bytes come from Godot, never from hand. Godot 4.8 writes the same bytes, so this one set serves both versions.
 
 ## Run
 

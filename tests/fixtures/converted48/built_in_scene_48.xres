@@ -1,0 +1,14 @@
+<Resource
+    xmlns:x="https://github.com/leftos/godot-xaml/format/1"
+    x:Godot="4.8"
+    Metadata.material="{CanvasItemMaterial1}">
+  <x:Resources>
+    <CanvasItemMaterial x:Key="CanvasItemMaterial1" LightMode="Unshaded" />
+  </x:Resources>
+  <Resource.Metadata.scene>
+    <PackedScene
+        Metadata.note='"kept"'
+        ResourceName="Inner"
+        _Bundled='{&#10;"conn_count": 1,&#10;"conns": PackedInt32Array(2, 0, 11, 10, 2, 0, 0),&#10;"editable_instances": [],&#10;"id_paths": [],&#10;"names": PackedStringArray("Root", "position", "Node2D", "Body", "modulate", "material", "tagged", "Sprite2D", "Timer", "wait_time", "queue_redraw", "timeout"),&#10;"node_count": 3,&#10;"node_ids": PackedInt32Array(452879449, 1508272512, 168791341),&#10;"node_paths": [],&#10;"nodes": PackedInt32Array(-1, -1, 2, 0, -1, 1, 1, 0, 0, 0, 0, 7, 3, -1, 2, 4, 1, 5, 2, 1, 6, 1, 0, 8, 8, -1, 1, 9, 3, 0),&#10;"variants": [Vector2(4, 2), Color(1, 0.5, 0.25, 1), SubResource("CanvasItemMaterial1"), 2.5],&#10;"version": 3&#10;}' />
+  </Resource.Metadata.scene>
+</Resource>
