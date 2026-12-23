@@ -18,6 +18,10 @@ Nothing else is needed: export presets, the export dialog and `--export-release`
 - **The addon's `.cs` files must stay in the export.** Godot registers the loaders from the exported list of script classes, and a loader a filter drops is never registered. If an include or exclude filter in the export preset drops `addons/godot_xaml/`, the export reports that it would drop the loaders and names the filter to fix.
 - **The project needs a solution file** (`.sln` or `.slnx`) that contains its `.csproj`, or the C# step of the export fails ([Getting started](getting-started.md#install-the-addon), step 1).
 
+## After a Godot update
+
+A preset that names a custom export template (`custom_template/debug` or `custom_template/release`) keeps using the old engine's. Godot exports with it without complaint, and the game then does not start, reporting `Pack created with a newer version of the engine`. Rebuild the template for the new version, or clear the path to use the installed export templates. The other steps of a move are in [Upgrading to a new Godot version](upgrading.md).
+
 ## When a file fails to convert
 
 A file that does not load is skipped, and the export logs an error naming it:

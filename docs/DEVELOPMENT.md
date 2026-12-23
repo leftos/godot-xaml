@@ -122,6 +122,12 @@ pwsh -NoProfile -File tools/gate.ps1 run --no-markers --stall 600 --log .tmp/god
 pwsh -NoProfile -File tools/gate.ps1 run --no-markers --stall 900 --log .tmp/test-compare-project.log --slot heavy --timeout 2400 -- pwsh -NoProfile -File godot/test-compare-project.ps1
 ```
 
+To compare across Godot versions:
+
+- Copy the project without `.godot`, `bin` and `obj` before a dump: an import cache from the older engine hides what the newer one changes on import.
+- To pick the engine with `GODOT_PATH`, set it in the calling shell and pass the gate `--local` with its `--reason`; the gate refuses `--env GODOT_PATH=…`.
+- To see what a save writes, a headless editor can open and save every scene from an `EditorPlugin` through `EditorInterface` (`open_scene_from_path`, `save_scene`, `close_scene`), with no hidden desktop.
+
 ### Export proof
 
 `godot/export.ps1` exports each pack preset of `godot/export_presets.cfg` to `.tmp/export/`, then runs `tools/export-probe/`, a GDScript-only project with no addon, against the packs, and prints `EXPORT <id> PASS|FAIL`, `PROBE <id> PASS|FAIL` and `DONE <passed>/<total>`. Godot's headless `--export-pack` exits 0 when an export plugin reports an error, so an `ERROR: godot-xaml:` line is what marks an export as failed.

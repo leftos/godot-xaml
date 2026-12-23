@@ -59,7 +59,7 @@ The format itself is in the [format reference](../format/README.md).
 
 Every `.xscn` and `.xres` the tools write carries an `x:Godot` marker on its root, and godot-xaml 0.4.0 rejects a marked file (`GX0102`). Update the addon, the NuGet package, the command-line tool and the language server together.
 
-To update, raise the package version and replace `addons/godot_xaml/` with the new release's folder. Unzipping over the old folder leaves files with the zip's older timestamps, so import the project again (open it in the editor, or run `godot --headless --path <project> --import`).
+To update, raise the package version, delete `addons/godot_xaml/` and unzip the new release's addon zip in its place, and update the command-line tool with `dotnet tool update GodotXaml.Cli --version <version>` (add `-g` for a global install). Then run `dotnet build`, and after it import the project again (open it in the editor, or run `godot --headless --path <project> --import`). Without the build, the editor keeps running the old addon and says nothing.
 
 To open a `.xscn` from a script or a headless run, pass it with `--scene`: `godot --path <project> --scene res://ui/main_menu.xscn`. A bare `res://ui/main_menu.xscn` on the command line is not taken as a scene, because Godot does that only for `.scn`, `.tscn`, `.escn`, `.res` and `.tres`, and the main scene runs instead.
 
