@@ -29,16 +29,22 @@ internal sealed class InitializedParams;
 /// <param name="ServerInfo">The server's name and version.</param>
 internal sealed record InitializeResult(ServerCapabilities Capabilities, ServerInfo ServerInfo);
 
-/// <summary>What the server does: text synchronisation, whole-document formatting, hover and completion.</summary>
+/// <summary>What the server does: text synchronisation, whole-document formatting, hover, completion, highlight, tag closing and folding.</summary>
 /// <param name="TextDocumentSync">How the client sends a document's text.</param>
 /// <param name="DocumentFormattingProvider">Whether the server formats a whole document.</param>
 /// <param name="HoverProvider">Whether the server answers a hover.</param>
 /// <param name="CompletionProvider">What the server completes on.</param>
+/// <param name="DocumentHighlightProvider">Whether the server highlights a tag's partner.</param>
+/// <param name="DocumentOnTypeFormattingProvider">Which typed characters make the server close a tag.</param>
+/// <param name="FoldingRangeProvider">Whether the server gives folding ranges.</param>
 internal sealed record ServerCapabilities(
     TextDocumentSyncOptions TextDocumentSync,
     bool DocumentFormattingProvider,
     bool HoverProvider,
-    CompletionOptions CompletionProvider
+    CompletionOptions CompletionProvider,
+    bool DocumentHighlightProvider,
+    DocumentOnTypeFormattingOptions DocumentOnTypeFormattingProvider,
+    bool FoldingRangeProvider
 );
 
 /// <summary>How the client sends a document's text.</summary>

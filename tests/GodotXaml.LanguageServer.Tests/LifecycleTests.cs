@@ -14,13 +14,24 @@ public sealed class LifecycleTests
 
         JsonElement capabilities = result.GetProperty("capabilities");
         Assert.Equal(
-            ["textDocumentSync", "documentFormattingProvider", "hoverProvider", "completionProvider"],
+            [
+                "textDocumentSync",
+                "documentFormattingProvider",
+                "hoverProvider",
+                "completionProvider",
+                "documentHighlightProvider",
+                "documentOnTypeFormattingProvider",
+                "foldingRangeProvider",
+            ],
             capabilities.EnumerateObject().Select(p => p.Name)
         );
         Assert.Equal(
             ["<", ":", ".", " ", "\"", ","],
             capabilities.GetProperty("completionProvider").GetProperty("triggerCharacters").EnumerateArray().Select(c => c.GetString())
         );
+        JsonElement onType = capabilities.GetProperty("documentOnTypeFormattingProvider");
+        Assert.Equal(">", onType.GetProperty("firstTriggerCharacter").GetString());
+        Assert.Equal(["/"], onType.GetProperty("moreTriggerCharacter").EnumerateArray().Select(c => c.GetString()));
         JsonElement sync = capabilities.GetProperty("textDocumentSync");
         Assert.Equal(["change", "openClose"], sync.EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal));
         Assert.True(sync.GetProperty("openClose").GetBoolean());

@@ -21,7 +21,7 @@ The design of the VS Code extension (GXAML-15) and the Visual Studio extension (
   A type derived from XML is rejected: VisualStudio.Extensibility allows one base type, so it cannot be expressed, and mapping the files to Visual Studio's XML type most likely never starts the server (microsoft/VSExtensibility#472).
 - **Visual Studio: proof before publishing.** Each step is proven by the VSIX build with warnings as errors, unit tests for its pure code and an agent-driven check of the experimental instance. The owner looks at the extension in Visual Studio before its first Marketplace publish.
 - **Visual Studio: preview pane without an editor.** When no editor is open for the project (a stale or missing discovery file), the pane falls back to a headless-window Godot run, as godot-mcp's `preview_scene` does.
-- **Both: XML editor features.** The files are their own languages, so neither editor's XML support attaches to them. The language server supplies tag auto-close, the matching-tag highlight and folding, once for both editors (GXAML-234).
+- **Both: XML editor features.** The files are their own languages, so neither editor's XML support attaches to them. The language server supplies tag auto-close, the matching-tag highlight and folding, once for both editors (GXAML-234). Tag auto-close is on-type formatting, and VS Code's `editor.formatOnType` is off by default, so the VS Code extension turns it on for `xscn` and `xres`.
 - **VS Code: extension test.** It runs in CI on ubuntu under `xvfb-run`, in a job that builds the linux-x64 server first, and locally through a `run.ps1` verb.
 
 ## Open

@@ -6,6 +6,7 @@
 
 - A capitalised attribute that names no property of its element's class warns with `GX0124`, unless the element has a script that may declare it.
 - The language server completes `{Key}` values in theme-override attributes and shows their docs on hover.
+- The language server closes tags as you type, where the editor sends on-type formatting, highlights a tag's partner and folds elements.
 
 ### Fixed
 

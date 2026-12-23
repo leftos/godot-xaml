@@ -82,7 +82,7 @@ Its commands are in [the CLI reference](../../src/GodotXaml.Cli/README.md).
 
 ## Editor support
 
-The language server gives an editor diagnostics, formatting, hover and completions for `.xscn` and `.xres` files. Download the zip for your platform from [the latest release](https://github.com/leftos/godot-xaml/releases/latest): `godot-xaml-ls-<version>-<rid>.zip`, where `<rid>` is `win-x64`, `win-arm64`, `linux-x64`, `linux-arm64`, `osx-x64` or `osx-arm64`. It holds one native executable and needs no .NET install; it speaks the Language Server Protocol on stdin/stdout, so an editor's LSP client can launch it.
+The language server gives an editor diagnostics, formatting, hover, completions, matching-tag highlight, tag auto-close and folding for `.xscn` and `.xres` files. Download the zip for your platform from [the latest release](https://github.com/leftos/godot-xaml/releases/latest): `godot-xaml-ls-<version>-<rid>.zip`, where `<rid>` is `win-x64`, `win-arm64`, `linux-x64`, `linux-arm64`, `osx-x64` or `osx-arm64`. It holds one native executable and needs no .NET install; it speaks the Language Server Protocol on stdin/stdout, so an editor's LSP client can launch it. Tag auto-close works only when the client sends on-type formatting requests, which in VS Code means turning on `editor.formatOnType`.
 
 The macOS executables are signed and notarised. They cannot be stapled, so a Mac's first launch checks the ticket online ([Limitations](limitations.md)). No Visual Studio or VS Code extension that launches the server exists yet.
 

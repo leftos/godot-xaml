@@ -7,7 +7,8 @@ Launches a language server executable and drives one session over stdio, failing
 .DESCRIPTION
 Starts the executable with stdin, stdout and stderr redirected and speaks LSP's Content-Length framing to it:
 initialize (serverInfo.name is godot-xaml, the version is not unknown, and the capabilities hold hoverProvider,
-completionProvider and documentFormattingProvider), initialized (the server's "started" log must follow), a
+completionProvider, documentFormattingProvider, documentHighlightProvider, documentOnTypeFormattingProvider and
+foldingRangeProvider), initialized (the server's "started" log must follow), a
 $/cancelRequest for an id the server never saw (its id is read as StreamJsonRpc's RequestId, which must not fail),
 textDocument/didOpen of a scene with a Label
 without a Name (a publishDiagnostics with a GX code proves the embedded metadata loaded; its keys must be camelCase:
@@ -171,7 +172,9 @@ try {
         Fail "serverInfo.version is '$version'"
     }
     $capabilities = $init.GetProperty('capabilities')
-    foreach ($capability in 'hoverProvider', 'completionProvider', 'documentFormattingProvider') {
+    $expected = 'hoverProvider', 'completionProvider', 'documentFormattingProvider', 'documentHighlightProvider',
+        'documentOnTypeFormattingProvider', 'foldingRangeProvider'
+    foreach ($capability in $expected) {
         if (-not (Has $capabilities $capability)) {
             Fail "the capabilities have no $capability`: $($capabilities.GetRawText())"
         }

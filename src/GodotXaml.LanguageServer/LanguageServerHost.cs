@@ -50,9 +50,12 @@ internal static class LanguageServerHost
         LanguageServerTarget server = new(
             client,
             publisher,
-            new FormattingHandler(store, projects, client, cache),
-            new HoverHandler(store, projects, cache, seams.LoadDocs),
-            new CompletionHandler(store, projects, cache)
+            new RequestHandlers(
+                new FormattingHandler(store, projects, client, cache),
+                new HoverHandler(store, projects, cache, seams.LoadDocs),
+                new CompletionHandler(store, projects, cache),
+                new ElementFeatures(store)
+            )
         );
 
         // The transport's own warnings and errors (a message it could not read or answer) go to stderr.
@@ -274,16 +277,38 @@ internal partial interface ILanguageServerTarget
     /// <returns>The completions, or null where the server completes nothing.</returns>
     [JsonRpcMethod("textDocument/completion")]
     Task<CompletionList?> CompletionAsync(CompletionParams parameters, CancellationToken cancellation);
+
+    /// <summary>Marks the name at a position and its partner in the element's other tag.</summary>
+    /// <param name="parameters">The document and the position.</param>
+    /// <param name="cancellation">The request's cancellation.</param>
+    /// <returns>The names, or null when the position is on no tag's name.</returns>
+    [JsonRpcMethod("textDocument/documentHighlight")]
+    Task<DocumentHighlight[]?> DocumentHighlightAsync(DocumentHighlightParams parameters, CancellationToken cancellation);
+
+    /// <summary>Closes the tag a typed character ended, or the end tag it started.</summary>
+    /// <param name="parameters">The document, the position just past the character and the character.</param>
+    /// <param name="cancellation">The request's cancellation.</param>
+    /// <returns>One edit that inserts text at the position, or null when there is nothing to close.</returns>
+    [JsonRpcMethod("textDocument/onTypeFormatting")]
+    Task<TextEdit[]?> OnTypeFormattingAsync(DocumentOnTypeFormattingParams parameters, CancellationToken cancellation);
+
+    /// <summary>Gives the lines of each element that can be folded.</summary>
+    /// <param name="parameters">The document.</param>
+    /// <param name="cancellation">The request's cancellation.</param>
+    /// <returns>The ranges, or null for a document not open.</returns>
+    [JsonRpcMethod("textDocument/foldingRange")]
+    Task<FoldingRange[]?> FoldingRangeAsync(FoldingRangeParams parameters, CancellationToken cancellation);
 }
 
+/// <summary>What answers the document requests.</summary>
+/// <param name="Formatting">Formats a document.</param>
+/// <param name="Hover">Describes the name or value at a position.</param>
+/// <param name="Completion">Completes at a position.</param>
+/// <param name="Elements">Answers from a document's tags.</param>
+internal sealed record RequestHandlers(FormattingHandler Formatting, HoverHandler Hover, CompletionHandler Completion, ElementFeatures Elements);
+
 /// <summary>The RPC methods: the lifecycle and its order rules, then the document notifications and requests.</summary>
-internal sealed class LanguageServerTarget(
-    IClientMessages client,
-    DiagnosticsPublisher publisher,
-    FormattingHandler formatting,
-    HoverHandler hover,
-    CompletionHandler completion
-) : ILanguageServerTarget
+internal sealed class LanguageServerTarget(IClientMessages client, DiagnosticsPublisher publisher, RequestHandlers handlers) : ILanguageServerTarget
 {
     // The characters that open a tag, a prefix's name, a property element's name, an attribute, a value and a flags part.
     private static readonly string[] CompletionTriggers = ["<", ":", ".", " ", "\"", ","];
@@ -327,7 +352,10 @@ internal sealed class LanguageServerTarget(
                 new TextDocumentSyncOptions(OpenClose: true, Change: TextDocumentSyncKind.Full),
                 DocumentFormattingProvider: true,
                 HoverProvider: true,
-                CompletionProvider: new CompletionOptions(CompletionTriggers)
+                CompletionProvider: new CompletionOptions(CompletionTriggers),
+                DocumentHighlightProvider: true,
+                DocumentOnTypeFormattingProvider: new DocumentOnTypeFormattingOptions(">", ["/"]),
+                FoldingRangeProvider: true
             ),
             new ServerInfo(LanguageServerHost.ServerName, LanguageServerHost.Version)
         );
@@ -404,7 +432,7 @@ internal sealed class LanguageServerTarget(
         {
             EnsureServing();
         }
-        return formatting.FormatAsync(parameters.TextDocument.Uri, cancellation);
+        return handlers.Formatting.FormatAsync(parameters.TextDocument.Uri, cancellation);
     }
 
     /// <inheritdoc/>
@@ -415,7 +443,7 @@ internal sealed class LanguageServerTarget(
         {
             EnsureServing();
         }
-        return hover.HoverAsync(parameters.TextDocument.Uri, parameters.Position, cancellation);
+        return handlers.Hover.HoverAsync(parameters.TextDocument.Uri, parameters.Position, cancellation);
     }
 
     /// <inheritdoc/>
@@ -426,7 +454,40 @@ internal sealed class LanguageServerTarget(
         {
             EnsureServing();
         }
-        return completion.CompleteAsync(parameters.TextDocument.Uri, parameters.Position, parameters.Context, cancellation);
+        return handlers.Completion.CompleteAsync(parameters.TextDocument.Uri, parameters.Position, parameters.Context, cancellation);
+    }
+
+    /// <inheritdoc/>
+    public Task<DocumentHighlight[]?> DocumentHighlightAsync(DocumentHighlightParams parameters, CancellationToken cancellation)
+    {
+        ArgumentNullException.ThrowIfNull(parameters);
+        lock (gate)
+        {
+            EnsureServing();
+        }
+        return handlers.Elements.HighlightAsync(parameters.TextDocument.Uri, parameters.Position, cancellation);
+    }
+
+    /// <inheritdoc/>
+    public Task<TextEdit[]?> OnTypeFormattingAsync(DocumentOnTypeFormattingParams parameters, CancellationToken cancellation)
+    {
+        ArgumentNullException.ThrowIfNull(parameters);
+        lock (gate)
+        {
+            EnsureServing();
+        }
+        return handlers.Elements.CloseTagAsync(parameters.TextDocument.Uri, parameters.Position, parameters.Ch, cancellation);
+    }
+
+    /// <inheritdoc/>
+    public Task<FoldingRange[]?> FoldingRangeAsync(FoldingRangeParams parameters, CancellationToken cancellation)
+    {
+        ArgumentNullException.ThrowIfNull(parameters);
+        lock (gate)
+        {
+            EnsureServing();
+        }
+        return handlers.Elements.FoldAsync(parameters.TextDocument.Uri, cancellation);
     }
 
     // A notification is dropped before initialize and after shutdown.
