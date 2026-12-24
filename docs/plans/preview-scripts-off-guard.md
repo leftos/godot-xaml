@@ -8,7 +8,9 @@ Also built: the judge over them (`XscnPreviewStrings`), its following of each sh
 
 Also built: the judge of a text resource a string names, which is loaded with no stripped copy (`XscnPreviewStrings.NamedResources`; [`../DECISIONS.md`](../DECISIONS.md), "The preview server": Text resources a string names).
 
-The judge's proof against Godot's recorded loads (GXAML-333) and the guard (GXAML-334) are not built.
+Also built: the judge's proof against the paths Godot asks its loaders for (GXAML-333; [The proof against Godot's loads](#the-proof-against-godots-loads)).
+
+The guard (GXAML-334) is not built.
 
 The engine behaviour is read from source, and [Probes](#probes) records what runs on 4.7.2 and 4.8 showed.
 
@@ -26,7 +28,7 @@ Owner ruling on the release: the judge ships alone in this release (GXAML-331 to
 
 Owner ruling on the order: GXAML-306 and GXAML-307 come first in the next release, right after GXAML-294.
 
-Order of work: GXAML-333, then the guard (GXAML-334). One at a time, since all of them edit the same addon files.
+Order of work: the guard (GXAML-334).
 
 ## Why translation is contained
 
@@ -97,7 +99,22 @@ Unarmed or off the main thread, `_RecognizePath` returns false after one volatil
    Neither scope covers a scene tile, whose nodes are made outside the tree after the build scope has closed. So the strip also writes `auto_translate_mode` Disabled first on every node that may be a `RichTextLabel`, the only class that turns translated text into a load, and drops every other write of that mode.
 
    Accepted: a `TextMesh` is a resource and always translates in the main domain (`primitive_meshes.cpp:3696`), so its text is still looked up while Preview Translation is on. No load follows from it.
-10. In tests, every path the recorder saw was predicted by the judge.
+10. In tests, every path the recorder saw, but those of the texts the load route writes, is one the judge lets load as it is on disk, and a refused document makes Godot ask for none.
+
+## The proof against Godot's loads
+
+`Checks.PreviewProof.cs` puts `RecordingLoader` in front of every loader while a document previews with scripts off, so it notes each load and existence test, with the path as Godot remapped it. `XscnPreviewReferences.JudgedProbe` reports each path that may load as it is on disk: a safe one with the files that may load in its place, an importer's target the judge keeps, and a stripped copy. A script, a refused file and a file only a copy of which may load are never reported, so Godot asking for one fails the check.
+
+The documents are hostile ones (text, visual shaders, references, sidecars and named resources), honest ones, the repo's own scenes and resources, and random ones put together from BBCode and shader code. Each hostile one is also previewed with scripts allowed, where Godot has to ask for the hostile file and run its script, so that a document which shows nothing cannot pass.
+
+`VisualShader::add_node` cleans a parameter's name, so a visual shader input that hides a path in one makes Godot ask for nothing; the inputs used put it where Godot keeps it. Godot 4.8's `ShaderGraph::add_node` cleans none, so there such an input in a `VisualShaderGroup` does load the file, and the judge's rule on parameter names has to stay.
+
+What the proof does not show:
+
+- The checks run headless, so a load that only the editor or a renderer makes is not seen. Two such loads the check asks for itself: a visual shader's code, and a placeholder's scene.
+- A path already in Godot's cache is not asked for. A document whose own files are cached before it previews fails the check; the repo's scenes and resources are not held to that.
+- A query for a file's type, script class or uid does not reach the recorder, nor does a `.remap` or `.import` Godot opens itself, though a `Resource()` value inside one does.
+- The scene `preview_move_layer.tscn` is left out, since freeing it sends Godot into errors without end (GXAML-350).
 
 ## Actors and moments
 

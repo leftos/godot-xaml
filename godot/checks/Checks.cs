@@ -660,6 +660,12 @@ public partial class Checks : Node
             ("C265", APreviewWithScriptsOffPausesEveryNode),
             ("C266", AScriptsOffPreviewPosesASkeleton),
             ("C271", AScriptsOffPreviewMovesNoNodeAroundIt),
+            // With scripts off, every path Godot asks its loaders for while a document previews is one the judge answered for.
+            ("C331", () => Task.FromResult(TheRecorderNotesWhatGodotAsksFor())),
+            ("C332", AHostileTextIsRefusedBeforeGodotAsks),
+            ("C333", AHostileReferenceLoadsNothingUnjudged),
+            ("C334", AnHonestPreviewLoadsOnlyJudgedPaths),
+            ("C335", ARandomPreviewLoadsOnlyJudgedPaths),
         ];
         DeleteFolder(SavesFolder);
         int total = checks.Length + frameChecks.Length + 2;

@@ -223,6 +223,13 @@ internal static partial class XscnPreviewReferences
     internal static Func<string, string, bool?>? ClassProbe { get; set; }
 
     /// <summary>
+    /// A test seam that reports each path that may load as it is on disk: one accepted with every file that may load in its
+    /// place, an importer's target, and a stripped copy. A script, a refused file and a file only a copy of which may load are
+    /// never reported. It decides nothing. Set only by the checks, which put it back.
+    /// </summary>
+    internal static Action<string>? JudgedProbe { get; set; }
+
+    /// <summary>
     /// A test seam in front of the project's class list: each class with its script path and its direct base, or null to
     /// read the class cache. The walk and the exemption run either way. Set only by the checks, which put it back.
     /// </summary>
@@ -932,9 +939,18 @@ internal static partial class XscnPreviewReferences
             return Unsafe($"{source} is imported to {target}, for which Godot may also read {sided}.remap");
         }
 
-        return IsShaderFile(target)
-            ? Unsafe($"{source} is imported to {target}, a shader file, which no importer writes")
-            : ImportedAs(source, target, Classified(target, followRemaps: false));
+        if (IsShaderFile(target))
+        {
+            return Unsafe($"{source} is imported to {target}, a shader file, which no importer writes");
+        }
+
+        PreviewClassification imported = ImportedAs(source, target, Classified(target, followRemaps: false));
+        if (imported.Kind == PreviewReferenceKind.Kept)
+        {
+            JudgedProbe?.Invoke(target);
+        }
+
+        return imported;
     }
 
     // What the source is by what its import target is.

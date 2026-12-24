@@ -562,6 +562,8 @@ The owner's ruling: with scripts off, the preview refuses a shader include or a 
 
 `XscnPreviewStrings.Verdicts` also judges each file an ext_resource or a `Resource()` value keeps, and `XscnPreviewShaderFiles` reads each shader file they or a text reach, so its includes are judged in turn.
 
+The judge is proved against the paths Godot asks for, on 4.7.2 and 4.8: headless checks put a loader that only takes notes in front of the others, and each path noted during a scripts-off preview is one the judge lets load as it is on disk, the load route's own texts aside. What the headless run and Godot's cache leave unseen is listed in the plan ([`plans/preview-scripts-off-guard.md`](plans/preview-scripts-off-guard.md), "The proof against Godot's loads").
+
 The Godot facts it rests on:
 
 - An include's path is simplified, joined to the including file's folder when it is relative, and loaded with no type hint (`process_include`, `servers/rendering/shader_preprocessor.cpp`). BBCode tags load as `RichTextLabel` parses its text (`scene/gui/rich_text_label.cpp`).

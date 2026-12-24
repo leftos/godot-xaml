@@ -480,6 +480,7 @@ internal sealed class XscnPreviewInstances : IDisposable
             ExtResources = [.. document.ExtResources.Select(ext => ext with { Path = XscnLoading.Localized(resPath, ext.Path) })],
         };
         File.WriteAllText(copy, TscnWriter.Write(Judged(localized, resPath)));
+        XscnPreviewReferences.JudgedProbe?.Invoke(copy);
         return copy;
     }
 

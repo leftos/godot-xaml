@@ -135,14 +135,32 @@ internal static partial class XscnPreviewStrings
             foreach ((string safe, long cost) in walk.Costs)
             {
                 known[safe] = new Verdict(Refusal: null, cost) { Nested = walk.Nested };
+                ReportSafe(safe);
             }
 
             return known[path];
         }
 
+        // Tells the checks of a path that may load, and of every file that may load in its place.
+        private void ReportSafe(string path)
+        {
+            if (XscnPreviewReferences.JudgedProbe is { } report)
+            {
+                report(path);
+                foreach (string file in Probed(path).Files)
+                {
+                    report(file);
+                }
+            }
+        }
+
         // What a path's files are by themselves: the first reason among them, or those that are shader files, with the work and
         // the nesting of the text resource among them.
-        private sealed record Probe(string? Refusal, ImmutableArray<PreviewLoadedFile> ShaderFiles, long Cost, int Nested);
+        private sealed record Probe(string? Refusal, ImmutableArray<PreviewLoadedFile> ShaderFiles, long Cost, int Nested)
+        {
+            // Every file Godot may load for the path, none when none of them is on disk.
+            internal ImmutableArray<string> Files { get; init; } = [];
+        }
 
         // A shader file of a walk: how a message names it, its bytes and the paths it asks for.
         private sealed record WalkedFile(string Named, long Length, HashSet<string> Includes);
@@ -304,7 +322,7 @@ internal static partial class XscnPreviewStrings
             {
                 Verdict verdict = FilesVerdict(path, out List<PreviewLoadedFile> files);
                 ImmutableArray<PreviewLoadedFile> shaders = [.. files.Where(file => XscnPreviewReferences.IsShaderFile(file.Path))];
-                probe = new Probe(verdict.Refusal, shaders, verdict.Cost, verdict.Nested);
+                probe = new Probe(verdict.Refusal, shaders, verdict.Cost, verdict.Nested) { Files = [.. files.Select(file => file.Path)] };
                 probes[path] = probe;
             }
 
