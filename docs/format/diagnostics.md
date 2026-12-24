@@ -429,7 +429,13 @@ A referenced `.tres` or `.xres` is stripped the same way, and one that cannot be
 
 A file whose kind the preview cannot prove inert is refused too, with a message naming the path and the reason and ending `; turn on godot_xaml/preview_server/allow_scripts to preview it`.
 
-Such a file is a file with an extension none of Godot's own loaders claims (missing or not, since a project loader script may claim it) or one holding a character outside ASCII, a `.gdextension` native library, a remap with an unsafe target (the message names the target), a `.import` sidecar that names a script or cannot be read safely, and an imported asset that is not a binary resource under `res://.godot/imported/` (`<source> is imported to <target>: …`).
+Such a file is a file with an extension none of Godot's own loaders claims (missing or not, since a project loader script may claim it) or one holding a character outside ASCII, a `.gdextension` native library, a remap with an unsafe target (the message names the target), a `.import` sidecar that names a script or cannot be read safely.
+
+So is an imported asset whose target the preview would not load, such as a binary resource outside `res://.godot/imported/` (`<source> is imported to <target>: …`).
+
+A network or pipe path (as above) is refused by its text before the disk is asked about it: an ext_resource or a `Resource()` value, in the text or a referenced file (a script included), as `<path> is a network or pipe path`. A `.remap` or translation target gives that inside the remap's message, and a `.import` target gives `<source> is imported to <target>, a network or pipe path`.
+
+A `.image` file that could make Godot open a file it names is refused, as `<path> holds …`, or `<source> is imported to <target>: <target> holds …` for an importer's target. The endings are `an SVG drawing with the word image, by which Godot could open a file it names`, `an SVG drawing too large to check` and `an image in a format this tool does not know`.
 
 So is a file for which Godot may read a further `.remap` (`<path> can load <loaded>, for which Godot may also read <file>.remap`, or `<source> is imported to <target>, for which Godot may also read <file>.remap`). So is one whose `.import` sidecar may name no file while the project's root holds `.import` or `.remap` (`<source>'s .import sidecar may name no file, and Godot then reads the project's own <file>`).
 

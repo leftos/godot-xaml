@@ -62,6 +62,11 @@ What godot-xaml does not do, or does differently from a `.tscn`.
   So is a font kept inside the document that has SVG glyphs or is WOFF or WOFF2, and a Godot 3 font that names its file by `font_path`. So are a few rare `.remap` and `.import` sidecar arrangements. Allowing scripts previews these.
 
   A FileDialog shows its default folder, and a MultiplayerSpawner's list of spawnable scenes is left out, with nothing refused.
+- **With scripts off the live preview refuses files on a network share.** A scene, a resource or a `.remap` or `.import` file in your project that names a file on a network share or a pipe is refused with [`GXC0121`](../format/diagnostics.md#gxc0121-instance-not-stripped), a script included, without contacting the share. On Linux and macOS, an absolute path outside the addon's temp folder counts as one.
+
+  Also refused is a `.image` file holding an SVG drawing with the word `image` anywhere or too large to check, or an image in a format other than png, jpg, jpeg, webp, tga, bmp, hdr, exr and svg. Allowing scripts previews these.
+
+  A scene, shader or mesh on a share still loads outside the preview from `.xscn`, but its instances' properties may come in a different order.
 - **With scripts off the live preview refuses some visual shaders that run in the game,** with [`GXC0121`](../format/diagnostics.md#gxc0121-instance-not-stripped). Refused are a double quote in an expression, a title or a description, a comment's included, and so an `#include` inside an Expression node.
 
   In a Global Expression node a double quote stands only on an `#include "path"` line, and the node is refused if it has a port. In a visual shader group that path must be a whole one, such as `res://...`.

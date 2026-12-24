@@ -405,6 +405,17 @@ public partial class Checks : Node
             ("C328", APreviewRefusesAResourceNotNamedByItsOwnPath),
             ("C329", TheStripChangesNothingOfAnAcceptedResource),
             ("C330", APreviewRefusesANamedResourceWithoutWholePaths),
+            // With scripts off, no network path is read before it is refused, and no .image file makes Godot open one.
+            ("C336", APreviewRefusesANetworkPathUnread),
+            ("C337", APreviewRefusesANetworkPathInAReferencedFile),
+            ("C338", APreviewRefusesAUidOfANetworkPath),
+            ("C339", APreviewRefusesASidecarThatNamesANetworkPath),
+            ("C340", AConversionReadsNoNetworkPath),
+            ("C341", APreviewOfTextThatInstancesANetworkPathIsRefused),
+            ("C342", APreviewKeepsAnImageFileThatNamesNoFile),
+            ("C343", APreviewRefusesAnImageFileThatMayNameAFile),
+            ("C344", ANetworkPathIsToldByItsText),
+            ("C345", APreviewRefusesAPathThatClimbsToAShare),
             // The scene format only the 4.8 betas read is refused; a 4.8 marker on a file without it refuses nothing.
             ("C159", AFileInTheBetaSceneFormatIsRefused),
             ("C161", AFourEightMarkedFileWithoutTheConstructsLoadsInAnOlderGodot),

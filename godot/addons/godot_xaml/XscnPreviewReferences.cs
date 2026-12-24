@@ -54,7 +54,10 @@ internal enum PreviewReferenceKind
     /// <summary>A file Godot loads another file in place of, one of which could carry a script.</summary>
     Remapped,
 
-    /// <summary>A <c>.import</c> or <c>.remap</c> sidecar Godot would load a script or an unproven file through.</summary>
+    /// <summary>
+    /// A <c>.import</c> or <c>.remap</c> sidecar Godot would load a script or an unproven file through, or a file refused for
+    /// a reason of its own: a network or pipe path, or an image that could make Godot open a file it names.
+    /// </summary>
     UnsafeSidecar,
 
     /// <summary>A reference declared as a class neither Godot nor the addon's metadata knows, which may be a script.</summary>
@@ -116,6 +119,15 @@ internal static partial class XscnPreviewReferences
 
     // Read this far into a file for its magic and its first tag.
     private const int HeadLength = 4096;
+
+    // The longest .image file with an SVG drawing that is read to judge it.
+    private const ulong MaxDrawingFileLength = 16_777_216;
+
+    // The image formats Godot has a loader for that names no other file (core/io/image_loader.cpp, drivers/png, modules), and
+    // the length of the longest of their names.
+    private static readonly string[] BitmapFormats = ["png", "jpg", "jpeg", "webp", "tga", "bmp", "hdr", "exr"];
+
+    private const uint LongestImageFormat = 4;
 
     // The source formats Godot's scene importers claim (modules/gltf, modules/fbx, editor/import: Collada, OBJ); the editor
     // imports each to a scene whose scripts the import settings choose.
@@ -447,10 +459,10 @@ internal static partial class XscnPreviewReferences
     internal static PreviewReferenceKind ClassifyFile(string path) => Classification(path).Kind;
 
     /// <summary>
-    /// What the preview makes of a file, in this order: its extension where that alone decides (a script, a scene the
-    /// preview copies or refuses, a <c>.gdextension</c>); the files a remap may load in its place; its <c>.import</c>
-    /// sidecar; its content (<c>RSRC</c> or <c>RSCC</c> magic, a text file's first tag); whether one of Godot's own
-    /// loaders claims its extension; and the editor's class, which can only add a refusal.
+    /// What the preview makes of a file, in this order: a network or pipe path, which is refused unasked; its extension where
+    /// that alone decides (a script, a scene the preview copies or refuses, a <c>.gdextension</c>); the files a remap may load
+    /// in its place; its <c>.import</c> sidecar; its content (<c>RSRC</c> or <c>RSCC</c> magic, a text file's first tag);
+    /// whether one of Godot's own loaders claims its extension; and the editor's class, which can only add a refusal.
     /// </summary>
     /// <param name="path">The resolved path.</param>
     /// <returns>The classification.</returns>
@@ -469,6 +481,12 @@ internal static partial class XscnPreviewReferences
 
     private static PreviewClassification Classified(string path, bool followRemaps)
     {
+        // Before anything asks the disk about it, since even asking whether it exists opens it.
+        if (NetworkReason(path) is { } network)
+        {
+            return Unsafe(network);
+        }
+
         // Godot compares extensions with String::nocasecmp_to, whose table folds letters outside ASCII to ASCII ones, U+017F to S
         // and U+0131 to I (core/string/ucaps.h), so one of its own loaders can claim such a file while the comparisons here say none does.
         string extension = path.GetExtension();
@@ -540,7 +558,44 @@ internal static partial class XscnPreviewReferences
             return new PreviewClassification(PreviewReferenceKind.Kept);
         }
 
-        return new PreviewClassification(ByEditorClass(path, ByContent(path, extension) ?? PreviewReferenceKind.Kept));
+        return IsAny(extension, "image") && ImageReason(path) is { } reason
+            ? Unsafe(reason)
+            : new PreviewClassification(ByEditorClass(path, ByContent(path, extension) ?? PreviewReferenceKind.Kept));
+    }
+
+    // Why a .image file could make Godot open a file it names; null when it cannot. ResourceFormatLoaderImage::load
+    // (core/io/image_resource_format.cpp) reads "GDIM", then a string by FileAccess::get_pascal_string, a 32-bit length and
+    // that many bytes, and gives the rest to the image loader that has the string among its extensions, in any letter case. The
+    // SVG one opens the file an image element names. A file that starts otherwise loads nothing.
+    private static string? ImageReason(string path)
+    {
+        using var file = FileAccess.Open(path, FileAccess.ModeFlags.Read);
+        if (file is null || !file.GetBuffer(4).AsSpan().SequenceEqual("GDIM"u8))
+        {
+            return null;
+        }
+
+        uint length = file.Get32();
+        // A length past the end of the file reads fewer bytes than it says.
+        byte[] name = length <= LongestImageFormat ? file.GetBuffer(length) : [];
+        string format = name.Length == length ? Encoding.ASCII.GetString(name) : "";
+        return IsAny(format, BitmapFormats) ? null
+            : IsAny(format, "svg") ? DrawingReason(path, file)
+            : $"{path} holds an image in a format this tool does not know";
+    }
+
+    // Why the SVG drawing in the rest of the file could make Godot open a file it names; null when it cannot.
+    private static string? DrawingReason(string path, FileAccess file)
+    {
+        if (file.GetLength() > MaxDrawingFileLength)
+        {
+            return $"{path} holds an SVG drawing too large to check";
+        }
+
+        string drawing = Encoding.Latin1.GetString(file.GetBuffer((long)(file.GetLength() - file.GetPosition())));
+        return drawing.Contains("image", StringComparison.OrdinalIgnoreCase)
+            ? $"{path} holds an SVG drawing with the word image, by which Godot could open a file it names"
+            : null;
     }
 
     // How restrictive a kind is: any refusal, then a script, then a text file the preview copies, then a kept file.
@@ -699,9 +754,15 @@ internal static partial class XscnPreviewReferences
     // The paths whose .remap sidecar Godot looks for as it loads the path.
     private static List<string> Originals(string path) => [.. TranslationTargets(path), path];
 
-    // What the path's .remap sidecar names, as RemapSidecarPath gives it; neither when it has no sidecar.
+    // What the path's .remap sidecar names, as RemapSidecarPath gives it; neither when it has no sidecar. A network or pipe
+    // path is unsafe with no sidecar looked for.
     private static (string? Path, string? UnsafeReason) SidecarTarget(string path) =>
-        FileAccess.FileExists(path + ".remap") ? RemapSidecarPath(path) : (null, null);
+        NetworkReason(path) is { } network ? (null, network)
+        : FileAccess.FileExists(path + ".remap") ? RemapSidecarPath(path)
+        : (null, null);
+
+    // Why a path that opens a network share or a pipe is unsafe, by its text alone; null for any other.
+    private static string? NetworkReason(string path) => XscnPreviewStrings.IsRemotePath(path) ? $"{path} is a network or pipe path" : null;
 
     private static bool IsSafeInPlaceOf(PreviewReferenceKind target, PreviewReferenceKind original) =>
         target == PreviewReferenceKind.Kept
@@ -919,13 +980,13 @@ internal static partial class XscnPreviewReferences
     // A scene of any kind is an imported scene, a text resource, which the preview cannot strip in place, is refused, and
     // a binary resource is kept only as the importer's output under res://.godot/imported/, a kept file or a script stands, and
     // any other refusal is the target's, carried with it so the message names it. A target with a ".." segment or a '\' is
-    // refused unread, and so is a shader file, which no importer writes and Godot reads as text whatever it starts with.
+    // refused unread, and so is a network or pipe path, and a shader file, which no importer writes and Godot reads as text
+    // whatever it starts with.
     private static PreviewClassification ImportedTarget(string source, string target)
     {
-        // FileAccess::fix_path resolves no ".." (file_access.cpp:254-277), so such a target is not where it says it is.
-        if (target.Contains('\\', StringComparison.Ordinal) || target.Split('/').Contains(".."))
+        if (UnreadTargetReason(target) is { } unread)
         {
-            return Unsafe($"{source} is imported to {target}, a path that leaves Godot's importer folder");
+            return Unsafe($"{source} is imported to {target}, {unread}");
         }
 
         if (FileAccess.FileExists(target + ".import"))
@@ -952,6 +1013,13 @@ internal static partial class XscnPreviewReferences
 
         return imported;
     }
+
+    // Why an importer's target is refused by its text alone, before the disk is asked about it; null for any other.
+    // FileAccess::fix_path resolves no ".." (file_access.cpp:254-277), so a target with one is not where it says it is.
+    private static string? UnreadTargetReason(string target) =>
+        target.Contains('\\', StringComparison.Ordinal) || target.Split('/').Contains("..") ? "a path that leaves Godot's importer folder"
+        : XscnPreviewStrings.IsRemotePath(target) ? "a network or pipe path"
+        : null;
 
     // What the source is by what its import target is.
     private static PreviewClassification ImportedAs(string source, string target, PreviewClassification classification) =>

@@ -262,15 +262,13 @@ internal static partial class XscnPreviewStrings
         private static bool MayHoldCode(string type) =>
             XscnPreviewReferences.Inherits(type, "Script") != false || XscnPreviewReferences.Inherits(type, "PackedScene") != false;
 
-        // What the file of a path is by itself. A network path is not asked about, since that opens it, and is left to
-        // PathRefusal; one past the number a preview may ask about counts as unknown.
+        // What the file of a path is by itself; one past the number a preview may ask about counts as unknown.
         private PreviewReferenceKind KindOf(string resolved)
         {
             if (!kinds.TryGetValue(resolved, out PreviewReferenceKind kind))
             {
-                kind =
-                    IsRemotePath(resolved) ? PreviewReferenceKind.Kept
-                    : verdicts.TryCount(resolved) ? XscnPreviewReferences.ClassificationInPlace(resolved).Kind
+                kind = verdicts.TryCount(resolved)
+                    ? XscnPreviewReferences.ClassificationInPlace(resolved).Kind
                     : PreviewReferenceKind.UnknownExtension;
                 kinds.Add(resolved, kind);
             }

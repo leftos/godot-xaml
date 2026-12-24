@@ -588,7 +588,7 @@ Orchestrator decisions, open to the owner:
 - A shader file that includes itself, straight or through others, is refused, since Godot never compiles one. So is one that is not plain UTF-8 text or holds a 0 byte, one with an `.import` sidecar, and an import target with a shader extension, since Godot imports none.
 - A path is safe when it names nothing: no file, `.import` or `.remap` for any of those. A network or pipe path, or a file that could run code, is refused wherever an include leads to it.
 - A kept file is safe, a shader file only when all its includes reach is safe too, and a text resource only as Text resources a string names accepts it. A script, a scene and every kind the preview refuses elsewhere are refused.
-- A network share or a pipe is refused by the path's text, before any call that could open it: `//`, `pipe:`, or an absolute path whose first part is a bare word. The addon's own temp folder, which can be `/tmp/…`, is exempt from the last. A path is checked both as it is and simplified, each with `\` turned into `/`.
+- A network share or a pipe is refused by the path's text, before any call that could open it: `//`, `pipe:`, or an absolute path whose first part is a bare word. The addon's own temp folder, which can be `/tmp/…`, is exempt from the last. The path as written and the one Godot has already simplified are each checked as `fix_path` would open them: with `\` turned into `/`, absolute or not before it is simplified, since that can take out the `:/` that made it absolute. On Linux and macOS this counts an absolute path outside the temp folder as such a path, which is accepted.
 - A path too long to check is refused: an absolute one, or one with a `.` or `..` segment, past a limit on its slashes, and a text past the finders' own limits. So is a path Godot's C# API would change: one starting with U+FEFF or U+FFFE, or holding U+0000 or a lone surrogate.
 
   An ext_resource, placeholder or `Resource()` path past 4,096 characters refuses the document before Godot is asked about it. A path a text or a shader file names is asked about whatever its length, up to 32,767 characters; a longer one names no file any system opens.
@@ -679,9 +679,18 @@ Every ext_resource, in the text and in each stripped copy, is classified by the 
 - An extension none of Godot's own loaders claims, missing file or not: refused, since a loader a script registers by itself may claim it (a project that declares a loader class is refused whole, below). Godot's own loaders are the text and binary resource loaders, the importer through a `.import` sidecar and the addon's `.xscn` and `.xres` loaders. Such a file is called own-claimed. `.stex` is one only on Godot 4.8 or newer, by the running engine's version, since 4.7 has no loader for it.
 
   An extension holding a character outside ASCII is unclaimed, since Godot can fold it to one a loader claims.
+- A `.image` file that starts with `GDIM`: judged by the image format its header names (below).
 - Anything else is kept. A kept shader file's includes are judged too (Text that names a file, above).
 
-The order of classification for a file is: the extension fast path (script, scene, `.gdextension`); remaps; the `.import` sidecar; the content head; then the editor's class and the declared type, which only add refusals.
+A network or pipe path (Text that names a file, above) is refused by its text before the disk is asked about it, wherever a document or a project file names it: an ext_resource, a `Resource()` value, a `.remap` or translation target, a `.import` target. A script on a share is refused too, not removed (orchestrator decisions, open to the owner).
+
+The conversion of `.xscn` text, which runs before the preview judges anything, does not read a scene, shader or mesh by such a path (`GodotSceneFiles`). This holds in any load, not only a preview's, at the cost of the order of an instance's properties.
+
+The order of classification for a file is: a network or pipe path; the extension fast path (script, scene, `.gdextension`); remaps; the `.import` sidecar; the content head, or a `.image` file's header; then the editor's class and the declared type, which only add refusals.
+
+Godot's `.image` loader reads `GDIM` and a format name, and gives the rest to the image loader of that name, in any letter case (`core/io/image_resource_format.cpp`). The SVG one opens the file an `image` element names (Files a property opens, above).
+
+So a bitmap format (png, jpg, jpeg, webp, tga, bmp, hdr, exr) is kept; an SVG drawing is refused when it holds `image` in any letter case or the file is longer than 16,777,216 bytes; and any other format, or a name the file is too short to hold, is refused. A file that does not start with `GDIM` loads nothing and stays kept (orchestrator decisions, open to the owner).
 
 The content head is the first bytes: `RSRC` or `RSCC` magic means a binary resource whatever the extension, and a text file whose first tag is `[gd_scene` is a text scene even in a `.tres`. "Is it a Script, a PackedScene or a GDExtension" asks ClassDB first, then the bundled metadata; a type neither knows is refused.
 
@@ -691,7 +700,7 @@ With verbose output on, `ResourceLoader::_load` prints what `_path_remap` makes 
 
 So a file loaded in a path's place, through a `.remap`, a translation or an importer, is refused when such a further `.remap` exists, whether or not verbose output is on (an orchestrator decision, the fact read from source).
 
-An imported asset stays allowed only as a non-scene binary resource that a `.import` sidecar names inside `res://.godot/imported/`.
+An imported binary resource stays allowed only as a non-scene one that a `.import` sidecar names inside `res://.godot/imported/`. An importer's `.image` target is judged as any `.image` file is.
 
 A `.import` with no plain `path` key can leave the importer with an empty path (`core/io/resource_importer.cpp`, read from source). The importer then loads what a file `.import` in the project's root names, and with verbose output on `_path_remap` parses the file `.remap` there.
 

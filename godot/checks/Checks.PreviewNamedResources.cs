@@ -42,7 +42,7 @@ public partial class Checks
                     WriteRemap(missing, NamedShare);
                     string shared = PlaceholderRefusedWith(
                         missing,
-                        $"{missing} can load {NamedShare}, for which Godot may also read {NamedShare}.remap; {AllowScriptsHint}"
+                        $"{missing} is remapped to {NamedShare}, which could carry a script: {NamedShare} {StrIsRemote}"
                     );
                     WriteRemap(missing, NamedShader);
                     string included = PlaceholderRefusedWith(missing, ShaIncludes($"{NamedShader}, loaded in place of {missing}", ShaScriptWhy));

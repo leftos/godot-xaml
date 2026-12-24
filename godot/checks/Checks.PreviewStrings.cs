@@ -340,6 +340,7 @@ public partial class Checks
             "/pipe/x",
             "UNC/host/x:/y.gd",
             @"foo bar\..\UNC\host\share\x:/y.tres",
+            NetworkClimbing,
         ];
         (string What, string Asked, string Named)[] includes =
         [

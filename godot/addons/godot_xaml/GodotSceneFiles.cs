@@ -10,7 +10,8 @@ namespace GodotXaml.Addon;
 /// names the file before the path, as Godot's text loader resolves an ext_resource (resource_format_text.cpp:491-496).
 /// It reads the text with <c>FileAccess</c>, whose open error is per thread (core/io/file_access.h:146) and which is
 /// silent on a missing file when asked for the error (file_access.cpp:922-927), so loader threads can read at once; it
-/// never asks <c>ResourceLoader</c>, which could load the scene again.
+/// never asks <c>ResourceLoader</c>, which could load the scene again. A network or pipe path is not read, since the text is
+/// converted before a preview judges what it names: the order such a file would give falls back.
 /// </summary>
 internal sealed class GodotSceneFiles : ISceneFiles
 {
@@ -21,6 +22,11 @@ internal sealed class GodotSceneFiles : ISceneFiles
     public SceneFile? Read(string referrer, string reference, string? uid)
     {
         string path = PathOfUid(uid) ?? XscnLoading.Localized(referrer, reference);
+        if (XscnPreviewStrings.IsRemotePath(path))
+        {
+            return null;
+        }
+
         string text = FileAccess.GetFileAsString(path);
         return FileAccess.GetOpenError() == Error.Ok ? new SceneFile(path, text) : null;
     }

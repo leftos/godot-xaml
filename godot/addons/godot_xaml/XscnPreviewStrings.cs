@@ -148,13 +148,11 @@ internal static partial class XscnPreviewStrings
     /// <returns>The reason, or null for any other path.</returns>
     internal static string? RemoteRefusal(string path, string named)
     {
-        // Godot simplifies the path before it opens it, and Windows gets it with its backslashes turned and then simplified
-        // (FileAccessWindows::fix_path). simplify_path leaves ".." and backslashes alone before a ":/", so a ".." after a drive
-        // can climb out of it in the slashed path and not in the simplified one: both are judged, as they are and in that form.
-        string[] slashed = [path.Replace('\\', '/'), path.SimplifyPath().Replace('\\', '/')];
-        return slashed.Any(form => IsRemote(form) || IsRemote(form.SimplifyPath()))
-            ? $"{named} is a network or pipe path; {XscnPreviewInstances.AllowScriptsHint}"
-            : null;
+        // Godot opens the path as it is written or simplifies it first, and FileAccessWindows::fix_path turns the backslashes of
+        // the one it is given. simplify_path leaves ".." and backslashes alone before a ":/", so a ".." after a drive can climb
+        // out of it in the one and not in the other: the two are judged as fix_path would each.
+        string[] opened = [path.Replace('\\', '/'), path.SimplifyPath().Replace('\\', '/')];
+        return opened.Any(OpensRemote) ? $"{named} is a network or pipe path; {XscnPreviewInstances.AllowScriptsHint}" : null;
     }
 
     /// <summary>Whether a path opens a network share or a pipe, so that even asking whether it exists would.</summary>
@@ -162,18 +160,26 @@ internal static partial class XscnPreviewStrings
     /// <returns>True for a path to refuse unasked.</returns>
     internal static bool IsRemotePath(string path) => RemoteRefusal(path, path) is not null;
 
-    private static bool IsRemote(string slashed) =>
-        slashed.StartsWith("//", StringComparison.Ordinal)
-        || slashed.StartsWith("pipe:", StringComparison.OrdinalIgnoreCase)
-        || IsDevicePath(slashed);
+    // Whether fix_path makes a share or a pipe of the path it is given, its backslashes turned. It asks whether the path is
+    // absolute, and so is joined to no folder, before it simplifies it, which can take out the ":/" that made it absolute, as in
+    // "!/a:/../../UNC/host/share/x".
+    private static bool OpensRemote(string slashed)
+    {
+        string simplified = slashed.SimplifyPath();
+        return IsRemote(slashed)
+            || IsRemote(simplified)
+            || (XscnPreviewReferences.IsAbsolutePath(slashed) && (IsDevicePath(slashed) || IsDevicePath(simplified)));
+    }
 
-    // Whether an absolute path starts with a bare word and no drive or scheme. On Windows Godot puts \\?\ before it
+    private static bool IsRemote(string slashed) =>
+        slashed.StartsWith("//", StringComparison.Ordinal) || slashed.StartsWith("pipe:", StringComparison.OrdinalIgnoreCase);
+
+    // Whether a form of an absolute path starts with a bare word and no drive or scheme. On Windows Godot puts \\?\ before it
     // (FileAccessWindows::fix_path, drivers/windows/file_access_windows.cpp), which makes the word a device: UNC opens a
-    // share, pipe a pipe. The addon's own temp folder is such a path on other systems, and the addon chose it.
+    // share, pipe a pipe. The addon's own temp folder is such a path on other systems, and the addon chose it; a path that
+    // starts with that folder and climbs out of it does not lie in it.
     private static bool IsDevicePath(string slashed) =>
-        XscnPreviewReferences.IsAbsolutePath(slashed)
-        && BareFirstSegment().IsMatch(slashed)
-        && !slashed.StartsWith(AddonTempFolder.Get().TrimEnd('/') + "/", StringComparison.Ordinal);
+        BareFirstSegment().IsMatch(slashed) && !slashed.SimplifyPath().StartsWith(AddonTempFolder.Get().TrimEnd('/') + "/", StringComparison.Ordinal);
 
     [GeneratedRegex("^/?[A-Za-z0-9_{}?.-]+/")]
     private static partial Regex BareFirstSegment();
