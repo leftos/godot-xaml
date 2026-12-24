@@ -551,35 +551,53 @@ What the rule needs beside it:
 - A node name that a path reads as something else (empty, `.`, `..`, a leading `%`, or holding `/` or `:`) is refused with GXC0121, in text and in a `_bundled`: Godot puts names unchecked into paths it makes itself (`BoneAttachment3D::_update_external_skeleton_cache`, `scene/3d/bone_attachment_3d.cpp`). The editor saves no such name.
 - A file root's empty name is allowed, since `PackedScene.pack` with `ResourceSaver.save` writes one for a root that was never named, and nothing makes a path through it.
 
-**Text that names a file.** A shader's code makes Godot load each file it `#include`s, and BBCode each file an `[img]`, `[font]` or `[dropcap]` names, as the property is set, so a script among them runs.
+**Text that names a file.** A shader's code makes Godot load each file it `#include`s, and BBCode each file an `[img]`, `[font]` or `[dropcap]` names, as the property is set, so a script among them runs. A shader file (`.gdshader` or `.gdshaderinc`) does the same with its own includes, however the document names it.
 
 The owner's ruling: with scripts off, the preview refuses a shader include or a BBCode path that names a file that could run code, with GXC0121 naming the path. Another: this release closes both with the judge of the text alone, and the guard over Godot's loads comes after it. Allowing scripts lifts the refusal. `XscnPreviewStrings` judges, called by `XscnPreviewInstances.Judged` for the document and each scene and text resource file it copies, before anything is stripped.
+
+`XscnPreviewStrings.Verdicts` also judges each file an ext_resource or a `Resource()` value keeps, and `XscnPreviewShaderFiles` reads each shader file they or a text reach, so its includes are judged in turn.
 
 The Godot facts it rests on:
 
 - An include's path is simplified, joined to the including file's folder when it is relative, and loaded with no type hint (`process_include`, `servers/rendering/shader_preprocessor.cpp`). BBCode tags load as `RichTextLabel` parses its text (`scene/gui/rich_text_label.cpp`).
 - A relative include starts in the addon's temp folder for a sub-resource's shader, in `res://` for a `[resource]`'s, and in the document's folder for a shader set again after the load, as measured on 4.7.2 and 4.8.0. The text loader gives a sub-resource the path `<file>::<id>` before it sets its code (`scene/resources/resource_format_text.cpp`), so an id could choose the folder.
+- Godot loads an include before it looks at how deep the include is (`servers/rendering/shader_preprocessor.cpp`), so its depth limit bounds no load. An include that fails to preprocess drops the files it included (`ShaderInclude::set_code`, `scene/resources/shader_include.cpp`), so its includer loads them again, and each link of a failing chain doubles the work.
+- A shader file's text is decoded by `String::append_utf8` (`core/string/ustring.cpp`), which drops one leading byte order mark and ends the text at a 0 byte.
+- Godot simplifies a path before it loads it (`ResourceLoader::_validate_local_path`, `core/io/resource_loader.cpp`). A `uid://` text it reads no id in it loads as a path, simplified and read as a uid again, so it can reach another file or a `.remap` in the working directory.
+- `ResourceLoader::exists`, which an include calls first, makes a uid nothing registers an empty path and reads a `.remap` sidecar of that.
+- Godot picks a loader by `String::nocasecmp_to`, whose table folds some letters outside ASCII to ASCII ones, U+017F to S and U+0131 to I (`core/string/ucaps.h`).
 - `ProjectSettings::localize_path` calls itself once per segment of a path and simplifies the whole path each time.
 - On Windows Godot puts `\\?\` before an absolute path with no drive (`FileAccessWindows::fix_path`, `drivers/windows/file_access_windows.cpp`), so a first part such as `UNC` or `pipe` opens a share or a pipe.
 
 Orchestrator decisions, open to the owner:
 
 - Every property value at any depth, every property name and every node name is read by both finders, whatever the class, the property or `bbcode_enabled`. The ids, uids and paths of resource references are judged as references, not as text.
+- A path is judged in the form Godot loads: simplified, then a registered uid's file. A document whose ext_resource or `Resource()` value names a `uid://` path Godot reads no id in is refused whole; a uid beside a path is left to the path.
+- In text and in a shader file's includes, a `uid://` Godot reads no id in is refused, and a uid nothing registers or an empty BBCode path is judged as `res://`, which is safe unless a `.remap` or `.import` sidecar stands for it.
 - On `text`, `bbcode_text` and `code`, on any class and in each node of a `_bundled`, a value Godot would join or print into text is refused: a container, a NodePath, a resource reference. A resource's text starts with its `resource_name`, so no single string shows what results. Strings, null and fixed-size values stay.
 - A relative include is judged against those folders and no others, which is complete only because a sub-resource id holding `/`, `\` or `:` is refused, on every document judged. Godot writes no such id.
 - Every file Godot may load for a path (each translation target, the path, and each one's `.remap` target) is judged by itself, since no stripped copy stands in for a file a text names. A path with `::` is judged as the file before it too.
-- A path is safe when it names nothing: no file, `.import` or `.remap` for any of those. A uid nothing registers loads nothing.
-- A kept file is safe, except a `.gdshader` or `.gdshaderinc`, whose own includes are not read. A script, a scene, any text resource (clean or not) and every kind the preview refuses elsewhere are refused.
-- A network share or a pipe is refused by the path's text, before any call that could open it: `//`, `pipe:`, or an absolute path whose first part is a bare word. The addon's own temp folder, which can be `/tmp/…`, is exempt from the last.
+- A relative include of a shader file is judged against the folder of the file opened and the folder of the path asked for, which differ once a remap is involved. An include of a `.gdshader` is followed like one of a `.gdshaderinc`.
+- A shader file that includes itself, straight or through others, is refused, since Godot never compiles one. So is one that is not plain UTF-8 text or holds a 0 byte, one with an `.import` sidecar, and an import target with a shader extension, since Godot imports none.
+- A path is safe when it names nothing: no file, `.import` or `.remap` for any of those. A network or pipe path, or a file that could run code, is refused wherever an include leads to it.
+- A kept file is safe, a shader file only when all its includes reach is safe too. A script, a scene, any text resource (clean or not) and every kind the preview refuses elsewhere are refused.
+- A network share or a pipe is refused by the path's text, before any call that could open it: `//`, `pipe:`, or an absolute path whose first part is a bare word. The addon's own temp folder, which can be `/tmp/…`, is exempt from the last. A path is checked both as it is and simplified, each with `\` turned into `/`.
 - A path too long to check is refused: an absolute one, or one with a `.` or `..` segment, past a limit on its slashes, and a text past the finders' own limits. So is a path Godot's C# API would change: one starting with U+FEFF or U+FFFE, or holding U+0000 or a lone surrogate.
 
-A `VisualShader`'s strings are read like any other text: the core's rule for them (`GodotVisualShaderStrings`), which covers what Godot joins before it strips comments, is not applied (GXAML-332). The guard is not built (GXAML-334; [`plans/preview-scripts-off-guard.md`](plans/preview-scripts-off-guard.md)).
+  An ext_resource, placeholder or `Resource()` path past 4,096 characters refuses the document before Godot is asked about it. A path a text or a shader file names is asked about whatever its length, up to 32,767 characters; a longer one names no file any system opens.
+- One preview reads at most 256 shader files and 16,777,216 bytes of them, and asks about at most 65,536 distinct paths.
+- The cost of a shader file is its bytes, plus 4,096, plus twice the costs of the files it includes. One past 67,108,864, or a preview whose loads pass it together, is refused. A file an ext_resource or a `Resource()` value names counts once, since Godot caches it; a text counts each place that holds it.
+- These limits bound the judge and the reloading of an include graph. They do not promise that a hostile file cannot slow or crash the editor (GXAML-346).
+
+A clean text resource a string names is still refused (GXAML-343), and the files Godot opens outside BBCode and includes are not judged (GXAML-347).
+
+A `VisualShader`'s strings are read like any other text: the core's rule for them (`GodotVisualShaderStrings`), which covers what Godot joins before it strips comments, is not applied (GXAML-342). The guard is not built (GXAML-334; [`plans/preview-scripts-off-guard.md`](plans/preview-scripts-off-guard.md)).
 
 The allowing setting is `godot_xaml/preview_server/allow_scripts`. With scripts off, the strip covers the text's own scripts, every scene and text resource file the text or its files reference at any depth, and the script types of typed containers, and leaves no connection, no animation that plays, no translating RichTextLabel and no NodePath that leaves its scene. A file a text names is judged, not stripped (Text that names a file, above).
 
 A socket that hands text to an in-editor instantiate would otherwise run any `[Tool]` script class of the project, with the text choosing which and with which properties (a C# class without `[Tool]` is a placeholder in the editor; `modules/mono/csharp_script.h`, `is_tool`).
 
-Every ext_resource, in the text and in each stripped copy, is classified by the file it resolves to, not by its type, which is the converter's guess (`XscnPreviewReferences`). The file is the one a registered uid names (the text sets uids through `x:Uids`), else the path, a `uid://` path resolved. Extensions compare in any letter case, as Godot picks a loader.
+Every ext_resource, in the text and in each stripped copy, is classified by the file it resolves to, not by its type, which is the converter's guess (`XscnPreviewReferences`). The file is the one a registered uid names (the text sets uids through `x:Uids`), else the path, a `uid://` path resolved, in the simplified form Godot loads. Extensions compare in any letter case, as Godot picks a loader.
 
 - A script: an extension only a script loader claims (a fixed table: `gd` and `gdc` for GDScript's loader, `cs` for the C# loader; `ResourceLoader.get_recognized_extensions_for_type` is never asked, since it runs `_get_recognized_extensions` of every registered loader, a project's included), or a file whose class, from the editor's filesystem, is a `Script`. It is removed and every reference to it made null, as a `Script`-typed ext_resource always is.
 - A text scene (`tscn`, `xscn`): loaded from a stripped copy.
@@ -594,7 +612,9 @@ Every ext_resource, in the text and in each stripped copy, is classified by the 
   The owner's ruling: "With scripts off, a project-authored binary resource the previewed text reaches … is refused with GXC0121 naming the file … Turning on `godot_xaml/preview_server/allow_scripts` previews it. Imported assets are unaffected." An imported binary resource under `res://.godot/imported/` is the exception the ruling names; one anywhere else is a project binary resource.
 - A `.gdextension` file: refused as a native library.
 - An extension none of Godot's own loaders claims, missing file or not: refused, since a loader a script registers by itself may claim it (a project that declares a loader class is refused whole, below). Godot's own loaders are the text and binary resource loaders, the importer through a `.import` sidecar and the addon's `.xscn` and `.xres` loaders. Such a file is called own-claimed. `.stex` is one only on Godot 4.8 or newer, by the running engine's version, since 4.7 has no loader for it.
-- Anything else is kept.
+
+  An extension holding a character outside ASCII is unclaimed, since Godot can fold it to one a loader claims.
+- Anything else is kept. A kept shader file's includes are judged too (Text that names a file, above).
 
 The order of classification for a file is: the extension fast path (script, scene, `.gdextension`); remaps; the `.import` sidecar; the content head; then the editor's class and the declared type, which only add refusals.
 
@@ -604,9 +624,11 @@ A remapped reference is followed. Every file Godot could load in its place is cl
 
 An imported asset stays allowed only as a non-scene binary resource that a `.import` sidecar names inside `res://.godot/imported/`.
 
-An import target with its own `.import` (a chain) is refused, as is one holding `..` or `\`; a target that is a scene becomes an imported scene (refused), a text resource is refused, and a binary resource anywhere but `res://.godot/imported/` is refused like a project binary resource. Another refusal of a target is reported as "<source> is imported to <target>: <the target's own refusal>".
+An import target with its own `.import` (a chain) is refused, as is one holding `..` or `\` and one with a shader extension; a target that is a scene becomes an imported scene (refused), a text resource is refused, and a binary resource anywhere but `res://.godot/imported/` is refused like a project binary resource. Another refusal of a target is reported as "<source> is imported to <target>: <the target's own refusal>".
 
 An own-claimed file that also has a `.import` gets both views, the importer's and its own, and the more restrictive wins (refusal, then script, then text scene or resource, then kept; the importer's view on a tie). A `.import` beside an own-claimed file that names no type has its path targets classified. A file nothing of Godot's own claims, with a `.import`, gets the importer's view only, and is refused as unknown when the sidecar names no type.
+
+A shader file with a `.import` is refused whatever the importer's view says.
 
 Sidecars (`.import`, `.remap`) are read by a tokenizer that follows Godot's `get_token` and `parse_tag_assign_eof` (`core/variant/variant_parser.cpp`), never by ConfigFile. Keys are built as Godot builds them (whitespace inside dropped, quoted keys, several assignments on a line, `[ remap]` the same as `[remap]`).
 

@@ -6,7 +6,8 @@ namespace GodotXaml.Core.LoadPaths;
 /// The paths BBCode text could ask Godot's ResourceLoader for: the text after every <c>]</c> up to the next <c>[</c>,
 /// and every tag value after an <c>=</c> up to a space or <c>]</c> outside quotes, unquoted as Godot unquotes it
 /// (4.7.2 scene/gui/rich_text_label.cpp:5540, 5463-5497, 5590, 6239-6244; 4.8 scene/gui/rich_text_label.cpp:5691,
-/// 5614-5648, 5741, 6394-6399; core/string/ustring.cpp:5609-5615 in 4.7.2, :5624-5630 in 4.8).
+/// 5614-5648, 5741, 6394-6399; core/string/ustring.cpp:5609-5615 in 4.7.2, :5624-5630 in 4.8). An empty one is a path like
+/// any other: Godot asks for it, as <c>res://</c>.
 /// </summary>
 public static class GodotBbcodePaths
 {
@@ -17,7 +18,8 @@ public static class GodotBbcodePaths
     /// </summary>
     /// <param name="text">The BBCode text, which may be incomplete.</param>
     /// <param name="candidates">
-    /// The distinct candidate paths, in the order first found; empty when no text follows a ']' or an '='.
+    /// The distinct candidate paths, in the order first found, the empty one among them when nothing follows a ']' or an '=';
+    /// none when the text has neither character.
     /// </param>
     /// <returns>
     /// True for every text whose candidates hold at most 16,777,216 UTF-16 units in all. False, with an empty array
@@ -155,7 +157,7 @@ public static class GodotBbcodePaths
     // past it, and the check runs before the candidate is added or counted.
     private static bool Add(ImmutableArray<string>.Builder found, HashSet<string> seen, string candidate, ref int units)
     {
-        if (candidate.Length == 0 || !seen.Add(candidate))
+        if (!seen.Add(candidate))
         {
             return true;
         }

@@ -15,7 +15,10 @@ namespace GodotXaml.Addon;
 /// <summary>What a preview with scripts off makes of a file the text references.</summary>
 internal enum PreviewReferenceKind
 {
-    /// <summary>Loaded as it is: a file one of Godot's own loaders claims, shown to hold no script, scene or native library.</summary>
+    /// <summary>
+    /// Loaded as it is: a file one of Godot's own loaders claims, shown to hold no script, scene or native library. A shader
+    /// file's includes are judged apart (<see cref="XscnPreviewStrings.Verdicts"/>).
+    /// </summary>
     Kept,
 
     /// <summary>A script, removed with every reference to it.</summary>
@@ -327,32 +330,36 @@ internal static partial class XscnPreviewReferences
         (className is nameof(XscnFormatLoader) or nameof(XresFormatLoader)) && XscnFormatLoader.LoaderScripts.Contains(path);
 
     /// <summary>
-    /// The path the text loader loads an ext_resource from: its registered uid's, else its path, a uid:// path resolved. A
-    /// uid wins over the path when it is registered (resource_format_text.cpp:491-507).
+    /// The path the text loader loads an ext_resource from: its registered uid's, else its path, as <see cref="LoaderPath"/>
+    /// gives it, a uid:// path nothing registers as it is. A uid wins over the path when it is registered
+    /// (resource_format_text.cpp:491-507).
     /// </summary>
     /// <param name="ext">The ext_resource, its path a resource path.</param>
     /// <returns>The resolved path.</returns>
     internal static string ResolvedPath(TscnExtResource ext)
     {
-        if (ext.Uid is { } uid && RegisteredPath(uid) is { } byUid)
-        {
-            return byUid;
-        }
-
-        return ext.Path.StartsWith(UidScheme, StringComparison.Ordinal) ? RegisteredPath(ext.Path) ?? ext.Path : ext.Path;
+        string asked = ext.Uid is { } uid && RegisteredPath(uid) is { } byUid ? byUid : ext.Path;
+        return LoaderPath(asked) ?? asked;
     }
 
     /// <summary>
-    /// The path Godot loads an instance placeholder's scene from (<c>ResourceLoader::_validate_local_path</c>,
-    /// resource_loader.cpp): a <c>uid://</c> text's registered path; a path with no scheme made a resource path, never one
-    /// against the including file; anything else localized, which simplifies it.
+    /// The path Godot loads a file from when it is asked for the path (<c>ResourceLoader::_validate_local_path</c>,
+    /// resource_loader.cpp), as every load does, an instance placeholder's scene too: a <c>uid://</c> text's registered
+    /// path; a path with no scheme made a resource path, never one against the including file; anything else localized, which
+    /// simplifies it.
     /// </summary>
-    /// <param name="placeholder">The node's <c>instance_placeholder</c> text, as the file writes it.</param>
-    /// <returns>The resolved path, or null for an unregistered uid, which loads nothing.</returns>
-    internal static string? PlaceholderPath(string placeholder) =>
-        placeholder.StartsWith(UidScheme, StringComparison.Ordinal) ? RegisteredPath(placeholder)
-        : IsAbsolutePath(placeholder) ? ProjectSettings.LocalizePath(placeholder)
-        : ("res://" + placeholder).SimplifyPath();
+    /// <param name="asked">
+    /// The path as the file writes it, not one <see cref="XscnPreviewStrings.IsCostly"/> holds for: Godot could take too long
+    /// over it.
+    /// </param>
+    /// <returns>
+    /// The resolved path, or null for a uid nothing registers, which loads nothing. A text <see cref="IsUnreadableUid"/> holds
+    /// for gives null too and can still load a file, so a caller refuses it first.
+    /// </returns>
+    internal static string? LoaderPath(string asked) =>
+        IsUid(asked) ? RegisteredPath(asked)
+        : IsAbsolutePath(asked) ? ProjectSettings.LocalizePath(asked)
+        : ("res://" + asked).SimplifyPath();
 
     /// <summary>
     /// What the preview makes of an instance placeholder's scene, which Godot always loads with the <c>PackedScene</c>
@@ -376,8 +383,8 @@ internal static partial class XscnPreviewReferences
 
     /// <summary>
     /// The paths the text loader may load a <c>Resource()</c> value from, as it parses the value: its registered uid's, and
-    /// its path made a resource path, which it loads when the uid's file does not load (variant_parser.cpp:1158-1171,
-    /// resource_loader.cpp:689-698).
+    /// its path, which it loads when the uid's file does not load (variant_parser.cpp:1158-1171), each as
+    /// <see cref="LoaderPath"/> gives it.
     /// </summary>
     /// <param name="reference">The value.</param>
     /// <returns>
@@ -386,8 +393,8 @@ internal static partial class XscnPreviewReferences
     /// </returns>
     internal static IReadOnlyList<string> ResolvedPaths(GodotPathRef reference)
     {
-        string?[] candidates = [UidPath(reference), reference.Path is { } path && !IsUid(path) ? ProjectSettings.LocalizePath(path) : null];
-        return [.. candidates.OfType<string>().Distinct(StringComparer.Ordinal)];
+        string?[] asked = [UidPath(reference), IsUid(reference.Path) ? null : reference.Path];
+        return [.. asked.OfType<string>().Select(LoaderPath).OfType<string>().Distinct(StringComparer.Ordinal)];
     }
 
     // The path a Resource() value's registered uid names, from its uid or a uid:// path; null when it has none registered.
@@ -439,14 +446,27 @@ internal static partial class XscnPreviewReferences
     /// <returns>The classification.</returns>
     internal static PreviewClassification Classification(string path) => Classified(path, followRemaps: true);
 
-    /// <summary>What the preview makes of a file by itself, no remap of it followed.</summary>
+    /// <summary>
+    /// What the preview makes of a file by itself, no remap of it followed. <c>res://</c>, which an empty path becomes, is no
+    /// file and is kept, unless an <c>.import</c> sidecar stands for it.
+    /// </summary>
     /// <param name="path">The file's path, one of <see cref="LoadedFiles"/>'s.</param>
     /// <returns>The classification.</returns>
-    internal static PreviewClassification ClassificationInPlace(string path) => Classified(path, followRemaps: false);
+    internal static PreviewClassification ClassificationInPlace(string path) =>
+        path == "res://" && !FileAccess.FileExists(path + ".import")
+            ? new PreviewClassification(PreviewReferenceKind.Kept)
+            : Classified(path, followRemaps: false);
 
     private static PreviewClassification Classified(string path, bool followRemaps)
     {
+        // Godot compares extensions with String::nocasecmp_to, whose table folds letters outside ASCII to ASCII ones, U+017F to S
+        // and U+0131 to I (core/string/ucaps.h), so one of its own loaders can claim such a file while the comparisons here say none does.
         string extension = path.GetExtension();
+        if (!Ascii.IsValid(extension))
+        {
+            return new PreviewClassification(PreviewReferenceKind.UnknownExtension);
+        }
+
         if (ByExtension(extension) is { } byExtension)
         {
             return new PreviewClassification(byExtension);
@@ -470,19 +490,32 @@ internal static partial class XscnPreviewReferences
     // when its .import sidecar names a type, else refused, the file existing or not, since Godot asks every loader for it
     // with no existence test (resource_loader.cpp:284-293). A file one of them claims is classified as that loader reads
     // it and, when it has a .import sidecar, as the importer reads it too, since the loader may not recognize the type
-    // hint or may fail, and the more restrictive answer wins.
+    // hint or may fail, and the more restrictive answer wins. A shader file with a sidecar is refused even when the importer's
+    // view keeps it, since Godot imports none.
     private static PreviewClassification Unremapped(string path, string extension)
     {
         bool ownClaimed = IsAny(extension, OwnLoaderExtensions) || IsAny(extension, BinaryExtensions) || IsStreamedTexture(extension);
-        PreviewClassification? imported = FileAccess.FileExists(path + ".import") ? Imported(path, ownClaimed) : null;
+        bool sided = FileAccess.FileExists(path + ".import");
+        PreviewClassification? imported = sided ? Imported(path, ownClaimed) : null;
         if (!ownClaimed)
         {
             return imported ?? new PreviewClassification(PreviewReferenceKind.UnknownExtension);
         }
 
-        PreviewClassification own = OwnLoaded(path, extension);
+        PreviewClassification own = OwnClassified(path, extension, sided);
         return imported is null || Restriction(own.Kind) > Restriction(imported.Kind) ? own : imported;
     }
+
+    // What one of Godot's own loaders makes of the file, a shader file that has an .import sidecar refused.
+    private static PreviewClassification OwnClassified(string path, string extension, bool sided) =>
+        sided && IsShaderFile(path)
+            ? Unsafe($"{path} is a shader file with an .import sidecar, which Godot never writes")
+            : OwnLoaded(path, extension);
+
+    /// <summary>Whether Godot's shader or shader include loader, which choose by the extension, reads the file.</summary>
+    /// <param name="path">The file's path.</param>
+    /// <returns>True for a <c>.gdshader</c> or a <c>.gdshaderinc</c>, in any case.</returns>
+    internal static bool IsShaderFile(string path) => IsAny(path.GetExtension(), "gdshader", "gdshaderinc");
 
     // Whether the running engine's own streamed texture loader claims the extension.
     private static bool IsStreamedTexture(string extension) =>
@@ -817,9 +850,9 @@ internal static partial class XscnPreviewReferences
     // What a file the importer loads makes of the source, the file classified in full. A file with an .import of its own
     // the importer's load would hand to the importer again (resource_importer.cpp:191), which the preview does not follow.
     // A scene of any kind is an imported scene, a text resource, which the preview cannot strip in place, is refused, and
-    // a binary resource is kept only as the importer's output under res://.godot/imported/, a kept file or a script
-    // stands, and any other refusal is the target's, carried with it so the message names it. A target with a ".." segment
-    // or a '\' is refused unread.
+    // a binary resource is kept only as the importer's output under res://.godot/imported/, a kept file or a script stands, and
+    // any other refusal is the target's, carried with it so the message names it. A target with a ".." segment or a '\' is
+    // refused unread, and so is a shader file, which no importer writes and Godot reads as text whatever it starts with.
     private static PreviewClassification ImportedTarget(string source, string target)
     {
         // FileAccess::fix_path resolves no ".." (file_access.cpp:254-277), so such a target is not where it says it is.
@@ -833,8 +866,14 @@ internal static partial class XscnPreviewReferences
             return Unsafe($"{source} is imported to {target}, which has an .import sidecar of its own");
         }
 
-        PreviewClassification classification = Classified(target, followRemaps: false);
-        return classification.Kind switch
+        return IsShaderFile(target)
+            ? Unsafe($"{source} is imported to {target}, a shader file, which no importer writes")
+            : ImportedAs(source, target, Classified(target, followRemaps: false));
+    }
+
+    // What the source is by what its import target is.
+    private static PreviewClassification ImportedAs(string source, string target, PreviewClassification classification) =>
+        classification.Kind switch
         {
             PreviewReferenceKind.TextScene
             or PreviewReferenceKind.BinaryScene
@@ -847,7 +886,6 @@ internal static partial class XscnPreviewReferences
             PreviewReferenceKind.Kept or PreviewReferenceKind.Script => classification,
             _ => new PreviewClassification(classification.Kind) { ImportTarget = target, ImportTargetClassification = classification },
         };
-    }
 
     private static PreviewClassification Unsafe(string reason) => new(PreviewReferenceKind.UnsafeSidecar) { Reason = reason };
 
@@ -878,7 +916,21 @@ internal static partial class XscnPreviewReferences
         return file is null ? [] : file.GetBuffer((long)Math.Min((ulong)HeadLength, file.GetLength()));
     }
 
-    private static bool IsUid(string? path) => path?.StartsWith(UidScheme, StringComparison.Ordinal) == true;
+    /// <summary>Whether the text is a <c>uid://</c> one, readable or not.</summary>
+    /// <param name="path">The text.</param>
+    /// <returns>True when it starts with the scheme.</returns>
+    internal static bool IsUid(string? path) => path?.StartsWith(UidScheme, StringComparison.Ordinal) == true;
+
+    /// <summary>
+    /// Whether the text starts as a <c>uid://</c> one and Godot reads no id in it (<c>ResourceUID::text_to_id</c>). It then
+    /// loads the text as a path (<c>ResourceLoader::_validate_local_path</c>, resource_loader.cpp), which it simplifies and
+    /// reads as a uid again: <c>uid://./x</c> loads what <c>uid://x</c> is registered to, and one with no id even then
+    /// becomes an empty path, whose <c>.remap</c> in the working directory is followed. No other text simplifies to a
+    /// <c>uid://</c> one, since <c>simplify_path</c> leaves a "//" only after a scheme the text starts with.
+    /// </summary>
+    /// <param name="path">The path, as the document or the file has it.</param>
+    /// <returns>True for a path to refuse.</returns>
+    internal static bool IsUnreadableUid(string path) => IsUid(path) && ResourceUid.TextToId(path) == ResourceUid.InvalidId;
 
     private static bool IsAny(string extension, params string[] candidates) =>
         candidates.Any(candidate => candidate.Equals(extension, StringComparison.OrdinalIgnoreCase));

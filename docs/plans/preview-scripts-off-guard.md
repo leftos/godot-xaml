@@ -2,9 +2,9 @@
 
 Design for GXAML-301 (a shader `#include` can load a project script with scripts off), GXAML-302 (RichTextLabel BBCode can load a scripted resource), GXAML-306 (refuse editor-only and extension classes) and GXAML-307 (keep a scripts-off document out of the editor around it). It comes from a design review over the measurements in GXAML-301's comments ("the map" below: the case table, the grammars, the include bases).
 
-Built: the class refusal (`XscnPreviewClasses`), the translation containment, the preview's own 3D world with the default sun and sky (`XscnPreviewWorld`), the dropped properties (`XscnPreviewReach`), the emptied NodePaths (`XscnPreviewPaths`), the two path finders of the core (`src/GodotXaml.Core/LoadPaths/`) and the judge over them (`XscnPreviewStrings`).
+Built: the class refusal (`XscnPreviewClasses`), the translation containment, the preview's own 3D world with the default sun and sky (`XscnPreviewWorld`), the dropped properties (`XscnPreviewReach`), the emptied NodePaths (`XscnPreviewPaths`), the two path finders of the core (`src/GodotXaml.Core/LoadPaths/`), the judge over them (`XscnPreviewStrings`) and its following of each shader file's includes (`XscnPreviewStrings.Verdicts`, `XscnPreviewShaderFiles`).
 
-The judge does not yet accept a clean text resource or shader file or apply the `VisualShader` rule (GXAML-332), and its proof against Godot's recorded loads (GXAML-333) and the guard (GXAML-334) are not built.
+The judge does not yet accept a clean text resource a string names (GXAML-343), apply the `VisualShader` rule (GXAML-342) or judge the files Godot opens outside BBCode and includes (GXAML-347), and its proof against Godot's recorded loads (GXAML-333) and the guard (GXAML-334) are not built.
 
 The engine behaviour is read from source, and [Probes](#probes) records what runs on 4.7.2 and 4.8 showed.
 
@@ -22,7 +22,7 @@ Owner ruling on the release: the judge ships alone in this release (GXAML-331 to
 
 Owner ruling on the order: GXAML-306 and GXAML-307 come first in the next release, right after GXAML-294.
 
-Order of work: GXAML-332, GXAML-333, then the guard (GXAML-334). One at a time, since all of them edit the same addon files.
+Order of work: GXAML-342, GXAML-347, GXAML-343, GXAML-333, then the guard (GXAML-334). One at a time, since all of them edit the same addon files.
 
 ## Why translation is contained
 
@@ -70,7 +70,7 @@ Unarmed or off the main thread, `_RecognizePath` returns false after one volatil
 
 1. Every string in every home is judged by both grammars, never by class or `bbcode_enabled`: `XscnPreviewStrings`, called by `XscnPreviewInstances.Judged` for the document and each stripped copy. A connection's bound values go with the connection.
 2. Include candidates are judged under every known tokenizer variant (4.7.2 and 4.8), whatever engine runs. This replaces the map's invariant 3: a union needs no version switch and fails closed.
-3. One classifier, `XscnPreviewReferences`: the judge resolves with `PlaceholderPath` and classifies each of `LoadedFiles` by `ClassificationInPlace`; the guard is to use the same classifier and never re-enters `ResourceLoader`.
+3. One classifier, `XscnPreviewReferences`: the judge resolves with `LoaderPath`, classifies each of `LoadedFiles` by `ClassificationInPlace` and reads each shader file among them for its includes; the guard is to use the same classifier and never re-enters `ResourceLoader`.
 4. A candidate naming no file, sidecar or remap is safe (map decision 1).
 5. A VisualShader's strings are judged by a rule of their own (`GodotVisualShaderStrings`), since Godot joins them, replaces port names, and only then strips comments, so a comment in one string hides nothing for certain:
    - A port name, a parameter name, or a name inside a property's name is an ASCII identifier. An enum name holds no double quote, backslash, `#`, `*` or line break.

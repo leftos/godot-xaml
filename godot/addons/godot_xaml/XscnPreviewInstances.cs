@@ -25,9 +25,10 @@ namespace GodotXaml.Addon;
 /// (<see cref="XscnPreviewPaths.NameRefusals"/>), one with text that makes Godot load a file that could run code
 /// (<see cref="XscnPreviewStrings"/>), and a document with text Godot would read back as other text (<see cref="XscnPreviewText"/>). A
 /// <c>Resource()</c> value is loaded by its path, never a copy: one that names a script
-/// is made null, and one that names a file the preview would copy or refuse is refused. A referenced resource whose header
-/// type is a Script class is a script, never copied, and a script ext_resource is never copied. Disposing deletes the copies. Main
-/// thread only: it calls Godot.
+/// is made null, and one that names a file the preview would copy or refuse is refused. A shader file, however it is named,
+/// is refused when it includes a file that could run code or more than the preview can check
+/// (<see cref="XscnPreviewStrings.Verdicts"/>). A referenced resource whose header type is a Script class is a script, never
+/// copied, and a script ext_resource is never copied. Disposing deletes the copies. Main thread only: it calls Godot.
 /// </summary>
 internal sealed class XscnPreviewInstances : IDisposable
 {
@@ -140,10 +141,29 @@ internal sealed class XscnPreviewInstances : IDisposable
             return [$"{location} holds text Godot reads differently from this tool, which the preview cannot check"];
         }
 
+        // Before any path is asked about: Godot's own path functions could exhaust the stack or the time on a hostile one.
+        if (NamedPaths(document, XscnPreviewText.References(document)).Any(XscnPreviewStrings.IsTooLong))
+        {
+            return [$"{location} names a path too long to check; {AllowScriptsHint}"];
+        }
+
+        if (NamedPaths(document, XscnPreviewText.ReferencePaths(document)).Any(XscnPreviewReferences.IsUnreadableUid))
+        {
+            return [$"{location} names a path Godot reads differently from this tool, which the preview cannot check"];
+        }
+
         // Before anything reads further, so no Object() value but a node's instance= is left to judge or strip.
         string[] named = [.. XscnPreviewClasses.Refusals(document, location), .. XscnPreviewPaths.NameRefusals(document, location)];
         return named.Length > 0 ? named : [.. XscnPreviewStrings.Refusals(document, location, textVerdicts)];
     }
+
+    // Every path the document has the preview resolve: its ext_resources', its placeholders' and, as given, those its
+    // Resource() values name.
+    private static IEnumerable<string> NamedPaths(TscnDocument document, IEnumerable<string> references) =>
+        document
+            .ExtResources.Select(ext => ext.Path)
+            .Concat(document.Nodes.Select(node => node.InstancePlaceholder).OfType<string>())
+            .Concat(references);
 
     // A node whose instance= is anything but an ExtResource instances what the value builds as written (packed_scene.cpp,
     // SceneState instantiate): a SubResource's built-in scene, or an Object(PackedScene, ...) whose _bundled the text loader
@@ -204,10 +224,17 @@ internal sealed class XscnPreviewInstances : IDisposable
     {
         foreach (string message in XscnPreviewBundled.Refusals(document, location))
         {
-            if (!issues.Any(issue => issue.Location == location && issue.Message == message))
-            {
-                Failed(location, message);
-            }
+            FailedOnce(location, message);
+        }
+    }
+
+    // A file kept as it is on disk loads whatever it includes, or a remap's target in its place does, so it is judged as a
+    // path a text names is. A file named more than once gives one issue.
+    private void RefuseKept(string resolved)
+    {
+        if (textVerdicts.KeptRefusal(resolved) is { } refusal)
+        {
+            FailedOnce(resolved, refusal);
         }
     }
 
@@ -225,11 +252,15 @@ internal sealed class XscnPreviewInstances : IDisposable
     }
 
     // A Resource() value is loaded by its path as the text parses it (variant_parser.cpp:1124-1176), so it cannot point at
-    // a copy: a script is made null by the strip, a kept file stays, and any other kind is refused, with its own reason
-    // when it has one.
+    // a copy: a script is made null by the strip, a kept file stays unless it includes a file that could run code, and any
+    // other kind is refused, with its own reason when it has one.
     private void RefusePathValue(string resolved, PreviewReferenceKind kind)
     {
-        if (kind is not (PreviewReferenceKind.Script or PreviewReferenceKind.Kept))
+        if (kind == PreviewReferenceKind.Kept)
+        {
+            RefuseKept(resolved);
+        }
+        else if (kind != PreviewReferenceKind.Script)
         {
             Failed(
                 resolved,
@@ -240,8 +271,8 @@ internal sealed class XscnPreviewInstances : IDisposable
     }
 
     // A text scene or text resource is pointed at its stripped copy, the uid dropped since a registered uid wins over the
-    // path in the text loader (resource_format_text.cpp:491-507); a file that cannot be stripped is an issue. Scripts are
-    // left to the strip.
+    // path in the text loader (resource_format_text.cpp:491-507); a file that cannot be stripped, and a kept one that
+    // includes a file that could run code, is an issue. Scripts are left to the strip.
     private TscnExtResource Redirected(TscnExtResource ext)
     {
         // A script by its declared type is the strip's to remove, never copied.
@@ -257,7 +288,11 @@ internal sealed class XscnPreviewInstances : IDisposable
             return StrippedCopy(resolved, kind) is { } copy ? ext with { Path = copy, Uid = null } : ext;
         }
 
-        if (Refusal(kind, resolved, ext.Type) is { } message)
+        if (kind == PreviewReferenceKind.Kept)
+        {
+            RefuseKept(resolved);
+        }
+        else if (Refusal(kind, resolved, ext.Type) is { } message)
         {
             Failed(resolved, message);
         }
@@ -271,7 +306,7 @@ internal sealed class XscnPreviewInstances : IDisposable
     // registers loads nothing, so the node stays as written with no issue.
     private TscnNode RedirectedPlaceholder(TscnNode node)
     {
-        if (node.InstancePlaceholder is not { } placeholder || XscnPreviewReferences.PlaceholderPath(placeholder) is not { } resolved)
+        if (node.InstancePlaceholder is not { } placeholder || XscnPreviewReferences.LoaderPath(placeholder) is not { } resolved)
         {
             return node;
         }
@@ -461,6 +496,15 @@ internal sealed class XscnPreviewInstances : IDisposable
         catch (TscnParseException exception)
         {
             return Failed(resPath, $"{resPath}: the {noun} does not parse: {exception.Message}");
+        }
+    }
+
+    // An issue not given yet.
+    private void FailedOnce(string location, string message)
+    {
+        if (!issues.Any(issue => issue.Location == location && issue.Message == message))
+        {
+            Failed(location, message);
         }
     }
 

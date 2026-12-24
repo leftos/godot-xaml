@@ -30,8 +30,8 @@ public partial class Checks
     private const string StrIsResource = "is a text resource, which may hold a script; " + AllowScriptsHint;
     private const string StrIsRemote = "is a network or pipe path; " + AllowScriptsHint;
 
-    // C273: a shader include in every form Godot's preprocessor reads that names a script, a scene, a resource or a shader
-    // file is refused, and one that names nothing is not.
+    // C273: a shader include in every form Godot's preprocessor reads that names a script, a scene or a resource is
+    // refused, and one that names nothing is not.
     private static string APreviewRefusesAShaderIncludeThatCouldRunCode()
     {
         const string script = StrScript + " is a script; " + AllowScriptsHint;
@@ -44,11 +44,6 @@ public partial class Checks
             ("a line continuation", "#include \"" + CasesPath + "preview_str_evil\\\n.gd\"", script),
             ("a scene", $"#include \"{StrScene}\"", $"{StrScene} is a scene the preview cannot strip in place; {AllowScriptsHint}"),
             ("a resource", $"#include \"{StrResource}\"", $"{StrResource} {StrIsResource}"),
-            (
-                "a shader include file",
-                $"#include \"{StrShaderInclude}\"",
-                $"{StrShaderInclude} is a shader file whose own includes the preview does not read; {AllowScriptsHint}"
-            ),
         ];
         return Failures([
             .. rows.Select(row => StrRefusedPreview(row.What, StrShaderPreview(row.Code), StrIncludeMessage(PreviewPath, row.Why))),
@@ -294,6 +289,33 @@ public partial class Checks
         }
     }
 
+    // C298: an empty path in BBCode is judged as res://, which names no file unless a .remap sidecar stands for it.
+    private static string APreviewJudgesAnEmptyBbcodePath()
+    {
+        const string root = "res://";
+        const string image = "[img][/img]";
+        string why = StrImageMessage(StrTarget, "text in text", $"{StrResource}, loaded in place of {root} {StrIsResource}");
+        string remapped;
+        try
+        {
+            WriteRemap(root, StrResource);
+            remapped = Failures(
+                StrTextFailure("an image with a .remap", ReachTyped("RichTextLabel", StrLine("text", image)), why),
+                StrTextFailure("a font with a .remap", ReachTyped("RichTextLabel", StrLine("text", "[font=]x[/font]")), why)
+            );
+        }
+        finally
+        {
+            DeleteFiles(root + ".remap");
+        }
+
+        return Failures(
+            remapped,
+            StrTextFailure("an image with no .remap", ReachTyped("RichTextLabel", StrLine("text", image))),
+            Labeled("a whole preview", StrWithoutMarker(() => StrNotRefusedFailure(StrLabelPreview(image), scriptsRequested: false)))
+        );
+    }
+
     private static string StrReplacedFailure(string what, string json) =>
         StrTextFailure(
             what,
@@ -422,14 +444,14 @@ public partial class Checks
 
     private static string StrWithoutMarker(Func<string> preview) => WithoutMarker(StrMarker, "a script the text names", preview);
 
-    // The whole preview is refused with the message, and runs no script.
-    private static string StrRefusedPreview(string what, string text, string message, string path = PreviewPath) =>
+    // The whole preview is refused with the message, at the document's path when no other is given, and runs no script.
+    private static string StrRefusedPreview(string what, string text, string message, string path = PreviewPath, string? location = null) =>
         Labeled(
             what,
             StrWithoutMarker(() =>
             {
                 PreviewScene preview = XscnPreviewScene.Instantiate(text, path, scriptsRequested: false);
-                bool named = preview.Issues.Any(issue => issue.Message == message && issue.Location == path);
+                bool named = preview.Issues.Any(issue => issue.Message == message && issue.Location == (location ?? path));
                 return Failures(RefusedFailure(preview), named ? "" : $"the issues hold no [{message}]: [{PreviewProblems(preview)}]");
             })
         );

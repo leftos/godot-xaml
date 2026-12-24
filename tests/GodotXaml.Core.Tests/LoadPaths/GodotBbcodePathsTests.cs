@@ -10,15 +10,17 @@ public sealed class GodotBbcodePathsTests
 {
     [Theory]
     [InlineData("[img]res://p/evil.tres", new[] { "res://p/evil.tres" })]
-    [InlineData("[img]res://p/icon.png[/img]", new[] { "res://p/icon.png" })]
-    [InlineData("[img=32x32]a.png[/img]", new[] { "a.png", "32x32" })]
-    [InlineData("[font n='res://p/evil.tres' size=3]", new[] { "res://p/evil.tres", "3" })]
+    [InlineData("[img]res://p/icon.png[/img]", new[] { "res://p/icon.png", "" })]
+    [InlineData("[img=32x32]a.png[/img]", new[] { "a.png", "", "32x32" })]
+    [InlineData("[font n='res://p/evil.tres' size=3]", new[] { "", "res://p/evil.tres", "3" })]
     [InlineData("[font name=\"res://p/a b.tres\"]x", new[] { "x", "res://p/a b.tres" })]
-    [InlineData("[dropcap f=p/evil.tres]", new[] { "p/evil.tres" })]
+    [InlineData("[dropcap f=p/evil.tres]", new[] { "", "p/evil.tres" })]
     [InlineData("[font=res://p/evil.tres", new[] { "res://p/evil.tres" })]
-    [InlineData("[img]a\r\nb[/img]", new[] { "a\nb" })]
-    [InlineData("[b]hello[/b]", new[] { "hello" })]
-    [InlineData("[font=\"]", new[] { "\"]" })]
+    [InlineData("[img]a\r\nb[/img]", new[] { "a\nb", "" })]
+    [InlineData("[b]hello[/b]", new[] { "hello", "" })]
+    [InlineData("[font=\"]", new[] { "", "\"]" })]
+    [InlineData("[img][/img]", new[] { "" })]
+    [InlineData("[img][/img][font=]", new[] { "" })]
     [InlineData("plain text", new string[] { })]
     [InlineData("", new string[] { })]
     public void ListsEveryTextAfterABracketOrEquals(string text, string[] expected)
@@ -38,6 +40,6 @@ public sealed class GodotBbcodePathsTests
     public void KeepsBuildingWhileTheCandidatesFitTheUnitLimit()
     {
         Assert.True(GodotBbcodePaths.TryCandidates(new string(']', 1_000), out ImmutableArray<string> candidates));
-        Assert.Equal(999, candidates.Length);
+        Assert.Equal(1_000, candidates.Length);
     }
 }

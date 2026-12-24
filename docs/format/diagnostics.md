@@ -361,11 +361,23 @@ With scripts off the preview also refuses text that names a file that could run 
 
 The message is `<location>: <place> has text in <property> that makes Godot load a file by <#include or BBCode>: <why>`, with `has a property name` or `has a name` in place of `has text in <property>` for those two. The place is a node, a sub-resource or the resource.
 
-`<why>` names the path and says it `is a script`, `is a scene the preview cannot strip in place`, `is a text resource, which may hold a script` or `is a shader file whose own includes the preview does not read`, or gives the message of the file's own kind, as above and below. A file loaded through a remap or a translation is named `<file>, loaded in place of <path>`.
+`<why>` names the path and says it `is a script`, `is a scene the preview cannot strip in place`, `is a text resource, which may hold a script`, or gives the message of the file's own kind, as above and below. A file loaded through a remap or a translation is named `<file>, loaded in place of <path>`.
 
-It can also be `<path> is a network or pipe path` (`//…`, `pipe:`, or an absolute path whose first part is a bare word) or `a path Godot reads differently from this tool`. A path that names no file is not refused. A text or path too long to check gives `<location>: <place> has text in <property> too long to check` (or `a property name`, `a name`).
+It can also be `<path> is a network or pipe path` (`//…`, `pipe:`, or an absolute path whose first part is a bare word) or `a path Godot reads differently from this tool`. A path that names no file is not refused.
+
+A shader file (`.gdshader` or `.gdshaderinc`) the preview would load is read, whether a text, an ext_resource, a `Resource()` value, a remap or another include names it, and its includes are followed. One named by an ext_resource or a `Resource()` value is reported at its own path. The messages are:
+
+- `<file> has an #include that makes Godot load a file: <why>`, with `<why>` as above or below.
+- `<file> is a shader file that includes itself, straight or through the files it includes; turn on godot_xaml/preview_server/allow_scripts to preview it`.
+- `<file> is a shader file that is not plain UTF-8 text, which the preview cannot check; turn on godot_xaml/preview_server/allow_scripts to preview it`, also for one holding a 0 byte or one that cannot be opened.
+- `<file> is a shader file too long to check; turn on godot_xaml/preview_server/allow_scripts to preview it`, past the preview's limits on shader files, their bytes, the paths asked about or the work Godot would do to load the includes.
+- `<path> is a shader file with an .import sidecar, which Godot never writes; …` and `<source> is imported to <target>, a shader file, which no importer writes; …`.
+
+A text or path too long to check gives `<location>: <place> has text in <property> too long to check` (or `a property name`, `a name`).
 
 A value on `text`, `bbcode_text` or `code` that Godot would join or print into text (an array, a dictionary, a NodePath, a resource reference) gives `<location>: <place> has a value in <property> that Godot would join into text the preview cannot check`; in a `_bundled`, the place ends in `'s node <index>`.
+
+An ext_resource, instance placeholder or `Resource()` path too long to check gives `<location> names a path too long to check; turn on godot_xaml/preview_server/allow_scripts to preview it`. A `uid://` path there that Godot reads no id in gives `<location> names a path Godot reads differently from this tool, which the preview cannot check`.
 
 A sub-resource id holding `/`, `\` or `:` gives `<location> holds a sub-resource with the id "<id>", which Godot reads as part of a path`. The messages here that do not say how to lift the refusal themselves end `; turn on godot_xaml/preview_server/allow_scripts to preview it`. Remove the name or value, or allow scripts for the preview.
 
@@ -381,7 +393,7 @@ A referenced `.tres` or `.xres` is stripped the same way, and one that cannot be
 
 A file whose kind the preview cannot prove inert is refused too, with a message naming the path and the reason and ending `; turn on godot_xaml/preview_server/allow_scripts to preview it`.
 
-Such a file is a file with an extension none of Godot's own loaders claims (missing or not, since a project loader script may claim it), a `.gdextension` native library, a remap with an unsafe target (the message names the target), a `.import` sidecar that names a script or cannot be read safely, and an imported asset that is not a binary resource under `res://.godot/imported/` (`<source> is imported to <target>: …`).
+Such a file is a file with an extension none of Godot's own loaders claims (missing or not, since a project loader script may claim it) or one holding a character outside ASCII, a `.gdextension` native library, a remap with an unsafe target (the message names the target), a `.import` sidecar that names a script or cannot be read safely, and an imported asset that is not a binary resource under `res://.godot/imported/` (`<source> is imported to <target>: …`).
 
 A project that declares a global class whose native base is `ResourceFormatLoader` is refused whole, one error per class, located at its script: `<class> is a ResourceFormatLoader class, which Godot registers as a loader that a failed load hands files to; turn on godot_xaml/preview_server/allow_scripts to preview it`. The addon's own two loaders are exempt.
 

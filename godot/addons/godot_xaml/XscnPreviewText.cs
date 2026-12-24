@@ -39,8 +39,11 @@ internal static class XscnPreviewText
         // String::c_escape_multiline, only the quote and the backslash.
         Multiline,
 
-        // As Multiline, for the id, uid or path of a resource reference, which is no text of the document.
+        // As Multiline, for the id of a resource reference, which is no text of the document, or for the uid beside a path.
         Reference,
+
+        // As Reference, for the path of a Resource() value, or the uid of one with no path.
+        ReferencePath,
     }
 
     /// <summary>Whether Godot reads any string of the document as other text than the document holds.</summary>
@@ -76,7 +79,27 @@ internal static class XscnPreviewText
     /// <param name="value">The value.</param>
     /// <returns>The texts, as the document holds them.</returns>
     internal static IEnumerable<string> Texts(GodotValue value) =>
-        Strings(value).Where(written => written.Form != Form.Reference).Select(written => written.Text);
+        Strings(value).Where(written => written.Form is not (Form.Reference or Form.ReferencePath)).Select(written => written.Text);
+
+    /// <summary>
+    /// What every resource reference of the document names its resource by, at any depth, a node's <c>instance=</c> and the
+    /// types of containers included: a <c>Resource()</c> value's uid and path, and the id of any other.
+    /// </summary>
+    /// <param name="document">The document.</param>
+    /// <returns>The texts, as the document holds them.</returns>
+    internal static IEnumerable<string> References(TscnDocument document) => ReferenceTexts(document).Select(written => written.Text);
+
+    /// <summary>
+    /// The path of every <c>Resource()</c> value of the document, where <see cref="References"/> finds them, or the uid of a
+    /// value with no path. A uid beside a path is left out: Godot falls back to the path when it reads no id in that uid.
+    /// </summary>
+    /// <param name="document">The document.</param>
+    /// <returns>The paths, as the document holds them.</returns>
+    internal static IEnumerable<string> ReferencePaths(TscnDocument document) =>
+        ReferenceTexts(document).Where(written => written.Form == Form.ReferencePath).Select(written => written.Text);
+
+    private static IEnumerable<(Form Form, string Text)> ReferenceTexts(TscnDocument document) =>
+        Values(document).SelectMany(Strings).Where(written => written.Form is Form.Reference or Form.ReferencePath);
 
     private static IEnumerable<GodotValue> Values(TscnDocument document) =>
         PropertyAndBindValues(document).Concat(document.Nodes.Select(node => node.Instance).OfType<GodotValue>());
@@ -123,7 +146,8 @@ internal static class XscnPreviewText
             GodotNodePath path => Written(Form.CEscaped, path.Path),
             GodotPackedStrings strings => Written(Form.CEscaped, [.. strings.Items]),
             GodotResourceRef reference => Written(Form.Reference, reference.Id),
-            GodotPathRef reference => Written(Form.Reference, reference.Uid, reference.Path),
+            GodotPathRef { Path: { } path } reference => Written(Form.Reference, reference.Uid).Concat(Written(Form.ReferencePath, path)),
+            GodotPathRef reference => Written(Form.ReferencePath, reference.Uid),
             _ => [],
         };
 

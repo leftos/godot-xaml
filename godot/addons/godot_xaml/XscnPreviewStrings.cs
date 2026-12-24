@@ -7,21 +7,22 @@ using Godot;
 using GodotXaml.Core.LoadPaths;
 using GodotXaml.Core.Tscn;
 using GodotXaml.Core.Values;
-using FileAccess = Godot.FileAccess;
 
 namespace GodotXaml.Addon;
 
 /// <summary>
 /// Judges every text a preview's document holds by the files Godot would load for it. A <c>Shader</c>'s code loads each file
 /// an <c>#include</c> names and a <c>RichTextLabel</c>'s BBCode each file a tag names, as the property is set and with the
-/// file's scripts, so with scripts off a document is refused when any of its text names a file that could run code. What
+/// file's scripts, so with scripts off a document is refused when any of its text names a file that could run code. A shader
+/// file, however the document names it, is read and what it includes is judged in turn (<see cref="Verdicts"/>). What
 /// cannot be judged for certain is refused.
 /// </summary>
 /// <remarks>
 /// Every property value at any depth, every property name and every node name is read as both, whatever the class or the
 /// property, since a value can reach a shader or a label by more ways than the text shows. A path is judged in the form
 /// Godot loads it: against every folder it could be relative to, after remaps, and unstripped, since no copy stands in for a
-/// file a text names. Main thread only: it calls Godot.
+/// file a text names. An empty BBCode path, and a uid nothing registers, is judged as <c>res://</c>, which names no file and is safe unless a
+/// <c>.remap</c> or an <c>.import</c> sidecar stands for it. Main thread only: it calls Godot.
 /// </remarks>
 internal static partial class XscnPreviewStrings
 {
@@ -31,6 +32,12 @@ internal static partial class XscnPreviewStrings
     // The most slashes a path may hold, and the most its length times its slashes may come to, to be given to Godot.
     private const int MaxSlashes = 512;
     private const long MaxPathWork = 16_777_216;
+
+    // The most characters a path that is always loaded may hold: an ext_resource's, a placeholder's or a Resource() value's.
+    private const int MaxPathLength = 4096;
+
+    // The most characters any system Godot runs on opens a path of, Windows' own limit: Linux and macOS allow fewer.
+    private const int MaxOpenedLength = 32_767;
 
     // The properties Godot parses as code or BBCode: each turns any other value it is given into one text.
     private static readonly string[] TextProperties = ["text", "bbcode_text", "code"];
@@ -127,10 +134,11 @@ internal static partial class XscnPreviewStrings
     // since asking Godot whether such a file exists opens it.
     private static string? RemoteRefusal(string path, string named)
     {
-        // Windows gets the path with its backslashes turned and then simplified (FileAccessWindows::fix_path), and
-        // simplify_path leaves ".." and backslashes alone before a ":/", so the path is judged in that form as well.
-        string slashed = path.Replace('\\', '/');
-        return IsRemote(slashed) || IsRemote(slashed.SimplifyPath())
+        // Godot simplifies the path before it opens it, and Windows gets it with its backslashes turned and then simplified
+        // (FileAccessWindows::fix_path). simplify_path leaves ".." and backslashes alone before a ":/", so a ".." after a drive
+        // can climb out of it in the slashed path and not in the simplified one: both are judged, as they are and in that form.
+        string[] slashed = [path.Replace('\\', '/'), path.SimplifyPath().Replace('\\', '/')];
+        return slashed.Any(form => IsRemote(form) || IsRemote(form.SimplifyPath()))
             ? $"{named} is a network or pipe path; {XscnPreviewInstances.AllowScriptsHint}"
             : null;
     }
@@ -151,10 +159,18 @@ internal static partial class XscnPreviewStrings
     [GeneratedRegex("^/?[A-Za-z0-9_{}?.-]+/")]
     private static partial Regex BareFirstSegment();
 
+    /// <summary>
+    /// Whether text that is always a path, not a candidate found in a text, is too long for Godot to be asked about it, or
+    /// Godot's path functions could take too long over it.
+    /// </summary>
+    /// <param name="path">The path, as the document has it.</param>
+    /// <returns>True for a path to refuse unasked.</returns>
+    internal static bool IsTooLong(string path) => path.Length > MaxPathLength || IsCostly(path);
+
     // Whether Godot's path functions could take too long over the path: localize_path calls itself once per segment of an
     // absolute path and simplifies the whole path each time, and simplify_path moves every later segment for each "." or
     // ".." it takes out. A relative path with such a segment can also climb out of its folder into the project's.
-    private static bool IsCostly(string path)
+    internal static bool IsCostly(string path)
     {
         string slashed = path.Replace('\\', '/');
         int slashes = slashed.AsSpan().Count('/');
@@ -165,8 +181,91 @@ internal static partial class XscnPreviewStrings
     [GeneratedRegex(@"(?:^|/)\.\.?(?:/|\z)")]
     private static partial Regex DotSegment();
 
-    // What a text makes Godot load that could run code, each as how it is loaded and why it is refused.
-    private sealed record TextVerdict(bool TooLong, ImmutableArray<(string Form, string Why)> Loads);
+    // A path a text makes Godot ask for, resolved, or why it is refused before Godot is asked about it.
+    private readonly record struct Ask(string Path, string? Refusal);
+
+    // What Godot asks for by one candidate of a text: an include's against each folder it could be relative to, a BBCode
+    // path, which has no such folder (null), as it is. Given one at a time, so a caller that stops at a refusal asks Godot
+    // nothing about the paths after it.
+    private static IEnumerable<Ask> Asks(string candidate, string[]? folders) =>
+        ChangesOnItsWay(candidate) || XscnPreviewReferences.IsUnreadableUid(candidate)
+            ? [new Ask(candidate, $"a path Godot reads differently from this tool; {XscnPreviewInstances.AllowScriptsHint}")]
+        : RemoteRefusal(candidate, candidate) is { } remote ? [new Ask(candidate, remote)]
+        : (folders is null ? [candidate] : IncludePaths(candidate, folders)).SelectMany(PathAsks);
+
+    // The paths an include can be loaded from: Godot simplifies the path, then joins a relative one to the folder of the
+    // file that has it.
+    private static IEnumerable<string> IncludePaths(string candidate, string[] folders)
+    {
+        string simplified = candidate.SimplifyPath();
+        return XscnPreviewReferences.IsAbsolutePath(simplified) ? [simplified] : folders.Select(folder => folder.PathJoin(simplified));
+    }
+
+    // A uid nothing registers is asked about as res://: ResourceLoader::exists, which an #include calls first, makes it an
+    // empty path and reads a .remap sidecar of that (resource_loader.cpp). A uid is never too long to ask about, since Godot
+    // reads an id of any length. A path with a "::" names a resource inside a file, so that file is judged as well.
+    private static Ask[] PathAsks(string path)
+    {
+        if (RemoteRefusal(path, path) is { } remote)
+        {
+            return [new Ask(path, remote)];
+        }
+
+        if (path.Length > MaxOpenedLength && !XscnPreviewReferences.IsUid(path) && UnopenedAsks(path) is { } instead)
+        {
+            return instead;
+        }
+
+        string resolved = XscnPreviewReferences.LoaderPath(path) ?? "res://";
+        int inner = resolved.IndexOf("::", StringComparison.Ordinal);
+        Ask whole = new(resolved, Refusal: null);
+        return inner < 0 ? [whole] : [new Ask(resolved[..inner], Refusal: null), whole];
+    }
+
+    // What is asked in place of a path no system opens: nothing, or about the file before a "::". Null when the path can be
+    // short enough once simplified.
+    private static Ask[]? UnopenedAsks(string path)
+    {
+        // As simplify_path reads it, and as FileAccessWindows::fix_path does: only the first takes a ".." after a "x:\" out
+        // with the part before it, and only the second one between a '\' and a ":/".
+        string[] forms = [path.SimplifyPath(), path.Replace('\\', '/').SimplifyPath()];
+        return forms.All(form => form.Length > MaxOpenedLength) ? [.. forms.Distinct(StringComparer.Ordinal).SelectMany(InnerFileAsks)] : null;
+    }
+
+    private static Ask[] InnerFileAsks(string simplified)
+    {
+        int inner = simplified.IndexOf("::", StringComparison.Ordinal);
+        return inner < 0 ? [] : PathAsks(simplified[..inner]);
+    }
+
+    // Godot's C# API ends a string at a U+0000, replaces a lone surrogate, and drops or reads by a leading byte order mark,
+    // so it would be asked about another path than the one the text names.
+    private static bool ChangesOnItsWay(string candidate) =>
+        candidate.StartsWith('\uFEFF') || candidate.StartsWith('\uFFFE') || candidate.Contains('\0') || HasLoneSurrogate(candidate);
+
+    private static bool HasLoneSurrogate(string text)
+    {
+        for (int i = 0; i < text.Length; i++)
+        {
+            if (char.IsSurrogatePair(text, i))
+            {
+                i++;
+            }
+            else if (char.IsSurrogate(text[i]))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // What a text makes Godot load that could run code, each as how it is loaded and why it is refused, and the work of
+    // loading the shader files it names.
+    private sealed record TextVerdict(bool TooLong, ImmutableArray<(string Form, string Why)> Loads, long Cost)
+    {
+        internal static readonly TextVerdict PastLimit = new(TooLong: true, [], Cost: 0);
+    }
 
     // Judges the texts of one document, each distinct text once.
     private sealed class Judge(string location, Verdicts verdicts)
@@ -186,7 +285,8 @@ internal static partial class XscnPreviewStrings
                 judged.Add(held.Text, verdict);
             }
 
-            return verdict.TooLong
+            // Godot does the work of a text again for each place that holds it.
+            return verdict.TooLong || (verdict.Loads.IsEmpty && !verdicts.TrySpend(verdict.Cost))
                 ? [$"{held.Place} has {held.Home} too long to check; {XscnPreviewInstances.AllowScriptsHint}"]
                 : verdict.Loads.Select(load => $"{held.Place} has {held.Home} that makes Godot load a file by {load.Form}: {load.Why}");
         }
@@ -200,146 +300,41 @@ internal static partial class XscnPreviewStrings
                 || tagged.Any(IsCostly)
             )
             {
-                return new TextVerdict(TooLong: true, []);
+                return TextVerdict.PastLimit;
             }
 
-            return new TextVerdict(TooLong: false, [.. Loads(IncludeForm, includes, IncludePaths), .. Loads(BbcodeForm, tagged, path => [path])]);
-        }
-
-        private IEnumerable<(string Form, string Why)> Loads(
-            string form,
-            ImmutableArray<string> candidates,
-            Func<string, IEnumerable<string>> pathsOf
-        ) => candidates.SelectMany(candidate => CandidateRefusals(candidate, pathsOf)).Distinct(StringComparer.Ordinal).Select(why => (form, why));
-
-        private IEnumerable<string> CandidateRefusals(string candidate, Func<string, IEnumerable<string>> pathsOf) =>
-            ChangesOnItsWay(candidate) ? [$"a path Godot reads differently from this tool; {XscnPreviewInstances.AllowScriptsHint}"]
-            : RemoteRefusal(candidate, candidate) is { } remote ? [remote]
-            : pathsOf(candidate).SelectMany(PathRefusals);
-
-        // The paths an include can be loaded from: Godot simplifies the path, then joins a relative one to the folder of the
-        // file that has it.
-        private IEnumerable<string> IncludePaths(string candidate)
-        {
-            string simplified = candidate.SimplifyPath();
-            return XscnPreviewReferences.IsAbsolutePath(simplified) ? [simplified] : includeFolders.Select(folder => folder.PathJoin(simplified));
-        }
-
-        // A uid nothing registers loads nothing. A path with a "::" names a resource inside a file, so that file is judged as
-        // well.
-        private IEnumerable<string> PathRefusals(string path)
-        {
-            if (RemoteRefusal(path, path) is { } remote)
-            {
-                return [remote];
-            }
-
-            if (XscnPreviewReferences.PlaceholderPath(path) is not { } resolved)
-            {
-                return [];
-            }
-
-            int inner = resolved.IndexOf("::", StringComparison.Ordinal);
-            string[] files = inner < 0 ? [resolved] : [resolved[..inner], resolved];
-            return files.Select(verdicts.Of).OfType<string>();
-        }
-
-        // Godot's C# API ends a string at a U+0000, replaces a lone surrogate, and drops or reads by a leading byte order mark,
-        // so it would be asked about another path than the one the text names.
-        private static bool ChangesOnItsWay(string candidate) =>
-            candidate.StartsWith('\uFEFF') || candidate.StartsWith('\uFFFE') || candidate.Contains('\0') || HasLoneSurrogate(candidate);
-
-        private static bool HasLoneSurrogate(string text)
-        {
-            for (int i = 0; i < text.Length; i++)
-            {
-                if (char.IsSurrogatePair(text, i))
-                {
-                    i++;
-                }
-                else if (char.IsSurrogate(text[i]))
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-    }
-
-    /// <summary>A preview's answers for the paths its documents' texts name, each path judged once.</summary>
-    internal sealed class Verdicts
-    {
-        private readonly Dictionary<string, string?> known = new(StringComparer.Ordinal);
-
-        /// <summary>Why a path a text names cannot be loaded with scripts off.</summary>
-        /// <param name="path">The resolved path.</param>
-        /// <returns>The reason, or null when the path names nothing or only files that run no code.</returns>
-        internal string? Of(string path)
-        {
-            if (!known.TryGetValue(path, out string? refusal))
-            {
-                refusal = Refusal(path);
-                known.Add(path, refusal);
-            }
-
-            return refusal;
-        }
-
-        // The first reason among the files Godot may load for the path. The files are walked one at a time, since the walk
-        // probes the disk for the sidecar of the file it gave last: a network path among them ends it before that.
-        private static string? Refusal(string path)
-        {
-            List<PreviewLoadedFile> files = [];
-            foreach (PreviewLoadedFile file in XscnPreviewReferences.LoadedFiles(path))
-            {
-                if (RemoteRefusal(file.Path, Named(file, path)) is { } remote)
-                {
-                    return remote;
-                }
-
-                files.Add(file);
-            }
-
-            return files.Any(file => Exists(file.Path)) ? files.Select(file => FileRefusal(file, path)).FirstOrDefault(why => why is not null) : null;
-        }
-
-        private static bool Exists(string path) =>
-            FileAccess.FileExists(path) || FileAccess.FileExists(path + ".import") || FileAccess.FileExists(path + ".remap");
-
-        private static string Named(PreviewLoadedFile file, string asked) => file.Path == asked ? asked : $"{file.Path}, loaded in place of {asked}";
-
-        // Why one file cannot be loaded as it is on disk; null when it holds nothing that runs.
-        private static string? FileRefusal(PreviewLoadedFile file, string asked)
-        {
-            if (file.UnsafeReason is { } reason)
-            {
-                return $"{reason}; {XscnPreviewInstances.AllowScriptsHint}";
-            }
-
-            PreviewClassification classification = XscnPreviewReferences.ClassificationInPlace(file.Path);
-            return classification.Kind == PreviewReferenceKind.Kept && !IsShaderFile(file.Path)
-                ? null
-                : KindRefusal(classification, Named(file, asked));
-        }
-
-        private static string KindRefusal(PreviewClassification classification, string named) =>
-            classification.Kind switch
-            {
-                PreviewReferenceKind.Kept =>
-                    $"{named} is a shader file whose own includes the preview does not read; {XscnPreviewInstances.AllowScriptsHint}",
-                PreviewReferenceKind.Script => $"{named} is a script; {XscnPreviewInstances.AllowScriptsHint}",
-                PreviewReferenceKind.TextScene => $"{named} is a scene the preview cannot strip in place; {XscnPreviewInstances.AllowScriptsHint}",
-                PreviewReferenceKind.TextResource => $"{named} is a text resource, which may hold a script; {XscnPreviewInstances.AllowScriptsHint}",
-                _ => XscnPreviewInstances.Refusal(classification, named)
-                    ?? $"{named} cannot be shown to hold no script; {XscnPreviewInstances.AllowScriptsHint}",
-            };
-
-        private static bool IsShaderFile(string path) =>
-            path.GetExtension() is { } extension
-            && (
-                extension.Equals("gdshader", StringComparison.OrdinalIgnoreCase)
-                || extension.Equals("gdshaderinc", StringComparison.OrdinalIgnoreCase)
+            return Judged(
+                includes
+                    .SelectMany(include => Asks(include, includeFolders).Select(ask => (IncludeForm, ask)))
+                    .Concat(tagged.SelectMany(path => Asks(path, folders: null).Select(ask => (BbcodeForm, ask))))
             );
+        }
+
+        // Each path is asked about only once those before it are, so none is after the preview's last.
+        private TextVerdict Judged(IEnumerable<(string Form, Ask Ask)> asks)
+        {
+            List<(string Form, string Why)> loads = [];
+            Dictionary<string, long> costs = new(StringComparer.Ordinal);
+            foreach ((string form, Ask ask) in asks)
+            {
+                if (ask.Refusal is null && !verdicts.TryCount(ask.Path))
+                {
+                    return TextVerdict.PastLimit;
+                }
+
+                Verdict verdict = ask.Refusal is { } refusal ? new Verdict(refusal, Cost: 0) : verdicts.Of(ask.Path);
+                if (verdict.Refusal is { } why)
+                {
+                    loads.Add((form, why));
+                }
+                else
+                {
+                    costs[ask.Path] = verdict.Cost;
+                }
+            }
+
+            // A shader whose code fails to preprocess drops what it included, as an include does, and loads it all twice.
+            return new TextVerdict(TooLong: false, [.. loads.Distinct()], checked(2 * costs.Values.Sum()));
+        }
     }
 }

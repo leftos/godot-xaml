@@ -49,7 +49,8 @@
 - **Godot's own runtime**: the classes `ClassDB` lists as core API, so neither an editor class nor a native extension's; with scripts off the preview makes only those, as `XscnPreviewClasses` judges them.
 - **GodotSignal**: the `<x:Connect>` attribute holding a signal's Godot name verbatim, used where `Signal` (the C# name) would read back as another signal, as a C# script's `Finished` would as the engine's `finished`.
 - **Hover docs file**: `metadata/docs/godot-<major>.<minor>.json`, Godot's class reference converted to Markdown by `tools/class-docs/` for the language server's hover; kept outside the metadata embed glob.
-- **Judge**: the check that refuses a scripts-off preview whose text names a file that could run code.
+- **Include cost**: the work a shader file can make Godot do as it loads it, counted from its bytes and twice the cost of each file it includes; a scripts-off preview refuses past a limit.
+- **Judge**: the check that refuses a scripts-off preview whose text, or a shader file it loads, names a file that could run code.
 - **Kept key**: an `x:Resources` key a save carries over from the previous document to the sub_resource that pairs with its entry, so a save changes only what changed (`PreviousKeys`).
 - **Key order**: the order Godot writes a dictionary's entries in: string keys by code point, other keys by Variant type then value; keys Godot cannot order keep their source order. `GodotKeyOrder`.
 - **Language server**: `src/GodotXaml.LanguageServer`, the .NET process that speaks the Language Server Protocol over stdin/stdout for the editor extensions; it serves diagnostics, formatting, hover, completions, the matching-tag highlight, tag auto-close and folding, and ships as a native executable per platform (`godot-xaml-ls-<version>-<rid>.zip` on each release).

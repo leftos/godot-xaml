@@ -350,6 +350,28 @@ public partial class Checks : Node
             ("C278", APreviewJudgesTheFilesLoadedInAPathsPlace),
             ("C279", APreviewRefusesANetworkOrPipePath),
             ("C280", AnAllowedPreviewKeepsItsText),
+            // With scripts off, each shader file the preview would load is read and its includes are followed.
+            ("C281", APreviewKeepsCleanShaderFiles),
+            ("C282", APreviewJudgesACycleOfIncludesWhole),
+            ("C283", APreviewFollowsAChainOfIncludesWithinItsBudget),
+            ("C284", APreviewReadsAShaderFileHoweverItIsNamed),
+            ("C285", APreviewJudgesARemappedShaderFileAgainstBothFolders),
+            ("C286", APreviewRefusesAnImportedShaderFile),
+            ("C287", APreviewReadsAShaderFilesBytesAsGodotDoes),
+            ("C288", AShaderFileHidesNoInclude),
+            ("C289", APreviewKeepsOtherReferencedFiles),
+            ("C290", APreviewJudgesThePathGodotLoads),
+            ("C291", APreviewRefusesAPathTooLongToCheck),
+            ("C292", APreviewBoundsTheWorkOfIncludes),
+            ("C293", APreviewBoundsThePathsItAsksAbout),
+            ("C294", APreviewKeepsALongTextWithAQuote),
+            ("C295", APreviewJudgesAUidAsGodotReadsIt),
+            ("C296", APreviewRefusesAUidPathGodotReadsNoIdIn),
+            ("C297", APreviewFollowsAPathOutOfALongPart),
+            ("C298", APreviewJudgesAnEmptyBbcodePath),
+            ("C299", APreviewRefusesAnExtensionGodotFolds),
+            ("C300", APreviewJudgesAnUnregisteredUidByTheProjectsRemap),
+            ("C301", APreviewKeepsALongTextOfAnyShape),
             // The scene format only the 4.8 betas read is refused; a 4.8 marker on a file without it refuses nothing.
             ("C159", AFileInTheBetaSceneFormatIsRefused),
             ("C161", AFourEightMarkedFileWithoutTheConstructsLoadsInAnOlderGodot),
@@ -5188,9 +5210,9 @@ public partial class Checks : Node
                 PlaceholderPathOf(uid, uidScene),
                 PlaceholderPathOf(relative, scene),
                 PlaceholderPathOf(climb, scene),
-                XscnPreviewReferences.PlaceholderPath(absentUid) is null
+                XscnPreviewReferences.LoaderPath(absentUid) is null
                     ? ""
-                    : $"{absentUid} resolves to {XscnPreviewReferences.PlaceholderPath(absentUid)}, not null",
+                    : $"{absentUid} resolves to {XscnPreviewReferences.LoaderPath(absentUid)}, not null",
                 PlaceholderStripped(scene),
                 PlaceholderStripped(uidScene),
                 PlaceholderStripped(uid),
@@ -5229,7 +5251,7 @@ public partial class Checks : Node
     // The placeholder's path resolves to the expected one.
     private static string PlaceholderPathOf(string placeholder, string expected)
     {
-        string? resolved = XscnPreviewReferences.PlaceholderPath(placeholder);
+        string? resolved = XscnPreviewReferences.LoaderPath(placeholder);
         return resolved == expected ? "" : $"{placeholder} resolves to {resolved}, not {expected}";
     }
 
