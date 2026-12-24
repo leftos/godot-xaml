@@ -587,7 +587,7 @@ Each component gets an entry here in the commit that adds its project.
 
   E18 covers GPU particles, 3D and 2D, `fixed_fps` 0 included, in the picture while the editor shows its 3D screen, where the editor's own view draws first; it runs before E16 too.
 
-  E19 (`check_preview_leaves_project`) covers hostile documents, previewed with the editor on its 3D screen, leaving the project's files, the open scene's nodes, the OS window list and the XR world scale as they were, and running no script, through a save of the open scene; it runs after E18 and before E16 (fixtures `E19.tscn`, `E19Old.tres` and `E19Evil.gd`).
+  E19 (`check_preview_leaves_project`) covers hostile documents, previewed with the editor on its 3D screen, leaving the project's files, the open scene's nodes, the OS window list and the XR world scale as they were, and running no script, through a save of the open scene, with a `preview_params` text refused when it names a script and dropped when an escape hides the name; it runs after E18 and before E16 (fixtures `E19.tscn`, `E19Old.tres` and `E19Evil.gd`).
 
   E16 covers an assembly reload stopping the server (connections, port, discovery file) and a new one starting on its own, then the setting followed live; it notes when the new port equals the old one, since the old-port refusal cannot then be checked.
 

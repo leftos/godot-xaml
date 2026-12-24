@@ -787,6 +787,8 @@ A node inside an instanced scene has no element of its own, so it selects the in
 
 What a scripts-off preview keeps out of the editor around it is proven there by E19 (`check_preview_leaves_project`, `preview_checks.gd`). It previews hostile documents, then finds the project's files outside `.godot/`, the open scene's nodes, the OS window list and the XR world scale unchanged and no script run. Only there is the dropped `preview_params` text proven in the engine, since Godot parses it only when it runs as the editor.
 
+The preview refuses such text when it names the script plainly (Text that names a file, above), so E19 also previews one that escapes a letter of the path: the rule reads a file that is not there, Godot's parse reads the script, and only the drop keeps it from running.
+
 E19 marks the open scene unsaved and saves it right after the documents that name a project file, and never asks for a garbage collection in between. A resource a preview registered under a project path is written at that save (`EditorNode::_save_external_resources`, `editor/editor_node.cpp`), and a C# garbage collection first can drop it from the resource cache, so a check with no save, or with a collection before it, could pass with the protection gone.
 
 The server itself (`XscnPreviewServer`, with `XscnPreviewFraming`, `XscnPreviewProtocol` and `XscnPreviewDiscovery`) is checked headless by a same-process client (C139 to C143): the discovery file, the first ping and the connection caps, malformed frames, renders and the path rule, latest-wins, cancel, the queue cap and the stop. The plugin's wiring (the setting, the start, the stop and the restart after a reload) has no headless check; the editor checks E13 to E16 cover it.

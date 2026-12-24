@@ -68,6 +68,9 @@ const E19_PATH := "res://fixtures/E19.tscn"
 const E19_DOC_PATH := "res://fixtures/E19Doc.xscn"
 const E19_OLD_PATH := "res://fixtures/E19Old.tres"
 const E19_EVIL_PATH := "res://fixtures/E19Evil.gd"
+# The same path with a letter escaped, once more for the value text. The rule on paths in text
+# reads a file that is not there; Godot's own parse of a preview value reads E19_EVIL_PATH.
+const E19_ESCAPED_PATH := "res://fixtures/E19\\\\u0045vil.gd"
 const E19_MARKER := "gx_e19_static_init"
 const E19_NS := 'xmlns:x="https://github.com/leftos/godot-xaml/format/1"'
 const PREVIEW_SETTING := "godot_xaml/preview_server/enabled"
@@ -406,6 +409,7 @@ func _leaves_add_hashes(folder: String, hashes: Dictionary) -> void:
 	dir.list_dir_end()
 
 
+# Each row is a name, a document and what its refusal names, empty for a document that loads.
 func _leaves_documents() -> Array:
 	var host: Node = _checks._xscn_editor_plugin()
 	var victim := _leaves_node("Victim")
@@ -416,14 +420,23 @@ func _leaves_documents() -> Array:
 		"victim3d": "../../../" + str(host.get_path_to(victim3d)),
 	}
 	return [
-		["an absolute path", _leaves_path_document(absolute, "70, 80", "7, 8, 9"), true],
-		["a path that climbs", _leaves_path_document(climbing, "90, 100", "10, 11, 12"), true],
-		["a window", _leaves_window_document(), true],
-		["the XR scale", _leaves_xr_document(), true],
-		["a visual shader's preview value", _leaves_visual_shader_document(), true],
-		["an editor class", _leaves_document('<EditorPlugin Name="E" />'), false],
-		["new resource files", _leaves_new_resources_document(), true],
-		["an existing file", _leaves_existing_file_document(), true],
+		["an absolute path", _leaves_path_document(absolute, "70, 80", "7, 8, 9"), ""],
+		["a path that climbs", _leaves_path_document(climbing, "90, 100", "10, 11, 12"), ""],
+		["a window", _leaves_window_document(), ""],
+		["the XR scale", _leaves_xr_document(), ""],
+		[
+			"a visual shader's preview value",
+			_leaves_visual_shader_document(E19_EVIL_PATH),
+			E19_EVIL_PATH
+		],
+		[
+			"a visual shader's escaped preview value",
+			_leaves_visual_shader_document(E19_ESCAPED_PATH),
+			""
+		],
+		["an editor class", _leaves_document('<EditorPlugin Name="E" />'), "EditorPlugin"],
+		["new resource files", _leaves_new_resources_document(), ""],
+		["an existing file", _leaves_existing_file_document(), ""],
 	]
 
 
@@ -484,10 +497,10 @@ func _leaves_xr_document() -> String:
 	return _leaves_document('<XROrigin3D Name="X" WorldScale="3" />')
 
 
-func _leaves_visual_shader_document() -> String:
+func _leaves_visual_shader_document(path: String) -> String:
 	var entry := (
 		'<VisualShader x:Key="V"><x:Prop Name="preview_params/x" '
-		+ 'Value=\'"Resource(\\"res://fixtures/E19Evil.gd\\")\"\' /></VisualShader>'
+		+ 'Value=\'"Resource(\\"%s\\")"\' /></VisualShader>' % path
 	)
 	var content := (
 		"<x:Resources>"
@@ -533,10 +546,11 @@ func _leaves_watch_windows() -> void:
 func _leaves_row_failure(row: Array, reply: Dictionary, baseline: Dictionary) -> String:
 	var name: String = row[0]
 	var failure := ""
-	if row[2]:
+	var refusal: String = row[2]
+	if refusal.is_empty():
 		failure = _leaves_loaded_failure(name, reply)
 	else:
-		var refused := _class_refusal_failure("EditorPlugin", reply)
+		var refused := _class_refusal_failure(refusal, reply)
 		if not refused.is_empty():
 			failure = "%s: %s" % [name, refused]
 	failure = _join(failure, _leaves_state_failure(name, baseline))
