@@ -20,24 +20,21 @@
 - [ ] GXAML-211 Preview server: a text file remapped to another text file previews the original's content
 - [ ] GXAML-267 Find the 5 RefCounted objects the headless checks leak at exit
 - [ ] GXAML-284 Split XscnSaveRoute.Save under the complexity limit
-- [ ] GXAML-301 Preview: a shader #include can load a project script with scripts off · release vNext
-  - [ ] GXAML-332 Preview: accept a string that names a clean resource or shader include · release vNext
-    - [ ] GXAML-343 Preview: accept a string that names a text resource that holds no script · release vNext
-  - [ ] GXAML-333 Prove that a scripts-off preview judges every path Godot asks for · release vNext
-  - [ ] GXAML-347 Preview: judge the files Godot opens outside BBCode and shader includes · release vNext
 - [ ] GXAML-334 Preview: watch what Godot loads while a scripts-off preview is built · release vNext+1
-- [ ] GXAML-302 Preview: RichTextLabel BBCode can load a scripted resource with scripts off · release vNext
 - [ ] GXAML-310 export.ps1: fail an export or probe run whose Godot crashed after its lines
 - [ ] GXAML-323 Preview: a scene tile whose scene holds nothing crashes the editor
 - [ ] GXAML-324 A malformed built-in scene crashes the editor when a file is opened
 - [ ] GXAML-327 Preview: add a camera to a 3D scene that has none · release vNext+1
 - [ ] GXAML-336 Preview: a SpinBox's plural format can run a translation's rule with scripts off (Godot 4.8) · release vNext+1
 - [ ] GXAML-337 Preview: an owner on a scene's first node may crash the editor
-- [ ] GXAML-339 Preview: a sidecar or remap can name a network share that gets probed
+- [ ] GXAML-339 Preview: a sidecar or remap can name a network share that gets probed · release vNext
 - [ ] GXAML-340 Preview: translation remaps are read without feature overrides
 - [ ] GXAML-344 Preview: a deleted resource still in Godot's cache can reach a scripts-off preview
 - [ ] GXAML-345 Preview: bound the paths simplified before their length is checked
 - [ ] GXAML-346 Preview: a hostile shader can still hold or crash the editor with scripts off
+- [ ] GXAML-349 Preview: a .image file can hold an SVG that opens a network share · release vNext
+- [ ] GXAML-350 Preview: freeing a scene whose TileMap renames a layer can hang the editor
+- [ ] GXAML-351 Preview: an edited shader include may keep its old text until garbage collection
 
 ## Agent tooling
 
@@ -75,5 +72,5 @@
 - [editor-extensions.md](editor-extensions.md) — GXAML-15, GXAML-16, GXAML-225, GXAML-226, GXAML-227, GXAML-230, GXAML-231, Editor support
 - [godot-proposal-scene-groups.md](godot-proposal-scene-groups.md) — GXAML-159
 - [language-server.md](language-server.md) — GXAML-276
-- [preview-scripts-off-guard.md](preview-scripts-off-guard.md) — GXAML-301, GXAML-302, GXAML-334
+- [preview-scripts-off-guard.md](preview-scripts-off-guard.md) — GXAML-334
 - [v1-design.md](v1-design.md) — GXAML-18, GXAML-19, Agent tooling, Core format, Editor support, Godot addon
