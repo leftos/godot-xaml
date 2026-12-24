@@ -12,10 +12,10 @@ namespace GodotXaml.Addon;
 /// The properties that would let a document previewed with scripts off act on the editor around the picture, load project
 /// code or keep processing, which the strip drops or overrides: a resource registered under a project path, which the
 /// editor's next scene save writes over the project's file; a native popup, dialog or menu; a window that blocks its
-/// parent's input; a tray icon; the XR server's scale; a camera; the shader globals; a VisualShader's preview values; sound;
-/// a node's own process mode, an XRCamera3D's Always mode overridden to Inherit; an AnimationTree's anim_player, from which
-/// Godot sets its root_node to a path made with unique names; and a PopupMenu's old items, which would move a built node
-/// (<see cref="XscnPreviewPaths"/>).
+/// parent's input; a tray icon; the XR server's scale; a camera; the shader globals; a VisualShader's preview values;
+/// a visual shader's copy for each scene; sound; a node's own process mode, an XRCamera3D's Always mode overridden to
+/// Inherit; an AnimationTree's anim_player, from which Godot sets its root_node to a path made with unique names; and a
+/// PopupMenu's old items, which would move a built node (<see cref="XscnPreviewPaths"/>).
 /// </summary>
 /// <remarks>
 /// The engine's side, 4.7.2 and 4.8:
@@ -35,6 +35,11 @@ namespace GodotXaml.Addon;
 /// <item>A VisualShader's preview_params/{name} text goes to str_to_var in its _set when Godot runs as the editor
 /// (modules/visual_shader/visual_shader.cpp:1801, 4.8 :1463), so Resource("res://evil.gd") there loads a project script;
 /// they are the shader editor's own preview values, so dropping them changes no picture.</item>
+/// <item>A resource with resource_local_to_scene on an instance's root and one of the same class that its scene has on the
+/// same property are merged: the first's properties are set on the second's copy one by one
+/// (scene/resources/packed_scene.cpp:92-127, 4.8 :157-193). A visual shader cannot replace a node at a place that has one,
+/// so a node's keys would land on a node of another class, which 4.7 casts without a check
+/// (modules/visual_shader/visual_shader.cpp:1838-1848). No visual shader, group or node of either keeps it.</item>
 /// <item>4.8's audio players start unless they are part of the edited scene
 /// (scene/audio/audio_stream_player_internal.cpp:102).</item>
 /// <item>A node's own process_mode outranks its disabled parent's: Node::_can_process reads the node's own mode first
@@ -66,6 +71,9 @@ internal static class XscnPreviewReach
 
     // VisualShader's preview value properties, one per previewed parameter.
     private const string PreviewParamsPrefix = "preview_params/";
+
+    // Resource's property that gives each instance of a scene a copy of its own.
+    private const string LocalToSceneProperty = "resource_local_to_scene";
 
     private static readonly ImmutableHashSet<string> ResourceNames = ImmutableHashSet.Create(
         StringComparer.Ordinal,
@@ -115,10 +123,13 @@ internal static class XscnPreviewReach
     internal static Func<bool>? SandboxProbe { get; set; }
 
     /// <summary>Whether a resource's property of the name stays.</summary>
+    /// <param name="type">The resource's class, or null when the text names none.</param>
     /// <param name="name">The property's name.</param>
     /// <returns>False for a property to drop.</returns>
-    internal static bool KeepsOnResource(string name) =>
-        !ResourceNames.Contains(name) && !name.StartsWith(PreviewParamsPrefix, StringComparison.Ordinal);
+    internal static bool KeepsOnResource(string? type, string name) =>
+        !ResourceNames.Contains(name)
+        && !name.StartsWith(PreviewParamsPrefix, StringComparison.Ordinal)
+        && !(name == LocalToSceneProperty && XscnPreviewVisualShaders.Covers(type));
 
     /// <summary>Whether a node's property of the name stays, or its name in the node's node_paths.</summary>
     /// <param name="type">The class the node names, or null when it names none.</param>

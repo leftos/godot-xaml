@@ -87,7 +87,7 @@ public partial class Checks
 
     // C255: each property that acts on the editor or keeps a node processing leaves a node of the class that has it and a
     // node whose class another scene says, in the values and in node_paths; camera_is_active leaves its resource too, and
-    // visible a FileDialog in a sandboxed editor.
+    // visible a FileDialog in a sandboxed editor; resource_local_to_scene leaves a visual shader and its nodes alone.
     private static string AStripDropsWhatReachesTheEditor()
     {
         (string Name, string Type, string Value, TscnProperty[] Written)[] rows =
@@ -123,10 +123,17 @@ public partial class Checks
                 ReachSubResource("VisualShader", "preview_params/x = \"Resource(\\\"res://evil.gd\\\")\"\nmode = 1\n"),
                 new TscnProperty("mode", new GodotInt(1))
             ),
+            LocalToSceneFailure("VisualShader"),
+            LocalToSceneFailure("VisualShaderNodeFloatConstant"),
+            LocalToSceneFailure("ShaderMaterial", new TscnProperty("resource_local_to_scene", new GodotBool(true))),
+            LocalToSceneFailure("ViewportTexture", new TscnProperty("resource_local_to_scene", new GodotBool(true))),
             WithSandbox(true, SandboxedFileDialogFailure),
             WithSandbox(false, UnsandboxedFileDialogFailure),
         ]);
     }
+
+    private static string LocalToSceneFailure(string type, params TscnProperty[] expected) =>
+        StrippedSubResourceFailure($"resource_local_to_scene on a {type}", ReachSubResource(type, "resource_local_to_scene = true\n"), expected);
 
     // Runs the check with the strip told whether the editor is sandboxed.
     private static string WithSandbox(bool sandboxed, Func<string> check)

@@ -2,9 +2,11 @@
 
 Design for GXAML-301 (a shader `#include` can load a project script with scripts off), GXAML-302 (RichTextLabel BBCode can load a scripted resource), GXAML-306 (refuse editor-only and extension classes) and GXAML-307 (keep a scripts-off document out of the editor around it). It comes from a design review over the measurements in GXAML-301's comments ("the map" below: the case table, the grammars, the include bases).
 
-Built: the class refusal (`XscnPreviewClasses`), the translation containment, the preview's own 3D world with the default sun and sky (`XscnPreviewWorld`), the dropped properties (`XscnPreviewReach`), the emptied NodePaths (`XscnPreviewPaths`), the two path finders of the core (`src/GodotXaml.Core/LoadPaths/`), the judge over them (`XscnPreviewStrings`) and its following of each shader file's includes (`XscnPreviewStrings.Verdicts`, `XscnPreviewShaderFiles`).
+Built: the class refusal (`XscnPreviewClasses`), the translation containment, the preview's own 3D world with the default sun and sky (`XscnPreviewWorld`), the dropped properties (`XscnPreviewReach`), the emptied NodePaths (`XscnPreviewPaths`), the two path finders of the core (`src/GodotXaml.Core/LoadPaths/`).
 
-The judge does not yet accept a clean text resource a string names (GXAML-343), apply the `VisualShader` rule (GXAML-342) or judge the files Godot opens outside BBCode and includes (GXAML-347), and its proof against Godot's recorded loads (GXAML-333) and the guard (GXAML-334) are not built.
+Also built: the judge over them (`XscnPreviewStrings`), its following of each shader file's includes (`XscnPreviewStrings.Verdicts`, `XscnPreviewShaderFiles`) and the `VisualShader` rule (`XscnPreviewVisualShaders`).
+
+The judge does not yet accept a clean text resource a string names (GXAML-343) or judge the files Godot opens outside BBCode and includes (GXAML-347), and its proof against Godot's recorded loads (GXAML-333) and the guard (GXAML-334) are not built.
 
 The engine behaviour is read from source, and [Probes](#probes) records what runs on 4.7.2 and 4.8 showed.
 
@@ -22,7 +24,7 @@ Owner ruling on the release: the judge ships alone in this release (GXAML-331 to
 
 Owner ruling on the order: GXAML-306 and GXAML-307 come first in the next release, right after GXAML-294.
 
-Order of work: GXAML-342, GXAML-347, GXAML-343, GXAML-333, then the guard (GXAML-334). One at a time, since all of them edit the same addon files.
+Order of work: GXAML-347, GXAML-343, GXAML-333, then the guard (GXAML-334). One at a time, since all of them edit the same addon files.
 
 ## Why translation is contained
 
@@ -72,11 +74,13 @@ Unarmed or off the main thread, `_RecognizePath` returns false after one volatil
 2. Include candidates are judged under every known tokenizer variant (4.7.2 and 4.8), whatever engine runs. This replaces the map's invariant 3: a union needs no version switch and fails closed.
 3. One classifier, `XscnPreviewReferences`: the judge resolves with `LoaderPath`, classifies each of `LoadedFiles` by `ClassificationInPlace` and reads each shader file among them for its includes; the guard is to use the same classifier and never re-enters `ResourceLoader`.
 4. A candidate naming no file, sidecar or remap is safe (map decision 1).
-5. A VisualShader's strings are judged by a rule of their own (`GodotVisualShaderStrings`), since Godot joins them, replaces port names, and only then strips comments, so a comment in one string hides nothing for certain:
-   - A port name, a parameter name, or a name inside a property's name is an ASCII identifier. An enum name holds no double quote, backslash, `#`, `*` or line break.
-   - A `VisualShaderNodeGlobalExpression` is judged as written, comments included: a double quote stands only on a line that is blanks, then `#include "path"`, then anything without a double quote. The path is not empty and holds no backslash, `#`, `*` or NUL. Each such path is judged like any other. One whose node has a port is refused, since Godot writes its text again with the port names replaced.
-   - Every other string of a `VisualShader`, a `VisualShaderGroup` or one of their nodes holds no double quote, and a property that takes text has a String or a StringName or is refused: Godot turns any other value into text, and a resource's text starts with its unescaped name. A container that holds a string or an object is refused too.
-   - Anything else is refused with GXC0121. The cost: an `#include` inside a `VisualShaderNodeExpression`, and a quoted word in a comment, are refused.
+5. A VisualShader's strings are judged by a rule of their own (`XscnPreviewVisualShaders`, over `GodotVisualShaderStrings`), since Godot joins them, replaces port names, and only then strips comments, so a comment in one string hides nothing for certain. It covers a `VisualShader`, a `VisualShaderGroup`, a `ShaderGraph`, their nodes and a class that may be one, and every write of a property:
+   - A `nodes/` property has the form Godot writes, and every other part of a property's name between its slashes is an ASCII identifier. A node's `size`, ports and `expression` follow a `node` that is a sub-resource of a class that has them.
+   - A port name or a parameter name is an ASCII identifier; a parameter, varying or input name may also be empty or `[None]`. A list of ports is written as Godot writes it. An enum name holds no double quote, backslash, `#`, `*` or line break.
+   - A `VisualShaderNodeGlobalExpression` is judged as written, comments included: a double quote stands only on a line that is blanks, then `#include "path"`, then anything without a double quote. The path is not empty and holds no backslash, `#`, `*` or NUL. Each such path is judged like any other, and one in a group is a whole path. One whose node has a port is refused, since Godot writes its text again with the port names replaced.
+   - Every other string holds no double quote, and a property that takes text has a String or a StringName or is refused: Godot turns any other value into text, and a resource's text starts with its unescaped name. A resource is accepted only on a property that holds one, and a container that holds a string, a resource or an object is refused.
+   - A `VisualShader`'s own `code` and its `preview_params/` values are left out.
+   - Anything else is refused with GXC0121. The cost: an `#include` inside a `VisualShaderNodeExpression`, a quoted word in a comment, a relative include in a group, and the `size`, ports or `expression` of a node kept in a file of its own, are refused.
 
    On any class, a value on `text`, `bbcode_text` or `code` that Godot would join or print into text (a container, a NodePath, a resource reference) is refused: Godot makes one text of it, so a path can be split over its items, a resource's unescaped name included, and Godot never saves one there. No other property hands a container's text to a loader.
 6. The guard is armed only on the scripts-off path, on the main thread, from before `XscnPreviewScene.LoadAndInstantiate` (`:106`) until `host.AddChild(viewport)` (`XscnPreviewServer.cs:780`) returns, and disarmed in `finally`. A canary proves it at both ends.

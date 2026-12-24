@@ -51,6 +51,19 @@ public static class GodotVisualShaderStrings
     public static bool IsPlain(string text) => (text ?? string.Empty).IndexOf('"') < 0;
 
     /// <summary>
+    /// True when text is a list of ports as Godot writes one: <c>id,type,name</c> items each ended by <c>;</c>, the id and
+    /// the type decimal numbers and the name an ASCII identifier (<see cref="IsName"/>). The empty string is a list of no
+    /// port.
+    /// </summary>
+    /// <param name="text">The list, which may be incomplete.</param>
+    /// <returns>True when every item has that form.</returns>
+    public static bool IsPortList(string text)
+    {
+        string list = text ?? string.Empty;
+        return list.Length == 0 || (list[^1] == ';' && Array.TrueForAll(list[..^1].Split(';'), IsPort));
+    }
+
+    /// <summary>
     /// True when a VisualShaderNodeGlobalExpression's code can be answered for: it has no ports, and every line
     /// holding a double quote is spaces or tabs, then <c>#include "</c>, then a path with no backslash, <c>#</c>,
     /// <c>*</c> or NUL, then <c>"</c>, then anything without a double quote. Comments are not stripped, since Godot
@@ -75,6 +88,10 @@ public static class GodotVisualShaderStrings
 
         return TryCollectIncludes(code ?? string.Empty, out includes);
     }
+
+    private static bool IsPort(string item) => item.Split(',') is [var id, var type, var name] && IsNumber(id) && IsNumber(type) && IsName(name);
+
+    private static bool IsNumber(string text) => text.Length > 0 && text.All(char.IsAsciiDigit);
 
     // Every line holding a double quote must be an include line. A line with none needs no check: an #include with no
     // quote takes the next quoted text of the joined code, which is a listed path or an enum list Godot refuses.

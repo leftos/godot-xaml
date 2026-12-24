@@ -377,6 +377,20 @@ A text or path too long to check gives `<location>: <place> has text in <propert
 
 A value on `text`, `bbcode_text` or `code` that Godot would join or print into text (an array, a dictionary, a NodePath, a resource reference) gives `<location>: <place> has a value in <property> that Godot would join into text the preview cannot check`; in a `_bundled`, the place ends in `'s node <index>`.
 
+With scripts off the preview also refuses a string of a `VisualShader`, a `VisualShaderGroup`, a `ShaderGraph` or one of their nodes that Godot would join into shader code in a way the preview cannot check, in the text and in every scene and text resource it references: `<location>: <place> has a value in <property> that a visual shader would join into code the preview cannot check: <what>; turn on godot_xaml/preview_server/allow_scripts to preview it`. `<what>` is one of:
+
+- `it holds a double quote`
+- `it is not a plain name`
+- `it is not a list of ports as Godot writes one`
+- `an enum name in it holds a double quote, a backslash, #, * or a line break`
+- `it is not text`
+- `it holds text or a resource inside a list or dictionary`
+- `a global expression with a port has its text written twice`
+- `a double quote stands outside a plain #include line`
+- `a group's #include must be a whole path`
+
+A property Godot does not write there, a node's `size`, ports or `expression` without its `node` set first to a sub-resource that has them included, gives `<location>: <place> has a property <name>, which Godot does not write in a visual shader; turn on godot_xaml/preview_server/allow_scripts to preview it`. The files a global expression includes are judged like any other include.
+
 An ext_resource, instance placeholder or `Resource()` path too long to check gives `<location> names a path too long to check; turn on godot_xaml/preview_server/allow_scripts to preview it`. A `uid://` path there that Godot reads no id in gives `<location> names a path Godot reads differently from this tool, which the preview cannot check`.
 
 A sub-resource id holding `/`, `\` or `:` gives `<location> holds a sub-resource with the id "<id>", which Godot reads as part of a path`. The messages here that do not say how to lift the refusal themselves end `; turn on godot_xaml/preview_server/allow_scripts to preview it`. Remove the name or value, or allow scripts for the preview.

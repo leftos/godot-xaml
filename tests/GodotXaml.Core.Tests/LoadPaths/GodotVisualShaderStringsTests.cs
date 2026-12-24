@@ -49,6 +49,27 @@ public sealed class GodotVisualShaderStringsTests
     public void RefusesAPlainStringWithADoubleQuote(string text) => Assert.False(GodotVisualShaderStrings.IsPlain(text));
 
     [Theory]
+    [InlineData("")]
+    [InlineData("0,0,a;")]
+    [InlineData("0,0,input_a;12,4,b;")]
+    public void AcceptsAPortList(string text) => Assert.True(GodotVisualShaderStrings.IsPortList(text));
+
+    [Theory]
+    [InlineData(";")]
+    [InlineData("0,0,a")]
+    [InlineData("0,0,a b;")]
+    [InlineData("0,0,/* a;")]
+    [InlineData("0,0,;")]
+    [InlineData("0,0;")]
+    [InlineData("0,0,a,b;")]
+    [InlineData("x,0,a;")]
+    [InlineData("0,-1,a;")]
+    [InlineData("0,\u0661,a;")]
+    [InlineData("0,0,a;;")]
+    [InlineData("0,0,a;1,0,\"b;")]
+    public void RefusesAPortListGodotDoesNotWrite(string text) => Assert.False(GodotVisualShaderStrings.IsPortList(text));
+
+    [Theory]
     [InlineData("#include \"res://p/safe.gdshaderinc\"\nfloat f() { return 1.0; }", false, new[] { "res://p/safe.gdshaderinc" })]
     [InlineData("\t#include \"a.gdshaderinc\" // note\n", false, new[] { "a.gdshaderinc" })]
     [InlineData("\t#include \"a.gdshaderinc\" // note\r\n", false, new[] { "a.gdshaderinc" })]

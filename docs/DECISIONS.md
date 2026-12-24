@@ -591,7 +591,25 @@ Orchestrator decisions, open to the owner:
 
 A clean text resource a string names is still refused (GXAML-343), and the files Godot opens outside BBCode and includes are not judged (GXAML-347).
 
-A `VisualShader`'s strings are read like any other text: the core's rule for them (`GodotVisualShaderStrings`), which covers what Godot joins before it strips comments, is not applied (GXAML-342). The guard is not built (GXAML-334; [`plans/preview-scripts-off-guard.md`](plans/preview-scripts-off-guard.md)).
+**Visual shaders.** Godot joins the strings of a visual shader into one code, replaces port names, writes quotes round enum names, and only then strips comments and loads what the code includes. So every string of a `VisualShader`, a `VisualShaderGroup`, a `ShaderGraph` and their nodes is also held to a form that keeps it in its place in the code (`XscnPreviewVisualShaders`, over `GodotVisualShaderStrings`), in the document and each stripped copy.
+
+The rule is [`plans/preview-scripts-off-guard.md`](plans/preview-scripts-off-guard.md), "Invariants and sites".
+
+Read from Godot's source (`modules/visual_shader/`), not run:
+
+- `VisualShader::_set` and `ShaderGraph::_set` read more spellings of a `nodes/` name than Godot writes (an unknown function as `vertex`, the digits of an id, anything after the key), so two names could reach one node and hide a port. Only the written form is accepted.
+- Godot 4.7.2 casts the node to the class that has `size`, the ports or `expression` without a check, so one set where no such node was placed crashes the editor or writes over another object.
+- `VisualShaderNodeParameter::_set` still takes `uniform_name`, the Godot 3 name of `parameter_name`, so both are judged alike.
+
+Orchestrator decisions, open to the owner:
+
+- A `VisualShader`'s own `code` is left out of the rule, since Godot preprocesses it alone and every text is read anyway; older files hold quoted enum hints there. `preview_params/` values are left out too: the strip drops them, and Godot saves a texture there as quoted text.
+- A group's include is a whole path with no `.` or `..` part, since the shader that uses the group decides where a relative one starts and may be in another file.
+- A node's `size`, ports and `expression` are accepted only after its `node` is set to a sub-resource of a class that has them, so a node kept in a file of its own has none accepted. Before Godot 4.8 the ids 0 and 1 have none either, since its `add_node` takes no id below 2; 4.8 numbers a user's nodes from 1.
+- A sub-resource that a `script` property names is no node of a visual shader, since the strip removes it and would leave the place empty.
+- `resource_local_to_scene` is dropped from visual shaders, groups and their nodes: Godot 4.7.2 merges two such shaders, of an instanced scene and of the one that instances it, so one's keys would land on the other's nodes. The cost: instances in a previewed scene share the shader.
+
+The guard is not built (GXAML-334; [`plans/preview-scripts-off-guard.md`](plans/preview-scripts-off-guard.md)).
 
 The allowing setting is `godot_xaml/preview_server/allow_scripts`. With scripts off, the strip covers the text's own scripts, every scene and text resource file the text or its files reference at any depth, and the script types of typed containers, and leaves no connection, no animation that plays, no translating RichTextLabel and no NodePath that leaves its scene. A file a text names is judged, not stripped (Text that names a file, above).
 
@@ -733,7 +751,7 @@ Neither speaks for a `VisualShader`: Godot joins its nodes' strings, replaces po
 
 A container set on a property Godot reads as BBCode or shader code is refused rather than read, because Godot joins it into one text and a path can be split over its items.
 
-The preview's judge calls the two finders ("The preview server": Text that names a file). Nothing calls the `VisualShader` rule yet.
+The preview's judge calls the two finders and the `VisualShader` rule ("The preview server": Text that names a file, Visual shaders).
 
 ## Name
 

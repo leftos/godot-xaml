@@ -25,7 +25,7 @@
 - With scripts off, the live preview refuses a malformed built-in scene that would crash the editor.
 - With scripts off, a visual shader's saved preview values can no longer load a project script in the live preview.
 - With scripts off, a previewed scene can no longer move nodes of the scene you have open or show the editor in its picture.
-- With scripts off, the live preview refuses a scene whose shader code, shader files or BBCode text name a file that could run project code.
+- With scripts off, the live preview refuses a scene whose shaders, visual shaders, shader files or BBCode text name a file that could run project code.
 - The live preview draws a 3D scene in its own world, not the editor's, with the default sun and sky where it has none.
 - The live preview draws a scene's windows and dialogs in the picture instead of opening them on the desktop.
 - With scripts off, a previewed document can no longer make the editor's next scene save overwrite or create project files.

@@ -372,6 +372,17 @@ public partial class Checks : Node
             ("C299", APreviewRefusesAnExtensionGodotFolds),
             ("C300", APreviewJudgesAnUnregisteredUidByTheProjectsRemap),
             ("C301", APreviewKeepsALongTextOfAnyShape),
+            // With scripts off, the strings a visual shader joins into its code are judged by the rule for them.
+            ("C302", APreviewKeepsAVisualShaderGodotWrites),
+            ("C303", APreviewJudgesTheIncludesOfAGlobalExpression),
+            ("C304", APreviewRefusesAGlobalExpressionItCannotAnswerFor),
+            ("C305", APreviewRefusesAVisualShaderNameGodotDoesNotWrite),
+            ("C306", APreviewJudgesTheValuesOfAVisualShadersNodes),
+            ("C307", APreviewRefusesAnIncludeSplitOverStrings),
+            ("C308", APreviewJudgesAVisualShaderGroup),
+            ("C309", APreviewRefusesAResourceAsAVisualShadersText),
+            ("C310", APreviewRefusesAPropertyOfANodeThatIsNotThere),
+            ("C311", APreviewRefusesAPropertyOfANodeAScriptPropertyNames),
             // The scene format only the 4.8 betas read is refused; a 4.8 marker on a file without it refuses nothing.
             ("C159", AFileInTheBetaSceneFormatIsRefused),
             ("C161", AFourEightMarkedFileWithoutTheConstructsLoadsInAnOlderGodot),

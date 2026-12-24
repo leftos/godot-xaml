@@ -265,7 +265,7 @@ internal static class XscnPreviewScene
 
     // A resource's properties with no script, nothing in a _bundled that runs, and no path that leaves the file's scene.
     private static ImmutableArray<TscnProperty> StrippedResource(string? type, ImmutableArray<TscnProperty> properties, RemovedResources removed) =>
-        Stripped(XscnPreviewPaths.OfResource(type, XscnPreviewBundled.Stilled(type, properties)), removed);
+        Stripped(type, XscnPreviewPaths.OfResource(type, XscnPreviewBundled.Stilled(type, properties)), removed);
 
     // Whether Godot makes the node from this text: it has a class, or an instance the strip left.
     private static bool Creates(TscnNode node) => node.Type is not null || node.Instance is not (null or GodotNull);
@@ -297,7 +297,11 @@ internal static class XscnPreviewScene
                 .. nodes.Select(node =>
                     node with
                     {
-                        Properties = Stripped(XscnPreviewPaths.OfNode(node, XscnPreviewPaths.DepthOf(isRoot: node.Parent is null)), removed),
+                        Properties = Stripped(
+                            resourceType: null,
+                            XscnPreviewPaths.OfNode(node, XscnPreviewPaths.DepthOf(isRoot: node.Parent is null)),
+                            removed
+                        ),
                     }
                 ),
             ],
@@ -460,9 +464,13 @@ internal static class XscnPreviewScene
         }
     }
 
-    // A script property that names a script. Any other value, such as the explicit null an instance or an override carries
-    // to detach its scene's script (Script="{x:Null}"), attaches nothing and stays.
-    private static bool IsScriptReference(TscnProperty property) =>
+    /// <summary>
+    /// Whether the property is a script property that names a script. Any other value, such as the explicit null an instance
+    /// or an override carries to detach its scene's script (<c>Script="{x:Null}"</c>), attaches nothing and stays.
+    /// </summary>
+    /// <param name="property">The property.</param>
+    /// <returns>True for a property the strip drops, with the resource it names.</returns>
+    internal static bool IsScriptReference(TscnProperty property) =>
         string.Equals(property.Name, ScriptProperty, StringComparison.Ordinal) && property.Value is GodotResourceRef or GodotPathRef;
 
     /// <summary>
@@ -490,11 +498,12 @@ internal static class XscnPreviewScene
         return segments.Count == 0 ? "." : string.Join('/', segments);
     }
 
-    // Every resource's properties and every node's pass here; no node has a property KeepsOnResource drops.
-    private static ImmutableArray<TscnProperty> Stripped(ImmutableArray<TscnProperty> properties, RemovedResources removed) =>
+    // Every resource's properties and every node's, with no resource class, pass here; no node has a property
+    // KeepsOnResource drops.
+    private static ImmutableArray<TscnProperty> Stripped(string? resourceType, ImmutableArray<TscnProperty> properties, RemovedResources removed) =>
         [
             .. properties
-                .Where(property => !IsScriptReference(property) && XscnPreviewReach.KeepsOnResource(property.Name))
+                .Where(property => !IsScriptReference(property) && XscnPreviewReach.KeepsOnResource(resourceType, property.Name))
                 .Select(property => property with { Value = Nulled(property.Value, removed) }),
         ];
 

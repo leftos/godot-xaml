@@ -53,6 +53,13 @@ What godot-xaml does not do, or does differently from a `.tscn`.
   Each `.gdshader` or `.gdshaderinc` the scene would load is read and its includes are followed. It is refused when they reach a file that could run code, when it includes itself, is not plain UTF-8 or holds a 0 byte, has an `.import` sidecar, or passes the preview's limits on the number, size and nesting cost of shader files.
 
   Allowing scripts previews them.
+- **With scripts off the live preview refuses some visual shaders that run in the game,** with [`GXC0121`](../format/diagnostics.md#gxc0121-instance-not-stripped). Refused are a double quote in an expression, a title or a description, a comment's included, and so an `#include` inside an Expression node.
+
+  In a Global Expression node a double quote stands only on an `#include "path"` line, and the node is refused if it has a port. In a visual shader group that path must be a whole one, such as `res://...`.
+
+  A shader whose Expression, Global Expression, group or other resizable node is a resource file of its own is refused too. So are a port or parameter name that is not a plain identifier, an enum name with a double quote, backslash, `#`, `*` or line break, and text inside an array or dictionary, such as in metadata.
+
+  The shader's saved preview values do not get it refused. Allowing scripts previews these.
 - **With scripts off the live preview can leave out an override.** An override whose target was renamed or moved in its own scene is missing from the preview, in a built-in scene too, though Godot itself can find it by its node id.
 - **With scripts off some links between nodes do not work in the live preview.** A link (a `NodePath`) that climbs two or more levels, out of an instanced scene, or up from an inline resource or an animation track does not work in the picture, and nor does an absolute one.
 

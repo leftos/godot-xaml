@@ -51,9 +51,12 @@ internal static partial class XscnPreviewStrings
     {
         Section[] sections = [.. Sections(document)];
         var judge = new Judge(location, verdicts);
+        XscnPreviewVisualShaders.Findings visualShaders = XscnPreviewVisualShaders.Of(sections);
         IEnumerable<string> ofTexts = sections
             .SelectMany(JoinedRefusals)
+            .Concat(visualShaders.Refusals)
             .Concat(sections.SelectMany(HeldTexts).Concat(NodeNames(document)).SelectMany(judge.Refusals))
+            .Concat(visualShaders.Includes.SelectMany(judge.IncludeRefusals))
             .Distinct(StringComparer.Ordinal)
             .Select(refusal => $"{location}: {refusal}");
         return IdRefusals(document, location).Concat(ofTexts);
@@ -70,15 +73,19 @@ internal static partial class XscnPreviewStrings
                 $"{location} holds a sub-resource with the id \"{id}\", which Godot reads as part of a path; {XscnPreviewInstances.AllowScriptsHint}"
             );
 
-    // A place of the document that has properties: a node, a sub-resource or the resource, with the resource's class.
-    private sealed record Section(string Place, string? ResourceType, ImmutableArray<TscnProperty> Properties);
+    // A place of the document that has properties: a node, a sub-resource or the resource, with the resource's class and
+    // the sub-resource's id.
+    internal sealed record Section(string Place, string? ResourceType, ImmutableArray<TscnProperty> Properties)
+    {
+        internal string? SubResourceId { get; init; }
+    }
 
     // A text of the document, where it is and what it is there.
     private readonly record struct Held(string Place, string Home, string Text);
 
     private static IEnumerable<Section> Sections(TscnDocument document) =>
         [
-            .. document.SubResources.Select(sub => new Section($"sub-resource {sub.Id}", sub.Type, sub.Properties)),
+            .. document.SubResources.Select(sub => new Section($"sub-resource {sub.Id}", sub.Type, sub.Properties) { SubResourceId = sub.Id }),
             new Section("the resource", document.Header.Type, document.ResourceProperties),
             .. document.Nodes.Select(node => new Section(PlaceOf(node), null, node.Properties)),
         ];
@@ -285,7 +292,22 @@ internal static partial class XscnPreviewStrings
                 judged.Add(held.Text, verdict);
             }
 
-            // Godot does the work of a text again for each place that holds it.
+            return Refusals(held, verdict);
+        }
+
+        // An include of a visual shader's text, which the reading of the text by itself may have taken for a comment's.
+        internal IEnumerable<string> IncludeRefusals(XscnPreviewVisualShaders.Include include)
+        {
+            var held = new Held(include.Place, $"text in {include.Property}", include.Path);
+            return Refusals(
+                held,
+                IsCostly(include.Path) ? TextVerdict.PastLimit : Judged(Asks(include.Path, includeFolders).Select(ask => (IncludeForm, ask)))
+            );
+        }
+
+        // Godot does the work of a text again for each place that holds it.
+        private IEnumerable<string> Refusals(Held held, TextVerdict verdict)
+        {
             return verdict.TooLong || (verdict.Loads.IsEmpty && !verdicts.TrySpend(verdict.Cost))
                 ? [$"{held.Place} has {held.Home} too long to check; {XscnPreviewInstances.AllowScriptsHint}"]
                 : verdict.Loads.Select(load => $"{held.Place} has {held.Home} that makes Godot load a file by {load.Form}: {load.Why}");
