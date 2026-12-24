@@ -27,12 +27,10 @@
 - [ ] GXAML-327 Preview: add a camera to a 3D scene that has none · release vNext+1
 - [ ] GXAML-336 Preview: a SpinBox's plural format can run a translation's rule with scripts off (Godot 4.8) · release vNext+1
 - [ ] GXAML-337 Preview: an owner on a scene's first node may crash the editor
-- [ ] GXAML-339 Preview: a sidecar or remap can name a network share that gets probed · release vNext
 - [ ] GXAML-340 Preview: translation remaps are read without feature overrides
 - [ ] GXAML-344 Preview: a deleted resource still in Godot's cache can reach a scripts-off preview
 - [ ] GXAML-345 Preview: bound the paths simplified before their length is checked
 - [ ] GXAML-346 Preview: a hostile shader can still hold or crash the editor with scripts off
-- [ ] GXAML-349 Preview: a .image file can hold an SVG that opens a network share · release vNext
 - [ ] GXAML-350 Preview: freeing a scene whose TileMap renames a layer can hang the editor
 - [ ] GXAML-351 Preview: an edited shader include may keep its old text until garbage collection
 
