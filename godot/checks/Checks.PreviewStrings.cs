@@ -27,7 +27,8 @@ public partial class Checks
     private const string StrImage = "[img]" + StrResource + "[/img]";
     private const string StrInclude = "#include \"" + StrScript + "\"";
     private const string StrTarget = "node \"Target\"";
-    private const string StrIsResource = "is a text resource, which may hold a script; " + AllowScriptsHint;
+    private const string StrIsResource = "is a text resource that holds a script or something else the preview would strip; " + AllowScriptsHint;
+    private const string StrMayHoldScript = "is a text resource, which may hold a script; " + AllowScriptsHint;
     private const string StrIsRemote = "is a network or pipe path; " + AllowScriptsHint;
 
     // C273: a shader include in every form Godot's preprocessor reads that names a script, a scene or a resource is
@@ -294,7 +295,7 @@ public partial class Checks
     {
         const string root = "res://";
         const string image = "[img][/img]";
-        string why = StrImageMessage(StrTarget, "text in text", $"{StrResource}, loaded in place of {root} {StrIsResource}");
+        string why = StrImageMessage(StrTarget, "text in text", $"{StrResource}, loaded in place of {root} {StrMayHoldScript}");
         string remapped;
         try
         {
@@ -320,7 +321,7 @@ public partial class Checks
         StrTextFailure(
             what,
             ReachTyped("RichTextLabel", StrLine("text", $"[img]{json}[/img]")),
-            StrImageMessage(StrTarget, "text in text", $"{StrResource}, loaded in place of {json} {StrIsResource}")
+            StrImageMessage(StrTarget, "text in text", $"{StrResource}, loaded in place of {json} {StrMayHoldScript}")
         );
 
     // C279: a network or pipe path is refused by its text, in BBCode, in an include and as a remap's target.

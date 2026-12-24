@@ -361,16 +361,28 @@ With scripts off the preview also refuses text that names a file that could run 
 
 The message is `<location>: <place> has text in <property> that makes Godot load a file by <#include or BBCode>: <why>`, with `has a property name` or `has a name` in place of `has text in <property>` for those two. The place is a node, a sub-resource or the resource.
 
-`<why>` names the path and says it `is a script`, `is a scene the preview cannot strip in place`, `is a text resource, which may hold a script`, or gives the message of the file's own kind, as above and below. A file loaded through a remap or a translation is named `<file>, loaded in place of <path>`.
+`<why>` names the path and says it `is a script`, `is a scene the preview cannot strip in place`, `is a text resource, which may hold a script` (a text resource the preview does not read, below), or gives the message of the file's own kind, as above and below. A file loaded through a remap or a translation is named `<file>, loaded in place of <path>`.
 
 It can also be `<path> is a network or pipe path` (`//…`, `pipe:`, or an absolute path whose first part is a bare word) or `a path Godot reads differently from this tool`. A path that names no file is not refused.
+
+A `.tres` or `.xres` that a text, a shader file or another such resource names is read and judged as it is on disk. One with another extension, one loaded in another path's place and one with an `.import` or `.remap` beside it are not read, and keep `is a text resource, which may hold a script`. One that is a script resource `is a script`. The messages for the rest are:
+
+- `<file> is a text resource that is not written as Godot writes one, so the preview cannot check it; save it in Godot, or turn on godot_xaml/preview_server/allow_scripts to preview it`.
+- `<file> is a text resource with a path that is not a whole res:// path, which Godot reads differently from this tool; save it in Godot, or turn on godot_xaml/preview_server/allow_scripts to preview it`, for a `.tres`.
+- `<file> is a text resource that holds a script or something else the preview would strip; turn on godot_xaml/preview_server/allow_scripts to preview it`.
+- `<file> is a text resource that leads back to itself, straight or through the files it names; turn on godot_xaml/preview_server/allow_scripts to preview it`.
+- `<file> is a text resource too long to check; turn on godot_xaml/preview_server/allow_scripts to preview it`, past the preview's limits on files, bytes, nesting, paths asked about or work.
+- `<file> is a text resource that cannot be read: <why>`, for one that does not parse or convert; it has no `allow_scripts` ending.
+- `<file> names a file the preview cannot accept: <why>`, for a file it references.
+
+A refusal the previewed document would get for the same content, such as a class, a property that opens a file or a text in it, is given as it is, located at the resource.
 
 A shader file (`.gdshader` or `.gdshaderinc`) the preview would load is read, whether a text, an ext_resource, a `Resource()` value, a remap or another include names it, and its includes are followed. One named by an ext_resource or a `Resource()` value is reported at its own path. The messages are:
 
 - `<file> has an #include that makes Godot load a file: <why>`, with `<why>` as above or below.
 - `<file> is a shader file that includes itself, straight or through the files it includes; turn on godot_xaml/preview_server/allow_scripts to preview it`.
 - `<file> is a shader file that is not plain UTF-8 text, which the preview cannot check; turn on godot_xaml/preview_server/allow_scripts to preview it`, also for one holding a 0 byte or one that cannot be opened.
-- `<file> is a shader file too long to check; turn on godot_xaml/preview_server/allow_scripts to preview it`, past the preview's limits on shader files, their bytes, the paths asked about or the work Godot would do to load the includes.
+- `<file> is a shader file too long to check; turn on godot_xaml/preview_server/allow_scripts to preview it`, past the preview's limits on the files it reads (shader files and text resources), their bytes, the paths asked about or the work Godot would do to load the includes.
 - `<path> is a shader file with an .import sidecar, which Godot never writes; …` and `<source> is imported to <target>, a shader file, which no importer writes; …`.
 
 A text or path too long to check gives `<location>: <place> has text in <property> too long to check` (or `a property name`, `a name`).
@@ -424,6 +436,8 @@ So is a file for which Godot may read a further `.remap` (`<path> can load <load
 A project that declares a global class whose native base is `ResourceFormatLoader` is refused whole, one error per class, located at its script: `<class> is a ResourceFormatLoader class, which Godot registers as a loader that a failed load hands files to; turn on godot_xaml/preview_server/allow_scripts to preview it`. The addon's own two loaders are exempt.
 
 An instance placeholder (`x:InstancePlaceholder`) is loaded as a scene by the editor's preview, so its path is checked like an instance's.
+
+One that names a network or pipe path gives `<path> is a network or pipe path; turn on godot_xaml/preview_server/allow_scripts to preview it`, and one whose file is missing is judged as a kept ext_resource's file is, its `.remap` included.
 
 A script gives `<path> is a script that an instance placeholder would load; turn on godot_xaml/preview_server/allow_scripts to preview it`, a text resource `<path> is a text resource that an instance placeholder would load as a scene; turn on godot_xaml/preview_server/allow_scripts to preview it`, and a scene file that holds a script resource is refused too. A missing `.tscn` gives the read failure, as a missing instance does.
 

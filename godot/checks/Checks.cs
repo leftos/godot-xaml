@@ -394,6 +394,17 @@ public partial class Checks : Node
             ("C319", APreviewRefusesAFontFilesPath),
             ("C320", APreviewRefusesAnImportSidecarThatMayNameNoFile),
             ("C321", APreviewEndsASidecarsNumberWhereGodotDoes),
+            // With scripts off, a placeholder opens no network path, and a text resource a string names is loaded as it is on
+            // disk only when nothing in it could run code.
+            ("C322", APreviewRefusesAPlaceholderOnANetworkPath),
+            ("C323", APreviewKeepsACleanNamedResource),
+            ("C324", APreviewRefusesANamedResourceTheStripWouldChange),
+            ("C325", APreviewRefusesANamedResourceGodotDoesNotWrite),
+            ("C326", APreviewBoundsTheNamedResourcesItFollows),
+            ("C327", APreviewJudgesWhatANamedResourceOpens),
+            ("C328", APreviewRefusesAResourceNotNamedByItsOwnPath),
+            ("C329", TheStripChangesNothingOfAnAcceptedResource),
+            ("C330", APreviewRefusesANamedResourceWithoutWholePaths),
             // The scene format only the 4.8 betas read is refused; a 4.8 marker on a file without it refuses nothing.
             ("C159", AFileInTheBetaSceneFormatIsRefused),
             ("C161", AFourEightMarkedFileWithoutTheConstructsLoadsInAnOlderGodot),

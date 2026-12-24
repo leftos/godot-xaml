@@ -293,7 +293,7 @@ public partial class Checks
         (string What, string Path, string Text, string Why)[] rows =
         [
             ("an #if 0", ShaFile, $"#if 0\n{ShaIncludeEvil}#endif\n", ShaIncludes(ShaFile, ShaScriptWhy)),
-            ("a resource's text", ShaFile, "[gd_resource type=\"Resource\" format=3]\n\n[resource]\n", $"{ShaFile} {StrIsResource}"),
+            ("a resource's text", ShaFile, "[gd_resource type=\"Resource\" format=3]\n\n[resource]\n", $"{ShaFile} {StrMayHoldScript}"),
             ("an extension in capitals", capitals, ShaIncludeEvil, ShaIncludes(capitals, ShaScriptWhy)),
             ("a resource", ShaFile, $"#include \"{StrResource}\"\n", ShaIncludes(ShaFile, $"{StrResource} {StrIsResource}")),
             (

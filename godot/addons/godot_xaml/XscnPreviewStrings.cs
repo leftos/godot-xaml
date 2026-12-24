@@ -139,9 +139,14 @@ internal static partial class XscnPreviewStrings
                 or GodotSignal
                 or GodotCallable;
 
-    // Why a path that opens a network share or a pipe is refused; null for any other path. It is judged by the text alone,
-    // since asking Godot whether such a file exists opens it.
-    private static string? RemoteRefusal(string path, string named)
+    /// <summary>
+    /// Why a path that opens a network share or a pipe is refused. It is judged by the text alone, since asking Godot whether
+    /// such a file exists opens it.
+    /// </summary>
+    /// <param name="path">The path, as Godot would be asked for it.</param>
+    /// <param name="named">How the message names it.</param>
+    /// <returns>The reason, or null for any other path.</returns>
+    internal static string? RemoteRefusal(string path, string named)
     {
         // Godot simplifies the path before it opens it, and Windows gets it with its backslashes turned and then simplified
         // (FileAccessWindows::fix_path). simplify_path leaves ".." and backslashes alone before a ":/", so a ".." after a drive

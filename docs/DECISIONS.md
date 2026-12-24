@@ -585,18 +585,32 @@ Orchestrator decisions, open to the owner:
 - A relative include of a shader file is judged against the folder of the file opened and the folder of the path asked for, which differ once a remap is involved. An include of a `.gdshader` is followed like one of a `.gdshaderinc`.
 - A shader file that includes itself, straight or through others, is refused, since Godot never compiles one. So is one that is not plain UTF-8 text or holds a 0 byte, one with an `.import` sidecar, and an import target with a shader extension, since Godot imports none.
 - A path is safe when it names nothing: no file, `.import` or `.remap` for any of those. A network or pipe path, or a file that could run code, is refused wherever an include leads to it.
-- A kept file is safe, a shader file only when all its includes reach is safe too. A script, a scene, any text resource (clean or not) and every kind the preview refuses elsewhere are refused.
+- A kept file is safe, a shader file only when all its includes reach is safe too, and a text resource only as Text resources a string names accepts it. A script, a scene and every kind the preview refuses elsewhere are refused.
 - A network share or a pipe is refused by the path's text, before any call that could open it: `//`, `pipe:`, or an absolute path whose first part is a bare word. The addon's own temp folder, which can be `/tmp/…`, is exempt from the last. A path is checked both as it is and simplified, each with `\` turned into `/`.
 - A path too long to check is refused: an absolute one, or one with a `.` or `..` segment, past a limit on its slashes, and a text past the finders' own limits. So is a path Godot's C# API would change: one starting with U+FEFF or U+FFFE, or holding U+0000 or a lone surrogate.
 
   An ext_resource, placeholder or `Resource()` path past 4,096 characters refuses the document before Godot is asked about it. A path a text or a shader file names is asked about whatever its length, up to 32,767 characters; a longer one names no file any system opens.
-- One preview reads at most 256 shader files and 16,777,216 bytes of them, and asks about at most 65,536 distinct paths.
+- One preview reads at most 256 shader files and text resources and 16,777,216 bytes of them, and asks about at most 65,536 distinct paths.
 - The cost of a shader file is its bytes, plus 4,096, plus twice the costs of the files it includes. One past 67,108,864, or a preview whose loads pass it together, is refused. A file an ext_resource or a `Resource()` value names counts once, since Godot caches it; a text counts each place that holds it.
 - These limits bound the judge and the reloading of an include graph.
 
 The owner's ruling on what a scripts-off preview promises: only that no project code runs. It will also refuse the hangs and crashes that are simple to spot in the text (a ring in a visual shader's connections, a negative blend mode, runaway macros), which is not built yet (GXAML-346). Other hostile files can still hang or crash the editor.
 
-A clean text resource a string names is still refused (GXAML-343).
+**Text resources a string names.** A `.tres` or `.xres` that a text, a shader file or another named resource names is loaded from the disk as it is, with no stripped copy. It previews when that load can do no harm, and is refused with GXC0121 in every other case (`XscnPreviewStrings.NamedResources`, in `XscnPreviewNamedResources.cs`).
+
+The Godot facts, read from source:
+
+- Godot loads such a file unstripped, and parses a `.tres`'s raw bytes and raw paths itself (`scene/resources/resource_format_text.cpp`, `core/variant/variant_parser.cpp`). `String::append_utf8` drops a byte order mark at the start of a path.
+- In the editor, for a uid nothing registers, the text loader asks `ResourceLoader::get_resource_uid` about the raw path, which reads that file, or its `.import`, and not the one beside the resource.
+
+Orchestrator decisions, open to the owner:
+
+- A `.tres` must be byte for byte what `TscnWriter` writes of what `TscnReader` reads from it, plain UTF-8 with no byte order mark, so no difference between Godot's parser and ours can matter. The one exception is the `load_steps` Godot 4.0 to 4.5 wrote in the header; nearly every `.tres` Godot 4 saved passes. The cost: a hand-written one is refused, a comment or CRLF line ends included.
+- A `.tres` is refused unless each ext_resource path is a whole `res://` path that `simplify_path` leaves as it is. The cost: one saved with relative paths is refused. A `.xres` has no byte or path rule, since its paths are made whole before the addon writes the text Godot reads.
+- The document is judged as a previewed one is, and the strip must change nothing of it, so a script, a PackedScene, a dropped property or an emptied NodePath refuses it. Each file it references is judged as a path a text names is. The cost: a harmless value the strip would drop or rewrite refuses the file.
+- A resource that leads back to itself, straight or through the files it names, is refused, and so are more than 32 text resources inside each other, those judged earlier in the same preview counted.
+- Text resources share the shader files' limits on files and bytes. One costs its bytes, plus 4,096, plus the cost of the texts in it, plus the cost of each file it references, once; only the document that names it spends that, at twice the cost, as for a shader file. The cost: a large graph of named resources is refused.
+- A text resource with another extension, one loaded in another path's place by a remap or a translation, one with an `.import` or `.remap` beside it, and a named scene stay refused. So is a resource that references a missing file no Godot loader claims, such as a picture never imported.
 
 **Files a property opens.** Godot opens some files itself, not through a loader, as a resource's property is set or as what it holds is drawn. `XscnPreviewStrings` judges those properties too (`OpenedRefusals`, in `XscnPreviewOpenedFiles.cs`), in the document and each stripped copy. The strip drops the node properties that open a file or a folder (Editor reach, above).
 
@@ -709,9 +723,9 @@ A `Resource("path")` value in an unconverted text (a referenced `.tscn` or `.tre
 
 An instance placeholder is previewed as a scene load. The editor disables placeholders (`EditorNode` calls `SceneState::set_disable_placeholders(true)`, `editor/editor_node.cpp`), so instantiating the preview loads each placeholder's scene (`scene/resources/packed_scene.cpp`, Godot 4.7.2).
 
-With scripts off, a placeholder's path is resolved as Godot resolves it: `uid://` first, a path with no scheme as `res://` plus the path, an absolute path localized with `ProjectSettings.LocalizePath`, never against the including file. A `uid://` nothing registers stays as written with no issue, since Godot loads nothing for it.
+With scripts off, a placeholder's path is resolved as Godot resolves it: `uid://` first, a path with no scheme as `res://` plus the path, an absolute path localized with `ProjectSettings.LocalizePath`, never against the including file. A `uid://` nothing registers stays as written with no issue, since Godot loads nothing for it. A path that opens a network share or a pipe is refused before the disk is asked about it, since a share can answer that it has no such file and then give Godot a scene.
 
-The path is classified as a declared `PackedScene`, the hint Godot loads it with. A text scene is copied stripped and the placeholder points at the copy, in the previewed document and in every copied scene. A missing file that would be kept stays as written; a missing `.tscn` is refused with the read failure, as a missing instance is; an existing file the classifier would keep is refused as another scene.
+The path is classified as a declared `PackedScene`, the hint Godot loads it with. A text scene is copied stripped and the placeholder points at the copy, in the previewed document and in every copied scene. A missing file that would be kept stays as written, and is judged as a kept ext_resource is, its `.remap` included; a missing `.tscn` is refused with the read failure, as a missing instance is; an existing file the classifier would keep is refused as another scene.
 
 A placeholder whose path is a script is refused with GXC0121 "<path> is a script that an instance placeholder would load; turn on godot_xaml/preview_server/allow_scripts to preview it", and a text resource with "<path> is a text resource that an instance placeholder would load as a scene; turn on …".
 

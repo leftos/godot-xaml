@@ -101,7 +101,7 @@ internal sealed class XscnPreviewInstances : IDisposable
     private TscnDocument Judged(TscnDocument document, string location)
     {
         // Nothing of a document that fails here is kept.
-        string[] refusals = WholeRefusals(document, location);
+        string[] refusals = WholeRefusals(document, location, textVerdicts);
         if (refusals.Length > 0)
         {
             foreach (string message in refusals)
@@ -131,9 +131,15 @@ internal sealed class XscnPreviewInstances : IDisposable
         return stripped;
     }
 
-    // Why nothing of the document can be stripped, copied or built, from the first judge that refuses it: each later one
-    // relies on what those before it let through.
-    private string[] WholeRefusals(TscnDocument document, string location)
+    /// <summary>
+    /// Why nothing of the document can be stripped, copied or built, from the first judge that refuses it: each later one
+    /// relies on what those before it let through.
+    /// </summary>
+    /// <param name="document">The document, its ext_resource paths resource paths.</param>
+    /// <param name="location">The document's path, which names it in a message.</param>
+    /// <param name="verdicts">The preview's answers for the paths judged so far.</param>
+    /// <returns>The messages; none when it can be.</returns>
+    internal static string[] WholeRefusals(TscnDocument document, string location, XscnPreviewStrings.Verdicts verdicts)
     {
         // First, since every later judgement is of the document's text.
         if (XscnPreviewText.ReadsDifferently(document))
@@ -144,7 +150,7 @@ internal sealed class XscnPreviewInstances : IDisposable
         // Before any path is asked about: Godot's own path functions could exhaust the stack or the time on a hostile one.
         if (NamedPaths(document, XscnPreviewText.References(document)).Any(XscnPreviewStrings.IsTooLong))
         {
-            return [$"{location} names a path too long to check; {AllowScriptsHint}"];
+            return [LongPathRefusal(location)];
         }
 
         if (NamedPaths(document, XscnPreviewText.ReferencePaths(document)).Any(XscnPreviewReferences.IsUnreadableUid))
@@ -154,8 +160,13 @@ internal sealed class XscnPreviewInstances : IDisposable
 
         // Before anything reads further, so no Object() value but a node's instance= is left to judge or strip.
         string[] named = [.. XscnPreviewClasses.Refusals(document, location), .. XscnPreviewPaths.NameRefusals(document, location)];
-        return named.Length > 0 ? named : [.. XscnPreviewStrings.Refusals(document, location, textVerdicts)];
+        return named.Length > 0 ? named : [.. XscnPreviewStrings.Refusals(document, location, verdicts)];
     }
+
+    /// <summary>The refusal of a document that names a path Godot could take too long over.</summary>
+    /// <param name="location">The document's path.</param>
+    /// <returns>The message.</returns>
+    internal static string LongPathRefusal(string location) => $"{location} names a path too long to check; {AllowScriptsHint}";
 
     // Every path the document has the preview resolve: its ext_resources', its placeholders' and, as given, those its
     // Resource() values name.
@@ -303,7 +314,7 @@ internal sealed class XscnPreviewInstances : IDisposable
     // A placeholder's scene is loaded when the document is instantiated, so it is copied stripped and the placeholder
     // points at the copy, as an ext_resource does. A placeholder's path cannot be removed as a script ext_resource can, so
     // a scene that cannot be stripped is refused, the node staying as written like every other failed node. A uid nothing
-    // registers loads nothing, so the node stays as written with no issue.
+    // registers loads nothing, so the node stays as written with no issue, and so does one whose file is not there.
     private TscnNode RedirectedPlaceholder(TscnNode node)
     {
         if (node.InstancePlaceholder is not { } placeholder || XscnPreviewReferences.LoaderPath(placeholder) is not { } resolved)
@@ -311,13 +322,27 @@ internal sealed class XscnPreviewInstances : IDisposable
             return node;
         }
 
+        // Before anything asks the disk about it: a share can answer that it has no such file, then give Godot a scene.
+        if (XscnPreviewStrings.RemoteRefusal(resolved, resolved) is { } remote)
+        {
+            Failed(resolved, remote);
+            return node;
+        }
+
         PreviewReferenceKind kind = XscnPreviewReferences.PlaceholderKind(resolved, KindOf);
         return kind switch
         {
             PreviewReferenceKind.TextScene => RedirectToCopy(node, resolved),
-            PreviewReferenceKind.Kept => node,
+            PreviewReferenceKind.Kept => KeptPlaceholder(node, resolved),
             _ => RefusedPlaceholder(node, resolved, kind),
         };
+    }
+
+    // The node left as written, its file judged as a kept ext_resource's is: a file that is not there can still have a sidecar.
+    private TscnNode KeptPlaceholder(TscnNode node, string resolved)
+    {
+        RefuseKept(resolved);
+        return node;
     }
 
     // The node pointed at its placeholder's scene's stripped copy. A copy that cannot be made is refused here instead: the
@@ -369,11 +394,17 @@ internal sealed class XscnPreviewInstances : IDisposable
         kind switch
         {
             PreviewReferenceKind.Remapped or PreviewReferenceKind.UnsafeSidecar => Refusal(Classified(resolved), resolved),
-            PreviewReferenceKind.UnknownClass => $"{resolved} is declared as {declaredType}, a class neither Godot nor the addon's metadata "
-                + $"knows, so it may be a script; {AllowScriptsHint}",
+            PreviewReferenceKind.UnknownClass => UnknownClassRefusal(resolved, declaredType),
             _ when Classified(resolved) is { ImportTarget: not null } imported && imported.Kind == kind => Refusal(imported, resolved),
             _ => Refusal(new PreviewClassification(kind), resolved),
         };
+
+    /// <summary>The refusal of a file declared as a class nothing here knows.</summary>
+    /// <param name="resolved">How the message names the file.</param>
+    /// <param name="declaredType">The class.</param>
+    /// <returns>The message.</returns>
+    internal static string UnknownClassRefusal(string resolved, string? declaredType) =>
+        $"{resolved} is declared as {declaredType}, a class neither Godot nor the addon's metadata knows, so it may be a script; {AllowScriptsHint}";
 
     /// <summary>Why a file of the classification cannot be loaded with scripts off, as it is on disk.</summary>
     /// <param name="classification">The file's classification; a file the importer loads is named, as a remap target is.</param>
