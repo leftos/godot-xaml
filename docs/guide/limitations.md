@@ -53,6 +53,11 @@ What godot-xaml does not do, or does differently from a `.tscn`.
   Each `.gdshader` or `.gdshaderinc` the scene would load is read and its includes are followed. It is refused when they reach a file that could run code, when it includes itself, is not plain UTF-8 or holds a 0 byte, has an `.import` sidecar, or passes the preview's limits on the number, size and nesting cost of shader files.
 
   Allowing scripts previews them.
+- **With scripts off the live preview keeps Godot from opening some files by a property.** It is refused with [`GXC0121`](../format/diagnostics.md#gxc0121-instance-not-stripped) when a texture's or a video stream's path names a network share or a pipe or is too long to check, and when an SVG drawing kept in the document holds an embedded picture or the word `image` anywhere.
+
+  So is a font kept inside the document that has SVG glyphs or is WOFF or WOFF2, and a Godot 3 font that names its file by `font_path`. So are a few rare `.remap` and `.import` sidecar arrangements. Allowing scripts previews these.
+
+  A FileDialog shows its default folder, and a MultiplayerSpawner's list of spawnable scenes is left out, with nothing refused.
 - **With scripts off the live preview refuses some visual shaders that run in the game,** with [`GXC0121`](../format/diagnostics.md#gxc0121-instance-not-stripped). Refused are a double quote in an expression, a title or a description, a comment's included, and so an `#include` inside an Expression node.
 
   In a Global Expression node a double quote stands only on an `#include "path"` line, and the node is refused if it has a port. In a visual shader group that path must be a whole one, such as `res://...`.

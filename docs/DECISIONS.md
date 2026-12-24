@@ -505,6 +505,11 @@ A property goes by its name alone where no core class but the one meant has that
 - `exclusive`: an exclusive window blocks its parent's input (`scene/main/window.cpp`).
 - `world_scale`, `camera_is_active` (from resources too) and `params/*`: the XR server's scale, a camera and the shader globals (ShaderGlobalsOverride).
 - `playing`: a player does not start.
+- `_spawnable_scenes` and `_spawnable_scene_count` (MultiplayerSpawner): in the editor the list's setter asks `ResourceLoader::exists` about each path, which parses the path's `.remap`, and the getter of `scenes/N` asks for the path's uid, for which the importer parses its `.import`.
+
+  A `Resource()` value in either loads (`modules/multiplayer/multiplayer_spawner.cpp`). With both dropped the list stays empty, so `scenes/N` stays as written.
+- `current_dir`, `current_path` and `root_subfolder` (FileDialog): each goes to the folder as it is set, a network share included, and `current_path` expands `%VAR%` and `~` first (`scene/gui/file_dialog.cpp`), so no test of the text answers for it. The cost: a FileDialog shows its default folder.
+- `scene_file_path`, which every node has: `Node::duplicate` loads it (`scene/main/node.cpp`).
 - `preview_params/*`, from every resource: a VisualShader hands that text to `str_to_var` when Godot runs as the editor (`modules/visual_shader/visual_shader.cpp`, `_set`), and a `Resource(...)` in it loads a project script. They are the shader editor's own preview values, so no picture changes.
 
 A name that other classes use harmlessly goes by class, from a node that names a class which is or may be the one meant: `autoplay` on the stream players (`AudioStreamPlayer`, `AudioStreamPlayer2D`, `AudioStreamPlayer3D`, `VideoStreamPlayer`), so a typed AnimatedSprite2D or AnimatedSprite3D keeps its own, and `visible` on a StatusIndicator. An override that names no class loses `autoplay` by the playback rule above.
@@ -587,9 +592,35 @@ Orchestrator decisions, open to the owner:
   An ext_resource, placeholder or `Resource()` path past 4,096 characters refuses the document before Godot is asked about it. A path a text or a shader file names is asked about whatever its length, up to 32,767 characters; a longer one names no file any system opens.
 - One preview reads at most 256 shader files and 16,777,216 bytes of them, and asks about at most 65,536 distinct paths.
 - The cost of a shader file is its bytes, plus 4,096, plus twice the costs of the files it includes. One past 67,108,864, or a preview whose loads pass it together, is refused. A file an ext_resource or a `Resource()` value names counts once, since Godot caches it; a text counts each place that holds it.
-- These limits bound the judge and the reloading of an include graph. They do not promise that a hostile file cannot slow or crash the editor (GXAML-346).
+- These limits bound the judge and the reloading of an include graph.
 
-A clean text resource a string names is still refused (GXAML-343), and the files Godot opens outside BBCode and includes are not judged (GXAML-347).
+The owner's ruling on what a scripts-off preview promises: only that no project code runs. It will also refuse the hangs and crashes that are simple to spot in the text (a ring in a visual shader's connections, a negative blend mode, runaway macros), which is not built yet (GXAML-346). Other hostile files can still hang or crash the editor.
+
+A clean text resource a string names is still refused (GXAML-343).
+
+**Files a property opens.** Godot opens some files itself, not through a loader, as a resource's property is set or as what it holds is drawn. `XscnPreviewStrings` judges those properties too (`OpenedRefusals`, in `XscnPreviewOpenedFiles.cs`), in the document and each stripped copy. The strip drops the node properties that open a file or a folder (Editor reach, above).
+
+The facts about SVG and about fonts that may hold SVG glyphs were measured by a run on 4.7.2 and 4.8:
+
+- Godot's SVG reader opens the file an `image` element names, a network share included, as a `DPITexture`'s `_source` is drawn. No drawing without the word `image` opened a file.
+- A glyph of a font's SVG table goes to the same reader as the text is shaped. WOFF and WOFF2 compress the table's name away, a Mac resource file holds a font at an offset inside it, and a Type 42 font holds its tables as hex after `/sfnts`.
+
+The rest is read from source:
+
+- `CompressedTexture2D` and its kin open `load_path` (`scene/resources/compressed_texture.cpp`, 4.8 `streamed_texture.cpp`), and `VideoStreamTheora` opens `file` (`modules/theora/video_stream_theora.cpp`). `FileAccess::fix_path` (`core/io/file_access.cpp`) opens the file a `uid://` is registered to.
+- `FontFile::_set` (`scene/resources/font.cpp`) still reads the file that `font_path`, the name of Godot 3's font, gives it.
+- A setter given a value of another type gets it turned into text (`VariantCasterAndValidate::cast`, `core/variant/binder_common.h`).
+
+Orchestrator decisions, open to the owner:
+
+- A class "may be" the one with the property when the preview cannot say it is not, since Godot maps old class names to new ones.
+- `load_path` and `file`: a network or pipe path is refused, and so is a text too long to check; a local path stays, and an empty one. What a `uid://` resolves to is judged again.
+- `_source` that holds `image` in any letter case is refused, whatever else it holds.
+- `data` of a font that holds `SVG `, `wOFF`, `wOF2` or `/sfnts` at any offset is refused, and so is `data` that is neither a packed byte array nor null.
+- `font_path` is refused unless null or empty, since the bytes of the file it names are not judged.
+- `load_path`, `file` and `_source` take only plain text, as `text` and `code` do.
+
+The costs: an SVG drawing with an embedded picture or the word `image` anywhere in it is refused, and so is a font kept inside the document that has SVG glyphs or is WOFF or WOFF2. A font that names its file by `font_path` is refused too.
 
 **Visual shaders.** Godot joins the strings of a visual shader into one code, replaces port names, writes quotes round enum names, and only then strips comments and loads what the code includes. So every string of a `VisualShader`, a `VisualShaderGroup`, a `ShaderGraph` and their nodes is also held to a form that keeps it in its place in the code (`XscnPreviewVisualShaders`, over `GodotVisualShaderStrings`), in the document and each stripped copy.
 
@@ -640,7 +671,15 @@ The content head is the first bytes: `RSRC` or `RSCC` magic means a binary resou
 
 A remapped reference is followed. Every file Godot could load in its place is classified: each locale target in `internationalization/locale/translation_remaps` plus the original as the fallback, or the `path` of a `<path>.remap` sidecar. The reference is refused, naming the unsafe target, only when one of them could carry a script.
 
+With verbose output on, `ResourceLoader::_load` prints what `_path_remap` makes of the file it is given (`core/io/resource_loader.cpp`), so it follows that file's own translations and parses the `.remap` of each, where a `Resource()` value loads.
+
+So a file loaded in a path's place, through a `.remap`, a translation or an importer, is refused when such a further `.remap` exists, whether or not verbose output is on (an orchestrator decision, the fact read from source).
+
 An imported asset stays allowed only as a non-scene binary resource that a `.import` sidecar names inside `res://.godot/imported/`.
+
+A `.import` with no plain `path` key can leave the importer with an empty path (`core/io/resource_importer.cpp`, read from source). The importer then loads what a file `.import` in the project's root names, and with verbose output on `_path_remap` parses the file `.remap` there.
+
+So such a source is refused when the root has a `.import` or a `.remap`, and otherwise judged by its other targets, since a CSV translation's sidecar has no path (an orchestrator decision).
 
 An import target with its own `.import` (a chain) is refused, as is one holding `..` or `\` and one with a shader extension; a target that is a scene becomes an imported scene (refused), a text resource is refused, and a binary resource anywhere but `res://.godot/imported/` is refused like a project binary resource. Another refusal of a target is reported as "<source> is imported to <target>: <the target's own refusal>".
 
@@ -648,7 +687,7 @@ An own-claimed file that also has a `.import` gets both views, the importer's an
 
 A shader file with a `.import` is refused whatever the importer's view says.
 
-Sidecars (`.import`, `.remap`) are read by a tokenizer that follows Godot's `get_token` and `parse_tag_assign_eof` (`core/variant/variant_parser.cpp`), never by ConfigFile. Keys are built as Godot builds them (whitespace inside dropped, quoted keys, several assignments on a line, `[ remap]` the same as `[remap]`).
+Sidecars (`.import`, `.remap`) are read by a tokenizer that follows Godot's `get_token` and `parse_tag_assign_eof` (`core/variant/variant_parser.cpp`), never by ConfigFile. A number ends where Godot's ends, at a second `.` or `e`, since what follows starts the next key. Keys are built as Godot builds them (whitespace inside dropped, quoted keys, several assignments on a line, `[ remap]` the same as `[remap]`).
 
 A `.remap` names a target only when its first assignment is `path`; an `.import` is read up to the first tag not named `remap`, or an empty key; `valid=false` is ignored, as Godot's loaders do.
 

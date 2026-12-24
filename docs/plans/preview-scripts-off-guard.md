@@ -6,7 +6,7 @@ Built: the class refusal (`XscnPreviewClasses`), the translation containment, th
 
 Also built: the judge over them (`XscnPreviewStrings`), its following of each shader file's includes (`XscnPreviewStrings.Verdicts`, `XscnPreviewShaderFiles`) and the `VisualShader` rule (`XscnPreviewVisualShaders`).
 
-The judge does not yet accept a clean text resource a string names (GXAML-343) or judge the files Godot opens outside BBCode and includes (GXAML-347), and its proof against Godot's recorded loads (GXAML-333) and the guard (GXAML-334) are not built.
+The judge does not yet accept a clean text resource a string names (GXAML-343), and its proof against Godot's recorded loads (GXAML-333) and the guard (GXAML-334) are not built.
 
 The engine behaviour is read from source, and [Probes](#probes) records what runs on 4.7.2 and 4.8 showed.
 
@@ -24,7 +24,7 @@ Owner ruling on the release: the judge ships alone in this release (GXAML-331 to
 
 Owner ruling on the order: GXAML-306 and GXAML-307 come first in the next release, right after GXAML-294.
 
-Order of work: GXAML-347, GXAML-343, GXAML-333, then the guard (GXAML-334). One at a time, since all of them edit the same addon files.
+Order of work: GXAML-343, GXAML-333, then the guard (GXAML-334). One at a time, since all of them edit the same addon files.
 
 ## Why translation is contained
 

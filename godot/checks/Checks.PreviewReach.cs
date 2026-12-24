@@ -85,7 +85,7 @@ public partial class Checks
             )
         );
 
-    // C255: each property that acts on the editor or keeps a node processing leaves a node of the class that has it and a
+    // C255: each property that acts on the editor, opens a file or a folder or keeps a node processing leaves a node of the class that has it and a
     // node whose class another scene says, in the values and in node_paths; camera_is_active leaves its resource too, and
     // visible a FileDialog in a sandboxed editor; resource_local_to_scene leaves a visual shader and its nodes alone.
     private static string AStripDropsWhatReachesTheEditor()
@@ -102,6 +102,12 @@ public partial class Checks
             ("camera_is_active", "Node", "true", []),
             ("playing", "AudioStreamPlayer", "true", []),
             ("process_mode", "Node", "3", []),
+            ("_spawnable_scenes", "MultiplayerSpawner", "PackedStringArray(\"res://x.tscn\")", []),
+            ("_spawnable_scene_count", "MultiplayerSpawner", "1", []),
+            ("current_dir", "FileDialog", "\"//host/x\"", [NotExclusive]),
+            ("current_path", "FileDialog", "\"//host/x\"", [NotExclusive]),
+            ("root_subfolder", "FileDialog", "\"//host/x\"", [NotExclusive]),
+            ("scene_file_path", "Node", "\"res://x.tscn\"", []),
             ("params/tint", "ShaderGlobalsOverride", "1.0", []),
             ("autoplay", "AudioStreamPlayer", "true", []),
             ("autoplay", "AudioStreamPlayer2D", "true", []),
@@ -251,6 +257,16 @@ public partial class Checks
                 [-1, -1, 1, 0, -1, 1, 4, 1, 0]
             ),
             StrippedBundledNodesFailure(
+                "a bundled FileDialog that goes to a folder",
+                header + Bundled("\"Root\", \"FileDialog\", \"current_dir\"", "\"//host/x\"", 1, "-1, -1, 1, 0, -1, 1, 2, 0, 0") + node,
+                [-1, -1, 1, 0, -1, 1, 3, 1, 0]
+            ),
+            StrippedBundledNodesFailure(
+                "a bundled MultiplayerSpawner with a scene count",
+                header + Bundled("\"Root\", \"MultiplayerSpawner\", \"_spawnable_scene_count\"", "1", 1, "-1, -1, 1, 0, -1, 1, 2, 0, 0") + node,
+                [-1, -1, 1, 0, -1, 0, 0]
+            ),
+            StrippedBundledNodesFailure(
                 "a bundled untyped root over a base scene",
                 "[gd_scene format=3]\n\n"
                     + SceneExt("PackedScene", "base_window.tscn")
@@ -303,6 +319,12 @@ public partial class Checks
                 "an AnimatedSprite2D with autoplay",
                 ReachTyped("AnimatedSprite2D", "autoplay = \"a\"\n"),
                 new TscnProperty("autoplay", new GodotString("a"))
+            ),
+            ReachRowFailure(
+                "a FileDialog's current_file",
+                ReachTyped("FileDialog", "current_file = \"a.txt\"\n"),
+                new TscnProperty("current_file", new GodotString("a.txt")),
+                NotExclusive
             ),
             ReachRowFailure(
                 "metadata of the names",

@@ -13,9 +13,10 @@ namespace GodotXaml.Addon;
 /// code or keep processing, which the strip drops or overrides: a resource registered under a project path, which the
 /// editor's next scene save writes over the project's file; a native popup, dialog or menu; a window that blocks its
 /// parent's input; a tray icon; the XR server's scale; a camera; the shader globals; a VisualShader's preview values;
-/// a visual shader's copy for each scene; sound; a node's own process mode, an XRCamera3D's Always mode overridden to
-/// Inherit; an AnimationTree's anim_player, from which Godot sets its root_node to a path made with unique names; and a
-/// PopupMenu's old items, which would move a built node (<see cref="XscnPreviewPaths"/>).
+/// a visual shader's copy for each scene; sound; the scenes, folders and files a node opens as it is set or duplicated; a
+/// node's own process mode, an XRCamera3D's Always mode overridden to Inherit; an AnimationTree's anim_player, from which
+/// Godot sets its root_node to a path made with unique names; and a PopupMenu's old items, which would move a built node
+/// (<see cref="XscnPreviewPaths"/>).
 /// </summary>
 /// <remarks>
 /// The engine's side, 4.7.2 and 4.8:
@@ -50,6 +51,17 @@ namespace GodotXaml.Addon;
 /// <item>An AnimationTree with an anim_player sets its own root_node to a path made with unique names as it enters the tree
 /// (scene/animation/animation_tree.cpp:1017-1019, 4.8 :1012-1022). A document can choose a unique node's owner so that
 /// this path leads above the preview. A preview's animation is inactive, so no picture changes.</item>
+/// <item>MultiplayerSpawner's _spawnable_scenes asks ResourceLoader::exists about each path in the editor
+/// (modules/multiplayer/multiplayer_spawner.cpp:100-105, 149-153), which parses the path's .remap, and a Resource() value
+/// there loads at once. Its getter of scenes/N asks for the path's uid (:58-67, ResourceUID::path_to_uid), for which the
+/// editor asks every loader (ResourceLoader::get_resource_uid, core/io/resource_loader.cpp): the importer parses the path's
+/// .import, where a Resource() value loads, and the text loader opens the path. SceneState::instantiate calls that getter for
+/// an Array or Dictionary value (scene/resources/packed_scene.cpp). With _spawnable_scene_count dropped too the list stays
+/// empty, so every scenes/N fails its bounds check in the setter and the getter, and stays as written.</item>
+/// <item>FileDialog's current_dir, current_path and root_subfolder go to the folder as they are set, a network share included
+/// (scene/gui/file_dialog.cpp, set_current_dir, set_current_path, set_root_subfolder), and current_path expands %VAR% and ~
+/// first (OS::expand_path), so no test of the text answers for it.</item>
+/// <item>Node::duplicate loads the node's scene_file_path (scene/main/node.cpp).</item>
 /// <item>PopupMenu's items, its property of Godot 3, sets each item's submenu by a path and takes the submenus it had out of
 /// the menu (scene/gui/popup_menu.cpp:3356-3392, 3163-3176, 4.8 :3472-3509, 3279-3292); a submenu with no parent becomes a
 /// child of the menu that names it (:2400-2403, 4.8 :2511-2514), so a node and all below it can move up the tree. A path
@@ -81,8 +93,8 @@ internal static class XscnPreviewReach
         "camera_is_active"
     );
 
-    // No core class but the one meant has a property of these names, apart from process_mode, which every node has,
-    // so they go from a node of any class.
+    // No core class but the one meant has a property of these names, apart from process_mode and scene_file_path, which every
+    // node has, so they go from a node of any class.
     private static readonly ImmutableHashSet<string> NodeNames = ImmutableHashSet.Create(
         StringComparer.Ordinal,
         "force_native",
@@ -95,7 +107,13 @@ internal static class XscnPreviewReach
         "camera_is_active",
         "playing",
         "process_mode",
-        "anim_player"
+        "anim_player",
+        "_spawnable_scenes",
+        "_spawnable_scene_count",
+        "current_dir",
+        "current_path",
+        "root_subfolder",
+        "scene_file_path"
     );
 
     // The classes whose autoplay starts a stream. An AnimatedSprite2D or AnimatedSprite3D has an autoplay too, and keeps it.

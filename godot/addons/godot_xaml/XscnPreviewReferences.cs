@@ -83,7 +83,10 @@ internal sealed record PreviewClassification(PreviewReferenceKind Kind)
 
 /// <summary>A file Godot may load for a path a text names, as it is on disk.</summary>
 /// <param name="Path">The file's path.</param>
-/// <param name="UnsafeReason">Why the file's <c>.remap</c> sidecar cannot be followed; null when it can, or for the file itself.</param>
+/// <param name="UnsafeReason">
+/// Why the file's <c>.remap</c> sidecar cannot be followed, or which further <c>.remap</c> Godot may read as it loads the
+/// file; null when neither, or for the file itself.
+/// </param>
 internal readonly record struct PreviewLoadedFile(string Path, string? UnsafeReason);
 
 /// <summary>
@@ -628,6 +631,11 @@ internal static partial class XscnPreviewReferences
             {
                 return new PreviewClassification(PreviewReferenceKind.Remapped) { RemapTarget = loaded, RemapTargetClassification = other };
             }
+
+            if (LoadedSidecarReason(path, loaded) is { } reason)
+            {
+                return Unsafe(reason);
+            }
         }
 
         return own;
@@ -635,7 +643,8 @@ internal static partial class XscnPreviewReferences
 
     /// <summary>
     /// Every file Godot may load for a path: each translation target and the path, and for each of them the file its
-    /// <c>.remap</c> sidecar names. Unlike a reference's, none can be a stripped copy.
+    /// <c>.remap</c> sidecar names. A file loaded in the path's place for which Godot may read a further <c>.remap</c> comes
+    /// again with that as its unsafe reason. Unlike a reference's, none can be a stripped copy.
     /// </summary>
     /// <param name="path">The resolved path.</param>
     /// <returns>
@@ -651,13 +660,34 @@ internal static partial class XscnPreviewReferences
             if (unsafeReason is not null)
             {
                 yield return new PreviewLoadedFile(original, unsafeReason);
+                continue;
             }
-            else if (target is not null)
+
+            if (target is not null)
             {
                 yield return new PreviewLoadedFile(target, UnsafeReason: null);
             }
+
+            string loaded = target ?? original;
+            if (LoadedSidecarReason(path, loaded) is { } sidecarReason)
+            {
+                yield return new PreviewLoadedFile(loaded, sidecarReason);
+            }
         }
     }
+
+    // Why a file loaded in the path's place is unsafe: ResourceLoader::_load prints what _path_remap makes of the file it is
+    // given (core/io/resource_loader.cpp:279), so with verbose output on Godot follows the file's own translations and parses
+    // the .remap of each, where a Resource() value loads. It is refused whether or not verbose output is on. The path's own
+    // sidecars are read and judged already.
+    private static string? LoadedSidecarReason(string path, string loaded) =>
+        SidedFile(Originals(loaded).Except(Originals(path), StringComparer.Ordinal)) is { } sided
+            ? $"{path} can load {loaded}, for which Godot may also read {sided}.remap"
+            : null;
+
+    // The first of the files that has a .remap sidecar. A network or pipe path counts as one that has, since asking opens it.
+    private static string? SidedFile(IEnumerable<string> files) =>
+        files.FirstOrDefault(file => XscnPreviewStrings.IsRemotePath(file) || FileAccess.FileExists(file + ".remap"));
 
     // The paths whose .remap sidecar Godot looks for as it loads the path.
     private static List<string> Originals(string path) => [.. TranslationTargets(path), path];
@@ -772,6 +802,11 @@ internal static partial class XscnPreviewReferences
             return Unsafe($"{path}'s .import sidecar has a {key} that is not a plain string");
         }
 
+        if (UnnamedFileReason(path, remap) is { } unnamed)
+        {
+            return Unsafe(unnamed);
+        }
+
         if (remap.Type is { } type)
         {
             return ByImportedType(path, type) ?? ByImportedTargets(path, remap.Targets);
@@ -780,15 +815,39 @@ internal static partial class XscnPreviewReferences
         return ownClaimed && remap.Targets.Count > 0 ? ByImportedTargets(path, remap.Targets) : null;
     }
 
+    // Why a sidecar that can leave the importer with no path is unsafe: one with no plain path key, whose path.<feature> keys
+    // may all be for other machines, is read with no error, and the empty path goes to ResourceLoader::_load
+    // (resource_importer.cpp:44-156, 174-191). The importer then finds a file .import in the working directory, the project's
+    // root, and loads what it names, and with verbose output on _path_remap parses the file .remap there. Null when neither is
+    // there, as for a CSV translation's sidecar, which has no path.
+    private static string? UnnamedFileReason(string path, ImportRemap remap)
+    {
+        if (remap.HasPath)
+        {
+            return null;
+        }
+
+        string? read =
+            FileAccess.FileExists(".import") ? ".import"
+            : SidedFile(Originals("")) is { } sided ? sided + ".remap"
+            : null;
+        return read is null ? null : $"{path}'s .import sidecar may name no file, and Godot then reads the project's own {read}";
+    }
+
     // The keys the importer loads by: type, path and each path.<feature>; NotAString names the first of those whose value
     // is not a plain string.
-    private sealed record ImportRemap(string? Type, List<string> Targets, string? NotAString);
+    private sealed record ImportRemap(string? Type, List<string> Targets, string? NotAString)
+    {
+        // Whether a plain path key is among them, which names a file on every machine.
+        internal bool HasPath { get; init; }
+    }
 
     // The assignments _get_path_and_type reads (resource_importer.cpp:72-123): every one up to a tag not named remap, an
     // assignment with no key ending the read as such a tag does.
     private static ImportRemap ReadImportRemap(IReadOnlyList<SidecarEntry> entries)
     {
         string? type = null;
+        bool hasPath = false;
         List<string> targets = [];
         foreach (SidecarEntry entry in entries)
         {
@@ -819,10 +878,11 @@ internal static partial class XscnPreviewReferences
             else
             {
                 targets.Add(literal);
+                hasPath |= entry.Key == "path";
             }
         }
 
-        return new ImportRemap(type, targets, null);
+        return new ImportRemap(type, targets, null) { HasPath = hasPath };
     }
 
     private static bool IsImportKey(string key) => key is "type" or "path" || key.StartsWith("path.", StringComparison.Ordinal);
@@ -864,6 +924,12 @@ internal static partial class XscnPreviewReferences
         if (FileAccess.FileExists(target + ".import"))
         {
             return Unsafe($"{source} is imported to {target}, which has an .import sidecar of its own");
+        }
+
+        // The importer gives the target to ResourceLoader::_load, as LoadedSidecarReason says of a remap's.
+        if (SidedFile(Originals(target)) is { } sided)
+        {
+            return Unsafe($"{source} is imported to {target}, for which Godot may also read {sided}.remap");
         }
 
         return IsShaderFile(target)
@@ -1326,16 +1392,31 @@ internal static partial class XscnPreviewReferences
             return Failed();
         }
 
-        // The rest of a number: digits, a decimal point and an exponent with its sign.
+        // The rest of a number after its first digit, exactly as get_token takes it (READING_INT, READING_DEC, READING_EXP):
+        // [0-9]*(\.[0-9]*)?([eE][+-]?[0-9]*)?. A second '.' or 'e', or a '.' in the exponent, ends it, and the character that
+        // ends it starts what is read next.
         private void SkipNumber()
         {
-            while (at < text.Length && (IsNumberCharacter(text[at]) || (text[at] is '+' or '-' && text[at - 1] is 'e' or 'E')))
+            ReadWhile(char.IsAsciiDigit);
+            if (Take("."))
             {
-                at++;
+                ReadWhile(char.IsAsciiDigit);
+            }
+
+            if (Take("eE"))
+            {
+                Take("+-");
+                ReadWhile(char.IsAsciiDigit);
             }
         }
 
-        private static bool IsNumberCharacter(char c) => char.IsAsciiDigit(c) || c is '.' or 'e' or 'E';
+        // Whether the next character is one of the given, consumed when it is.
+        private bool Take(string any)
+        {
+            bool found = at < text.Length && any.Contains(text[at], StringComparison.Ordinal);
+            at += found ? 1 : 0;
+            return found;
+        }
 
         private string ReadWhile(Func<char, bool> take)
         {

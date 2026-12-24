@@ -383,6 +383,17 @@ public partial class Checks : Node
             ("C309", APreviewRefusesAResourceAsAVisualShadersText),
             ("C310", APreviewRefusesAPropertyOfANodeThatIsNotThere),
             ("C311", APreviewRefusesAPropertyOfANodeAScriptPropertyNames),
+            // What Godot opens by a resource's property, or by a sidecar of the file it loads, is judged as well.
+            ("C312", APreviewJudgesThePathAResourceOpens),
+            ("C313", APreviewJudgesTheFileAnOpenedUidNames),
+            ("C314", APreviewRefusesADrawingThatNamesAnImage),
+            ("C315", APreviewRefusesAFontThatMayHoldDrawings),
+            ("C316", APreviewJudgesTheOpenedPathsOfAReferencedFile),
+            ("C317", APreviewRefusesASidecarOfAFileLoadedInAPathsPlace),
+            ("C318", APreviewRefusesASidecarOfAnImportTarget),
+            ("C319", APreviewRefusesAFontFilesPath),
+            ("C320", APreviewRefusesAnImportSidecarThatMayNameNoFile),
+            ("C321", APreviewEndsASidecarsNumberWhereGodotDoes),
             // The scene format only the 4.8 betas read is refused; a 4.8 marker on a file without it refuses nothing.
             ("C159", AFileInTheBetaSceneFormatIsRefused),
             ("C161", AFourEightMarkedFileWithoutTheConstructsLoadsInAnOlderGodot),

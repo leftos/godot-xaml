@@ -375,7 +375,17 @@ A shader file (`.gdshader` or `.gdshaderinc`) the preview would load is read, wh
 
 A text or path too long to check gives `<location>: <place> has text in <property> too long to check` (or `a property name`, `a name`).
 
-A value on `text`, `bbcode_text` or `code` that Godot would join or print into text (an array, a dictionary, a NodePath, a resource reference) gives `<location>: <place> has a value in <property> that Godot would join into text the preview cannot check`; in a `_bundled`, the place ends in `'s node <index>`.
+A value on `text`, `bbcode_text` or `code` that Godot would join or print into text (an array, a dictionary, a NodePath, a resource reference) gives `<location>: <place> has a value in <property> that Godot would join into text the preview cannot check`; in a `_bundled`, the place ends in `'s node <index>`. A resource's `load_path`, `file` or `_source`, under the classes below, gives the same message for such a value.
+
+With scripts off the preview also refuses a resource property by which Godot opens a file itself, in the text and in every scene and text resource it references. Each message is `<location>: <place> …`, on a resource that is or may be of the class:
+
+- `has a path in <property> that Godot opens: <why>`: a texture's `load_path` or a video stream's `file` that names a network or pipe path, directly or through a `uid://`, or one Godot reads differently from this tool.
+- `has a path in <property> that is too long to check`, for the same properties.
+- `has a drawing in _source that holds the word image, by which Godot could open a file it names`: a `DPITexture`.
+- `has a font in data that may hold SVG glyphs, by which Godot could open a file they name`, or `has a font in data that is not a packed byte array`: a `FontFile`.
+- `has a font file in font_path, whose SVG glyphs could make Godot open a file they name`: a `FontFile`, unless the value is null or empty.
+
+The strip drops, with no message, the node properties by which Godot opens a file or a folder, such as a FileDialog's `current_dir`.
 
 With scripts off the preview also refuses a string of a `VisualShader`, a `VisualShaderGroup`, a `ShaderGraph` or one of their nodes that Godot would join into shader code in a way the preview cannot check, in the text and in every scene and text resource it references: `<location>: <place> has a value in <property> that a visual shader would join into code the preview cannot check: <what>; turn on godot_xaml/preview_server/allow_scripts to preview it`. `<what>` is one of:
 
@@ -408,6 +418,8 @@ A referenced `.tres` or `.xres` is stripped the same way, and one that cannot be
 A file whose kind the preview cannot prove inert is refused too, with a message naming the path and the reason and ending `; turn on godot_xaml/preview_server/allow_scripts to preview it`.
 
 Such a file is a file with an extension none of Godot's own loaders claims (missing or not, since a project loader script may claim it) or one holding a character outside ASCII, a `.gdextension` native library, a remap with an unsafe target (the message names the target), a `.import` sidecar that names a script or cannot be read safely, and an imported asset that is not a binary resource under `res://.godot/imported/` (`<source> is imported to <target>: …`).
+
+So is a file for which Godot may read a further `.remap` (`<path> can load <loaded>, for which Godot may also read <file>.remap`, or `<source> is imported to <target>, for which Godot may also read <file>.remap`). So is one whose `.import` sidecar may name no file while the project's root holds `.import` or `.remap` (`<source>'s .import sidecar may name no file, and Godot then reads the project's own <file>`).
 
 A project that declares a global class whose native base is `ResourceFormatLoader` is refused whole, one error per class, located at its script: `<class> is a ResourceFormatLoader class, which Godot registers as a loader that a failed load hands files to; turn on godot_xaml/preview_server/allow_scripts to preview it`. The addon's own two loaders are exempt.
 

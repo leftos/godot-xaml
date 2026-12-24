@@ -11,7 +11,8 @@ using GodotXaml.Core.Values;
 namespace GodotXaml.Addon;
 
 /// <summary>
-/// Judges every text a preview's document holds by the files Godot would load for it. A <c>Shader</c>'s code loads each file
+/// Judges every text a preview's document holds by the files Godot would load for it, and every resource property by which
+/// Godot opens a file itself (<c>OpenedRefusals</c>). A <c>Shader</c>'s code loads each file
 /// an <c>#include</c> names and a <c>RichTextLabel</c>'s BBCode each file a tag names, as the property is set and with the
 /// file's scripts, so with scripts off a document is refused when any of its text names a file that could run code. A shader
 /// file, however the document names it, is read and what it includes is judged in turn (<see cref="Verdicts"/>). What
@@ -54,6 +55,7 @@ internal static partial class XscnPreviewStrings
         XscnPreviewVisualShaders.Findings visualShaders = XscnPreviewVisualShaders.Of(sections);
         IEnumerable<string> ofTexts = sections
             .SelectMany(JoinedRefusals)
+            .Concat(sections.SelectMany(OpenedRefusals))
             .Concat(visualShaders.Refusals)
             .Concat(sections.SelectMany(HeldTexts).Concat(NodeNames(document)).SelectMany(judge.Refusals))
             .Concat(visualShaders.Includes.SelectMany(judge.IncludeRefusals))
@@ -149,6 +151,11 @@ internal static partial class XscnPreviewStrings
             ? $"{named} is a network or pipe path; {XscnPreviewInstances.AllowScriptsHint}"
             : null;
     }
+
+    /// <summary>Whether a path opens a network share or a pipe, so that even asking whether it exists would.</summary>
+    /// <param name="path">The path, as Godot would be asked for it.</param>
+    /// <returns>True for a path to refuse unasked.</returns>
+    internal static bool IsRemotePath(string path) => RemoteRefusal(path, path) is not null;
 
     private static bool IsRemote(string slashed) =>
         slashed.StartsWith("//", StringComparison.Ordinal)
