@@ -9,9 +9,9 @@
     <Deterministic>true</Deterministic>
   </PropertyGroup>
 
-  <!-- The version agents quote: 0.6.1+<7-char commit sha>, or 0.6.1 alone outside a git checkout. -->
+  <!-- The version agents quote: 0.7.0+<7-char commit sha>, or 0.7.0 alone outside a git checkout. -->
   <PropertyGroup>
-    <VersionPrefix>0.6.1</VersionPrefix>
+    <VersionPrefix>0.7.0</VersionPrefix>
   </PropertyGroup>
 
   <!--

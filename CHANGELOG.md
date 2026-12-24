@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.0 - 2026-12-23
 
 ### Added
 
@@ -25,14 +25,14 @@
 - With scripts off, the live preview refuses a malformed built-in scene that would crash the editor.
 - With scripts off, a visual shader's saved preview values can no longer load a project script in the live preview.
 - With scripts off, a previewed scene can no longer move nodes of the scene you have open or show the editor in its picture.
-- With scripts off, the live preview refuses a scene whose shaders, visual shaders, shader files or BBCode text name a file that could run project code.
+- With scripts off, the live preview refuses a scene whose shaders or BBCode text name a file that could run project code.
 - With scripts off, the live preview no longer contacts a network share that a scene, or a file it uses, names.
 - The live preview draws a 3D scene in its own world, not the editor's, with the default sun and sky where it has none.
 - The live preview draws a scene's windows and dialogs in the picture instead of opening them on the desktop.
 - With scripts off, a previewed document can no longer make the editor's next scene save overwrite or create project files.
 - With scripts off, the live preview plays no sound and opens no native menu, dialog or tray icon.
 - With scripts off, nothing in a previewed scene runs by itself, such as a timer or a physics body.
-- With scripts off, the live preview shows a label's translation key, since a translated text could load a project script while the editor's **Preview Translation** was on.
+- With scripts off, the live preview shows a label's translation key, never its translated text, which could load a project script.
 - On Godot 4.8, the live preview shows a scene that uses a streamed `.stex` texture.
 - Reading a `.tscn` follows Godot 4.8's loader: a node with no `name` is an error naming its line.
 - `godot-xaml upgrade` no longer warns `GXT0008` for a property the newer Godot lists dynamically, such as `AnimationNodeBlendSpace2D.triangles`.
