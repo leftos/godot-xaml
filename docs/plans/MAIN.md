@@ -5,7 +5,6 @@
 ## Core format
 
 - [ ] GXAML-271 Map the conversion tests and shared test helpers in the Task Index
-- [ ] GXAML-312 Fold TscnScene into TscnDocument · release vNext
 
 ## Godot addon
 
@@ -23,7 +22,9 @@
 - [ ] GXAML-284 Split XscnSaveRoute.Save under the complexity limit
 - [ ] GXAML-301 Preview: a shader #include can load a project script with scripts off · release vNext
   - [ ] GXAML-332 Preview: accept a string that names a clean resource or shader include · release vNext
+    - [ ] GXAML-343 Preview: accept a string that names a text resource that holds no script · release vNext
   - [ ] GXAML-333 Prove that a scripts-off preview judges every path Godot asks for · release vNext
+  - [ ] GXAML-347 Preview: judge the files Godot opens outside BBCode and shader includes · release vNext
 - [ ] GXAML-334 Preview: watch what Godot loads while a scripts-off preview is built · release vNext+1
 - [ ] GXAML-302 Preview: RichTextLabel BBCode can load a scripted resource with scripts off · release vNext
 - [ ] GXAML-310 export.ps1: fail an export or probe run whose Godot crashed after its lines
@@ -34,6 +35,9 @@
 - [ ] GXAML-337 Preview: an owner on a scene's first node may crash the editor
 - [ ] GXAML-339 Preview: a sidecar or remap can name a network share that gets probed
 - [ ] GXAML-340 Preview: translation remaps are read without feature overrides
+- [ ] GXAML-344 Preview: a deleted resource still in Godot's cache can reach a scripts-off preview
+- [ ] GXAML-345 Preview: bound the paths simplified before their length is checked
+- [ ] GXAML-346 Preview: a hostile shader can still hold or crash the editor with scripts off
 
 ## Agent tooling
 
