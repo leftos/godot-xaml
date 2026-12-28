@@ -242,6 +242,17 @@ internal static partial class XscnPreviewReferences
     internal static Action<string>? JudgedProbe { get; set; }
 
     /// <summary>
+    /// Reports a path that may load as it is on disk: to the preview being built, which then accepts it
+    /// (<see cref="XscnPreviewInstances.Accepts"/>), and to <see cref="JudgedProbe"/>. Main thread only.
+    /// </summary>
+    /// <param name="path">The path, resolved or absolute.</param>
+    internal static void ReportAccepted(string path)
+    {
+        XscnPreviewInstances.NoteAccepted(path);
+        JudgedProbe?.Invoke(path);
+    }
+
+    /// <summary>
     /// A test seam in front of the project's class list: each class with its script path and its direct base, or null to
     /// read the class cache. The walk and the exemption run either way. Set only by the checks, which put it back.
     /// </summary>
@@ -1008,7 +1019,7 @@ internal static partial class XscnPreviewReferences
         PreviewClassification imported = ImportedAs(source, target, Classified(target, followRemaps: false));
         if (imported.Kind == PreviewReferenceKind.Kept)
         {
-            JudgedProbe?.Invoke(target);
+            ReportAccepted(target);
         }
 
         return imported;

@@ -778,7 +778,14 @@ Orchestrator decisions, open to the owner:
 - A sub-resource that a `script` property names is no node of a visual shader, since the strip removes it and would leave the place empty.
 - `resource_local_to_scene` is dropped from visual shaders, groups and their nodes: Godot 4.7.2 merges two such shaders, of an instanced scene and of the one that instances it, so one's keys would land on the other's nodes. The cost: instances in a previewed scene share the shader.
 
-The guard is not built (GXAML-334; [`plans/preview-scripts-off-guard.md`](plans/preview-scripts-off-guard.md)).
+**The load guard.** `XscnPreviewGuard` puts a resource loader in front of Godot's own while a scope is open, and answers each path the opening thread loads that is not known to be safe with a stand-in, which refuses the build. Only its own checks open a scope, so no preview is guarded yet; arming it around the scripts-off build is GXAML-377.
+
+The path rules and the stand-in are in [`plans/preview-scripts-off-guard.md`](plans/preview-scripts-off-guard.md), "The guard". The Godot facts it rests on:
+
+- `ResourceLoader::_load` asks the loaders in order, and one that returns nothing hands the path to the next (`core/io/resource_loader.cpp`), so a guard cannot veto a load and answers it with an object.
+- A new loader goes to the front only when asked to, and one already registered is added again (`ResourceLoader::add_resource_format_loader`). The editor drops every scripted loader on a script class update (The addon registers from C#, above), so each scope proves by a canary at both ends of the build that the guard is asked.
+
+Residual risk: another plugin's loader registered in front of the guard answers what it recognizes before the guard is asked. The canary is a `.tres`, so it shows a loader that takes a `.tres`, and not one in front that claims only other files.
 
 The allowing setting is `godot_xaml/preview_server/allow_scripts`. The plugin registers it and `godot_xaml/preview_server/enabled` as bools that are off, and a project that sets neither saves neither. `enabled` shows in Project Settings without Advanced Settings; `allow_scripts`, which lets a preview run project code, shows only under Advanced Settings or a search.
 

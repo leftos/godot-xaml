@@ -144,16 +144,13 @@ internal static partial class XscnPreviewStrings
             return known[path];
         }
 
-        // Tells the checks of a path that may load, and of every file that may load in its place.
+        // Reports a path that may load, and every file that may load in its place.
         private void ReportSafe(string path)
         {
-            if (XscnPreviewReferences.JudgedProbe is { } report)
+            XscnPreviewReferences.ReportAccepted(path);
+            foreach (string file in Probed(path).Files)
             {
-                report(path);
-                foreach (string file in Probed(path).Files)
-                {
-                    report(file);
-                }
+                XscnPreviewReferences.ReportAccepted(file);
             }
         }
 

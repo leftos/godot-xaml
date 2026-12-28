@@ -19,6 +19,7 @@
 - **Backup folder**: `<root's parent>/.godot-xaml-backup/<project name>/<UTC stamp>/`, beside the project so no scan of it finds the copies (inside the root only when the root has no folder above it), where `convert --project` (also `--back`) and `upgrade` copy each original, its `.uid`, each script or `project.godot` it edits and each output it overwrites, at their paths under the root, before changing anything.
 - **Builder**: another machine the gate routes a run to, by this PC's gate `remote.json` (`gate remote add`); the editor checks run there, on a hidden desktop.
 - **Built path**: a path a script assembles at run time (`"res://ui/" + name + ".tscn"`) instead of writing whole; `convert` cannot rewrite it and warns (`GXP0006`) when a literal ends in an extension the run converts.
+- **Canary**: a file the load guard writes for one scope and that only the guard answers with its stand-in; loading it at both ends of a build proves the guard is in front of the other loaders.
 - **Canonical format**: the one layout every save writes, whatever the file looked like before, so a diff shows only real changes.
 - **Canonical fixture**: an `.xscn` or `.xres` under `tests/fixtures/xscn/canonical/` that the writer must reproduce byte for byte.
 - **Case tables**: Godot's lower-to-upper and upper-to-lower code point tables from `core/string/ucaps.h`, written as C# by `tools/case-tables/` into `GodotCaseTables.g.cs` and used by `GodotCase` for the case of a C# name.
@@ -61,6 +62,7 @@
 - **Language server**: `src/GodotXaml.LanguageServer`, the .NET process that speaks the Language Server Protocol over stdin/stdout for the editor extensions; it serves diagnostics, formatting, hover, completions, go to definition on theme names, the matching-tag highlight, tag auto-close and folding, and ships as a native executable per platform (`godot-xaml-ls-<version>-<rid>.zip` on each release).
 - **Latest-wins**: the preview server keeps one pending render per connection and document; a newer request supersedes an older one, which answers the cancelled error.
 - **Left file**: a file `convert --project` keeps as text because Godot loads it before any addon (`StartupFiles`).
+- **Load guard**: `XscnPreviewGuard`, the resource loader put in front of Godot's own while a scope is open, which answers each path not known to be safe with a stand-in and refuses the build; only its checks open a scope today.
 - **`macos-signing` environment**: the GitHub environment that alone holds the `MACOS_*` signing secrets; only `main` and `v*` tags may deploy to it, which relies on the ruleset "Release tags: owner only" (only the admin creates, updates or deletes a `v*` tag). Only the `sign-macos` job of `build-server.yml` names it.
 - **Main group**: the objects the camera a preview adds is fitted to: those not very far from the median centre of the scene's 3D geometry, backdrops excepted ([`DECISIONS.md`](DECISIONS.md), "The preview server").
 - **Marker**: the `x:Godot="<major>.<minor>"` attribute on the root of an `.xscn` or `.xres`, naming the Godot version whose metadata the writer wrote the file with (`XscnDocument.Godot`).
@@ -97,6 +99,7 @@
 - **Stage**: the folder `compare-project.ps1 -Out` fills with one dump per scene or resource of a project (`<relative path>.scene.dump` or `.resource.dump`), and `stage.status`; two stages are diffed by relative path.
 - **Staging folder**: `<root>/.godot-xaml-staging/<stamp>-<8 hex>/`, where `convert --project` and `upgrade` write every output first; it is removed when the run ends, and a failed run leaves the project as it was.
 - **Stale**: a preview result's `stale` flag, true when its `image` is the document's last good image, sent with the new diagnostics because the text did not parse or convert; false for a fresh render, including one that loads with issues.
+- **Stand-in**: the empty `PackedDataContainer` the load guard answers a path with in the file's place, so that nothing in the file runs.
 - **Stored default**: a property a `.tscn` stores at its class's default value, which the conversion keeps in the `.xscn` and writes back.
 - **Stripped copy**: a scene or text resource a scripts-off preview reads from its file, strips of scripts and writes to the addon's temp folder, then loads from there instead; it is deleted after the preview.
 - **Sub-entry**: a numbered list inside one entry of a dynamic family (`settings/N/joints/M/` on a bone-chain setting), ranked at its list key's place among its outer entry's keys; `PropertyOrder` ranks a name by entry, key, sub-entry, sub-key, then the two deeper levels a `Ranked` family may use, layer and leaf (a TileData's occlusion, physics or navigation layer, and the number or property inside it).

@@ -35,7 +35,16 @@ internal sealed class XscnPreviewInstances : IDisposable
     /// <summary>The end of a refusal that allowing scripts lifts.</summary>
     internal static readonly string AllowScriptsHint = $"turn on {XscnPreviewScene.AllowScriptsSetting} to preview it";
 
+    // The accepted paths of the preview being built, null while there is none.
+    private static HashSet<string>? current;
+
     private readonly string folder = AddonTempFolder.Get();
+
+    // Each path the judge lets load as it is on disk, in LocalizePath's form.
+    private readonly HashSet<string> accepted = new(StringComparer.Ordinal);
+
+    // The accepted paths of the preview this one was made inside of, current again once this one is disposed.
+    private readonly HashSet<string>? outer = current;
 
     // Each scene's or resource's res:// path to its copy, written before the files it references are read, so a cycle
     // points at it.
@@ -48,6 +57,9 @@ internal sealed class XscnPreviewInstances : IDisposable
     private readonly XscnPreviewStrings.Verdicts textVerdicts = new();
 
     private readonly List<ConversionIssue> issues = [];
+
+    /// <summary>Makes this preview the one accepted paths are noted for, until it is disposed.</summary>
+    internal XscnPreviewInstances() => current = accepted;
 
     /// <summary>Each referenced scene that could not be read or stripped, as an error; the preview then loads nothing.</summary>
     internal IReadOnlyList<ConversionIssue> Issues => issues;
@@ -88,13 +100,26 @@ internal sealed class XscnPreviewInstances : IDisposable
         return stripped;
     }
 
+    /// <summary>Whether this preview's judge let the path load as it is on disk.</summary>
+    /// <param name="path">The path, as Godot asks for it.</param>
+    /// <returns>True for a path reported to <see cref="XscnPreviewReferences.ReportAccepted"/> while this preview was current.</returns>
+    internal bool Accepts(string path) => accepted.Contains(ProjectSettings.LocalizePath(path));
+
+    /// <summary>Notes a path that may load as it is on disk for the current preview; with none, does nothing.</summary>
+    /// <param name="path">The path, resolved or absolute.</param>
+    internal static void NoteAccepted(string path) => current?.Add(ProjectSettings.LocalizePath(path));
+
     // Why a project's loader class leaves nothing to preview.
     private static string LoaderClassRefusal(string className) =>
         $"{className} is a ResourceFormatLoader class, which Godot registers as a loader that a failed load hands files to; {AllowScriptsHint}";
 
-    /// <summary>Deletes every copy written; one that cannot be deleted is a warning, and the others are still deleted.</summary>
+    /// <summary>
+    /// Makes the preview before this one current again and deletes every copy written; one that cannot be deleted is a
+    /// warning, and the others are still deleted.
+    /// </summary>
     public void Dispose()
     {
+        current = outer;
         foreach (string copy in copies.Values)
         {
             try
@@ -493,7 +518,7 @@ internal sealed class XscnPreviewInstances : IDisposable
             ExtResources = [.. document.ExtResources.Select(ext => ext with { Path = XscnLoading.Localized(resPath, ext.Path) })],
         };
         File.WriteAllText(copy, TscnWriter.Write(Judged(localized, resPath)));
-        XscnPreviewReferences.JudgedProbe?.Invoke(copy);
+        XscnPreviewReferences.ReportAccepted(copy);
         return copy;
     }
 

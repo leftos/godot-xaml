@@ -86,6 +86,7 @@ internal static class XscnLoadRoute
                 MoveLiveSubResources(text, tempPrefix, pathPrefix, moved, sameClassOnly: false);
             }
 
+            XscnPreviewGuard.Allow(tempPath);
             Resource? loaded = ResourceLoader.Load(tempPath, typeHint, TextLoaderMode(cacheMode));
             if (loaded is null)
             {

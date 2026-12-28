@@ -10,7 +10,9 @@ Also built: the judge of a text resource a string names, which is loaded with no
 
 Also built: the judge's proof against the paths Godot asks its loaders for (GXAML-333; [The proof against Godot's loads](#the-proof-against-godots-loads)).
 
-The guard (GXAML-334) is not built.
+Built: the load guard (`XscnPreviewGuard`, `XscnPreviewGuardLoader`) with its canary and its stand-ins, and the report that feeds it the paths the judge accepts (`XscnPreviewReferences.ReportAccepted`, `XscnPreviewInstances.Accepts`). Only its own checks open a scope (`godot/checks/Checks.PreviewGuard.cs`), so no preview is guarded yet.
+
+Open: arming the guard around the scripts-off build (GXAML-377) and the editor checks (GXAML-378). [The guard](#the-guard) and [Invariants and sites](#invariants-and-sites) say what arming has to do.
 
 The engine behaviour is read from source, and [Probes](#probes) records what runs on 4.7.2 and 4.8 showed.
 
@@ -19,7 +21,7 @@ Owner ruling: with scripts off, the preview refuses a shader include or a BBCode
 Orchestrator decisions, open to the owner:
 
 - The three-part design below is taken as recommended: the text judge decides, the load guard backs it up, containment closes the moments neither covers.
-- The judge and the guard both ship, on one condition: a canary load proves the guard at arming and at disarming, and an unanswered canary refuses the preview. The check at disarming has not been run.
+- The judge and the guard both ship, on one condition: a canary load proves the guard at arming and at disarming, and an unanswered canary refuses the preview. The headless checks run the check at disarming.
 - The guard covers the build alone, not the scene's entry into the tree ([The guard](#the-guard)).
 - A `.gd` or `.tscn` named by BBCode is refused too, although the type hint stops it today. An imported font is refused until GXAML-204 (preview a scene that uses a compressed imported font).
 
@@ -29,7 +31,7 @@ Owner ruling on the release: the judge ships alone in this release (GXAML-331 to
 
 Owner ruling on the order: GXAML-306 and GXAML-307 come first in the next release, right after GXAML-294.
 
-Order of work: the guard (GXAML-334).
+Order of work: arm the guard (GXAML-377), then the editor checks (GXAML-378).
 
 ## Why translation is contained
 
@@ -60,32 +62,48 @@ What B sees well: the remapped path (translation remap, uid, `.remap`), the type
 
 ## The guard
 
-It is armed around `XscnPreviewScene.LoadStripped` alone, only for a scripts-off build and only after the judge accepted the document. `XscnPreviewServer` does not know of it.
+A scope is `XscnPreviewGuard.Run` around a build. Arming puts it around `XscnPreviewScene.LoadStripped` alone, only for a scripts-off build and only after the judge accepted the document, and `XscnPreviewServer` does not know of it (GXAML-377).
 
 **Why not the entry into the tree.** Entering a tree makes Godot ask for nothing it did not ask for in the build: the only two loads it reaches are RichTextLabel's, which parsed the same text when it was set, and the shader preprocessor's. But every node that enters emits the editor tree's `node_added`, so other plugins' code would run under the guard, on every render.
 
 Scene tiles need nothing either: `XscnPreviewTiles.Try` already builds each placed tile scene, nested ones included, inside the build.
 
-**What gets the real file**: a path this preview's judge accepted, the copies and temp texts the preview wrote, a path with nothing on disk, and a path `XscnPreviewReferences.ClassificationInPlace` keeps. The classifier alone would refuse every preview that references a scene or a theme, since it calls each text file unsafe until a copy is stripped. One report function feeds the accepted paths to the guard and to the checks' probe.
+**The order of the path rules** (`XscnPreviewGuard.Intercepts`, then `LoadsAsItIs`), where the first that fits decides:
 
-**What gets a stand-in**: every other path, but for a `.cs` or a `csharp://` path. Those are let through and recorded, and the preview is refused: the C# runtime loads a type's script at the first `new` of it, and a stand-in there ends the editor (`CSharpLanguage::tie_user_managed_to_unmanaged`, `CRASH_COND(script.is_null())`).
+1. The canary is answered.
+2. A `.cs` or a `csharp://` path is intercepted.
+3. A path that is not written in its own `LocalizePath` form is intercepted, since Godot opens it as written.
+4. A temp text the addon wrote and allowed (`XscnPreviewGuard.Allow`) gets the real file.
+5. A path this preview's judge accepted gets the real file, the stripped copies included.
+6. A path that names no file gets the real file (`MayNameAFile`). A network path counts as naming one, and so does a file with only an `.import` or a `.remap` beside it.
+7. A path `XscnPreviewReferences.ClassificationInPlace` keeps gets the real file.
+8. Every other path is intercepted, as is one the guard fails to judge.
+
+The classifier alone would refuse every preview that references a scene or a theme, since it calls each text file unsafe until a copy is stripped. One report function, `XscnPreviewReferences.ReportAccepted`, feeds the accepted paths to the preview being built, which `XscnPreviewInstances.Accepts` answers from, and to the checks' probe.
+
+**What gets a stand-in**: every intercepted path but a `.cs` or a `csharp://` one. Each of those is recorded and answered with an error code, after which Godot loads the real script, and the preview is refused: the C# runtime loads a type's script at the first `new` of it, and a stand-in there ends the editor (`CSharpLanguage::tie_user_managed_to_unmanaged`, `CRASH_COND(script.is_null())`).
 
 **The stand-in** is a `PackedDataContainer`, a class no project file holds:
 - RichTextLabel's texture and font casts drop it, and the shader preprocessor reports a wrong type. A right-typed one would be held by the scene.
 - A plain `Resource` has the class of a project's scripted data resources, so `Resource::copy_from` would take it on a reload and reset the live object.
-- Its path cache is preset to the asked path, so `Resource::set_path` returns early and it never enters the cache. An import target behind a translation remap is the exception, so disarming compares each asked path's cached resource with the stand-ins and clears a match.
+- Its path cache is preset to the original path (the path before a remap, or an import target's source file), so `Resource::set_path` returns early and it does not enter the cache. It stays empty when a resource is already cached by that path, which setting another would drop.
+- An import target behind a remap is cached under a path no loader is told, and a recorded `uid://` path is no cache key. So disarming looks for each stand-in by its own path and takes it out of the cache.
 
-**Failing closed.** An exception in one of the loader's methods reaches Godot as an empty answer, and an error code from `_Load` makes it ask the next loader; either way the real file loads. So each method catches everything and records it, and `_Load` always returns an object, a spare made at arming when it has to. Only `_Load` records, since existence tests ask `_RecognizePath` too.
+**Failing closed.** An exception in one of the loader's methods reaches Godot as an empty answer, and an error code from `_Load` makes it ask the next loader; either way the real file loads. So `Intercepts` and `Answer` catch everything and record it, and `Answer` falls back to a spare stand-in made at arming.
 
-**One scope at a time.** The armed state is static. A second server's render waits while a scope is open.
+A load is recorded by `_Load`, not by `_RecognizePath`, which existence tests ask too; a path the guard fails to judge is recorded wherever that happens.
 
-**The canary** is a real `.tres` in the addon's temp folder, new for each scope and deleted at its end, loaded with the cache ignored. A path that does not exist proves nothing: with the guard behind the text loader, the text loader fails and the guard still answers.
+**One scope at a time.** The armed state is static, and `Run` throws while a scope is open (`XscnPreviewGuard.IsOpen`). Making a second server's render wait is part of arming (GXAML-377).
+
+**The canary** is a real `.tres` in the addon's temp folder, new for each scope and deleted at its end, loaded with the cache ignored. It is answered when the load gives the scope's own stand-in for it, and it is not recorded. A path that does not exist proves nothing: with the guard behind the text loader, the text loader fails and the guard still answers.
 
 **Registration** is lazy: at arming, when the canary goes unanswered, the guard is added at the front and the canary asked again. A canary unanswered then, or at disarming, refuses the preview, even if adding the guard again would work. Adding it at plugin enable would not last, since the engine drops every scripted loader on each script class update, which a first scan and every C# assembly reload cause.
 
-It is removed before an assembly reload and when the plugin is disabled, and only when present, since removing an absent loader prints an error. A guard left in place would come back alive after the reload, unknown to the new assembly. It is never a `[GlobalClass]`: the engine would add a second one at the back.
+`XscnPreviewGuard.Remove` takes it out, only when present, since removing an absent loader prints an error. It asks Godot with a path no loader claims and repeats until the guard goes unasked, since a scope opened behind another front loader has added it a second time; when it cannot, it warns and leaves the loader.
 
-Unarmed or off the arming thread, `_RecognizePath` returns false after one volatile read and `_Exists` returns false. `_GetResourceUid` always returns -1, or the engine tries to open a `.uid` file for the guard on each uid query.
+The addon calls `Remove` before an assembly reload and when the plugin is disabled, which arming wires up (GXAML-377): a guard left in place would come back alive after the reload, unknown to the new assembly. It is never a `[GlobalClass]`: the engine would add a second one at the back.
+
+Unarmed or off the arming thread, `_RecognizePath` returns false without judging the path. `_Exists` always returns false. `_GetResourceUid` always returns -1, or the engine tries to open a `.uid` file for the guard on each uid query.
 
 ## Invariants and sites
 
@@ -104,7 +122,7 @@ Unarmed or off the arming thread, `_RecognizePath` returns false after one volat
    On any class, a value on `text`, `bbcode_text` or `code` that Godot would join or print into text (a container, a NodePath, a resource reference) is refused: Godot makes one text of it, so a path can be split over its items, a resource's unescaped name included, and Godot never saves one there. No other property hands a container's text to a loader.
 6. The guard is armed only for a scripts-off build, on the main thread, around `XscnPreviewScene.LoadStripped`, and disarmed in `finally`. A canary proves it at both ends.
 7. A guard record or an unanswered canary refuses the preview, by `BuiltScene.Refusal`, and frees the root, which never enters the tree. A stop of the server wins over the refusal.
-8. No stand-in is ever in Godot's cache or outlives the refused root, but for one that a load on another thread attached to.
+8. No stand-in stays in Godot's cache once its scope closes, or outlives the refused root, but for one that a load on another thread attached to.
 9. Translation is contained in two scopes, which together replace judging messages (map decision 4):
    - **Build scope**: the main domain's `Enabled` is false for the synchronous build and restored in `finally`, because a node outside the tree translates in the main domain. What this does to other threads that translate at that moment was not measured.
    - **Show scope**: the preview viewport has a private, empty domain, set before the root is added (`XscnPreviewServer`, `:770-780`). `translation_domain` is a bound method, not a property (`object.cpp:1985`), so no document can override it.
@@ -204,7 +222,7 @@ No abstraction beyond that list and two scope types.
 
 The guard could be test-only, as the rig's recorder was. The fuzz says the ports miss nothing, so in the product the guard adds a global hook that crosses into C# on loader queries across the editor, with assembly-reload and thread risks, it is silently removed on every script class update, and it is blind exactly where a careful attacker aims. My answer is that it is what makes an engine version we have not fuzzed fail closed.
 
-The probes showed no crash and little cost, so the judge and the guard both ship, on the condition that a canary proves the guard at arming and at disarming and an unanswered canary refuses the preview. The check at disarming has not been run. Without the canary the judge ships alone, since a guard registered once would give confidence without protection. The judge stays the only cover for the warm cache and for a load already in flight.
+The probes showed no crash and little cost, so the judge and the guard both ship, on the condition that a canary proves the guard at arming and at disarming and an unanswered canary refuses the preview. The headless checks run the check at disarming. Without the canary the judge ships alone, since a guard registered once would give confidence without protection. The judge stays the only cover for the warm cache and for a load already in flight.
 
 The limits of that evidence: one Windows machine and a small number of large-project runs, which a rare race would not show in. A worker thread querying loaders across a reload logs `Handle is not initialized` errors; the addon's own loaders already have this race, and the guard adds to it.
 
