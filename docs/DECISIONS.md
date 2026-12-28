@@ -531,6 +531,12 @@ A node that is an instance, or names no class, loses those properties too, keepi
 
 An accepted case: a TextMesh, being a resource, still has its text looked up in the project's translations when the editor's View > Preview Translation is on. Nothing is loaded from it.
 
+**Scene tiles.** A TileSet keeps a scene whose first node has a CanvasItem class even when Godot builds nothing from it, and a tile map in a tree then reads the node it did not get, which ends the process (`TileMapLayer::_scenes_update_cell`). No text rule covers every such scene, so before a preview's root enters a tree the scene of each scene tile that a cell uses is instantiated once and freed (`XscnPreviewTiles`), with scripts off or on. A broken tile that no cell uses refuses nothing, as Godot does not build it; a script that places one at run time still ends a preview with scripts allowed.
+
+One that builds nothing refuses the preview. After a refusal, and when a scripts-allowed preview that read a tile map's TileSet is freed, the addon collects garbage until Godot's object count stops falling, so a tile scene changed on disk is not read from Godot's cache. It does not dispose the resources' C# wrappers, since a project's own code can hold the same ones. An ordinary open is left to Godot, which ends on the same scene without the addon.
+
+**First node's owner.** Godot looks up an owner on a scene's first node through a root that does not exist yet and ends the process, so no text the core writes gives that node one (`TscnNodeHeader`). A `.tscn` that Godot reads from disk itself, with scripts allowed or on an ordinary open, is outside this.
+
 **Editor reach.** With scripts off, no property of a previewed document acts on the editor around the picture: the strip drops it or writes a safe value, in the text and in every `_bundled` (`XscnPreviewReach`).
 
 A property goes by its name alone where no core class but the one meant has that name, so an override whose class the text does not give loses it too:

@@ -20,6 +20,9 @@
 
 - A save keeps the comments of an `x:Resources` entry that moves to the one place that uses it.
 - On Godot 4.8, a scripts-off preview no longer lets a SpinBox's plural format evaluate a translation's plural rule, which could run a script.
+- A preview of a tile map whose scene tile builds nothing shows an error naming the tile, where it ended the editor.
+- A file that holds a built-in scene with a wrong index opens, where it ended the editor.
+- An owner on a scene's first node no longer ends the editor.
 - On macOS and Linux, `convert --project` no longer refuses a project whose scene is a link to a read-only file.
 
 ## 0.7.0 - 2026-12-23

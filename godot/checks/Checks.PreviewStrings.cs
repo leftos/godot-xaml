@@ -476,7 +476,7 @@ public partial class Checks
     {
         PreviewScene preview = XscnPreviewScene.Instantiate(text, PreviewPath, scriptsRequested);
         bool built = preview.Root is not null;
-        preview.Root?.Free();
+        preview.Free();
         bool refused = preview.Issues.Any(issue => issue.Code == ConversionCodes.InstanceNotStripped);
         return built && !refused ? "" : $"root: {built}, problems: [{PreviewProblems(preview)}]";
     }

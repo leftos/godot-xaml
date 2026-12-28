@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using Godot;
 using GodotXaml.Core.Conversion;
 using GodotXaml.Core.Diagnostics;
@@ -15,11 +16,12 @@ namespace GodotXaml.Addon;
 /// <summary>What a preview of <c>.xscn</c> text gave.</summary>
 /// <param name="Root">
 /// The instantiated scene, which the caller owns and frees; null when the text has a parse error, the conversion an error,
-/// a stripped preview cannot read or strip a scene the text instances (an issue names it), or Godot could not load or
-/// instantiate the converted text (its reason is then in Godot's log).
+/// a stripped preview cannot read or strip a scene the text instances (an issue names it), a scene tile's scene builds
+/// nothing (an issue names the tile), or Godot could not load or instantiate the converted text (its reason is then in
+/// Godot's log).
 /// </param>
 /// <param name="Diagnostics">The parse's diagnostics, never pushed to Godot's log.</param>
-/// <param name="Issues">The conversion's issues, never pushed to Godot's log; empty when the text did not parse.</param>
+/// <param name="Issues">The conversion's and the build's issues, never pushed to Godot's log; empty when the text did not parse.</param>
 /// <param name="Document">
 /// The parsed document, whose elements' spans locate each node's source (<see cref="XscnPreviewRects"/>); null when the
 /// text did not parse.
@@ -28,13 +30,41 @@ namespace GodotXaml.Addon;
 /// Whether the scene was built with its own scripts, which a request asks for and the project setting allows; false when
 /// there is no root.
 /// </param>
+/// <param name="TileSetRead">
+/// Whether the build read a tile map's TileSet from the project's own files (<see cref="XscnPreviewTiles"/>): scripts were kept
+/// and at least one layer has a TileSet. The C# wrappers of what it read then keep those files in Godot's cache until they are
+/// let go.
+/// </param>
 internal sealed record PreviewScene(
     Node? Root,
     ImmutableArray<XscnDiagnostic> Diagnostics,
     ImmutableArray<ConversionIssue> Issues,
     XscnDocument? Document,
-    bool ScriptsRan
-);
+    bool ScriptsRan,
+    bool TileSetRead
+)
+{
+    /// <summary>Frees the root, when there is one, and lets go of what its tiles' trial read. Main thread only.</summary>
+    internal void Free() => FreeWith(Root);
+
+    /// <summary>
+    /// Frees the node, which holds the root by now, unless it is freed already, and lets go of what the trial of its tiles read.
+    /// Main thread only.
+    /// </summary>
+    /// <param name="holder">The root, or the ancestor it was added under; null for a preview with no root.</param>
+    internal void FreeWith(Node? holder)
+    {
+        if (holder is not null && Godot.GodotObject.IsInstanceValid(holder))
+        {
+            holder.Free();
+        }
+
+        if (TileSetRead)
+        {
+            XscnPreviewTiles.Release();
+        }
+    }
+}
 
 /// <summary>
 /// Turns <c>.xscn</c> text, saved or not, into an instantiated scene for the preview server: parsed, converted, loaded
@@ -88,13 +118,13 @@ internal static class XscnPreviewScene
         XscnParseResult parsed = XscnParser.Parse(text, XscnDocumentKind.Scene, XscnMetadata.For(XscnMarker.Read(text), resPath));
         if (parsed.HasErrors)
         {
-            return new PreviewScene(null, parsed.Diagnostics, [], null, ScriptsRan: false);
+            return new PreviewScene(null, parsed.Diagnostics, [], null, ScriptsRan: false, TileSetRead: false);
         }
 
         ConversionResult<TscnDocument> result = XscnLoading.ToTscn(parsed.Document, resPath);
         if (result.Issues.Any(issue => issue.Severity == ConversionSeverity.Error))
         {
-            return new PreviewScene(null, parsed.Diagnostics, result.Issues, parsed.Document, ScriptsRan: false);
+            return new PreviewScene(null, parsed.Diagnostics, result.Issues, parsed.Document, ScriptsRan: false, TileSetRead: false);
         }
 
         // The text loader reads the temp file, so each path is made a resource path against the document's, as a load does.
@@ -104,17 +134,37 @@ internal static class XscnPreviewScene
         };
         if (scriptsRequested && ScriptsAllowed())
         {
-            Node? root = LoadAndInstantiate(resPath, converted);
-            return new PreviewScene(root, parsed.Diagnostics, result.Issues, parsed.Document, ScriptsRan: root is not null);
+            return Previewed(Build(resPath, converted), parsed, result.Issues, scripts: true);
         }
 
         // Each scene the text instances, at any depth, is loaded from a stripped copy, deleted once the load is done.
         using var instances = new XscnPreviewInstances();
         TscnDocument stripped = instances.Stripped(converted, resPath);
         return instances.Issues.Count > 0
-            ? new PreviewScene(null, parsed.Diagnostics, [.. result.Issues, .. instances.Issues], parsed.Document, ScriptsRan: false)
-            : new PreviewScene(LoadStripped(resPath, stripped), parsed.Diagnostics, result.Issues, parsed.Document, ScriptsRan: false);
+            ? new PreviewScene(
+                null,
+                parsed.Diagnostics,
+                [.. result.Issues, .. instances.Issues],
+                parsed.Document,
+                ScriptsRan: false,
+                TileSetRead: false
+            )
+            : Previewed(LoadStripped(resPath, stripped), parsed, result.Issues, scripts: false);
     }
+
+    private static PreviewScene Previewed(BuiltScene built, XscnParseResult parsed, ImmutableArray<ConversionIssue> issues, bool scripts) =>
+        new(
+            built.Root,
+            parsed.Diagnostics,
+            built.Refusal is { } refusal ? [.. issues, refusal] : issues,
+            parsed.Document,
+            ScriptsRan: scripts && built.Root is not null,
+            TileSetRead: scripts && built.TileSetRead
+        );
+
+    // What a build gave: the root, which its receiver owns, and whether a TileSet was read, or no root, with the issue that
+    // refused it when one did.
+    private readonly record struct BuiltScene(Node? Root, ConversionIssue? Refusal, bool TileSetRead);
 
     private static bool ScriptsAllowed()
     {
@@ -124,20 +174,35 @@ internal static class XscnPreviewScene
     }
 
     // The scripts-off build: no translated text is looked up, and no tray icon is left to show.
-    private static Node? LoadStripped(string resPath, TscnDocument stripped)
+    private static BuiltScene LoadStripped(string resPath, TscnDocument stripped)
     {
-        Node? root = WithoutMainTranslations(() => LoadAndInstantiate(resPath, stripped));
-        if (root is not null)
+        BuiltScene built = WithoutMainTranslations(() => Build(resPath, stripped));
+        if (built.Root is not null)
         {
-            XscnPreviewReach.HideStatusIndicators(root);
+            XscnPreviewReach.HideStatusIndicators(built.Root);
         }
 
-        return root;
+        return built;
+    }
+
+    // The built scene. A refusal lets go of the files it read, so the preview of a corrected one does not get the old scene
+    // from Godot's cache.
+    private static BuiltScene Build(string resPath, TscnDocument converted)
+    {
+        BuiltScene built = LoadAndInstantiate(resPath, converted);
+        if (built.Refusal is not null)
+        {
+            XscnPreviewTiles.Release();
+        }
+
+        return built;
     }
 
     // The load route names the sub-resources "<resPath>::<id>" without caching them in this mode. The scene's wrapper is
     // disposed once instantiated, so the scene is freed with the last reference; the nodes do not hold it.
-    private static Node? LoadAndInstantiate(string resPath, TscnDocument converted)
+    // Never inlined: every local that holds a wrapper of a resource must be gone when Build lets go of them.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static BuiltScene LoadAndInstantiate(string resPath, TscnDocument converted)
     {
         using Variant loaded = XscnLoadRoute.Load(
             resPath,
@@ -148,12 +213,32 @@ internal static class XscnPreviewScene
         );
         if (loaded.VariantType != Variant.Type.Object || loaded.AsGodotObject() is not PackedScene scene)
         {
-            return null;
+            return default;
         }
 
         using (scene)
         {
-            return scene.Instantiate(PackedScene.GenEditState.Disabled);
+            Node? root = scene.Instantiate(PackedScene.GenEditState.Disabled);
+            return root is null ? default : WithTilesChecked(root, resPath);
+        }
+    }
+
+    // The root, or the refusal of a scene tile that would end Godot once the root is inside a tree; the root is then freed.
+    private static BuiltScene WithTilesChecked(Node root, string resPath)
+    {
+        bool kept = false;
+        try
+        {
+            TileTrial trial = XscnPreviewTiles.Try(root, resPath);
+            kept = trial.Refusal is null;
+            return new BuiltScene(kept ? root : null, trial.Refusal, kept && trial.TileSetRead);
+        }
+        finally
+        {
+            if (!kept)
+            {
+                root.Free();
+            }
         }
     }
 

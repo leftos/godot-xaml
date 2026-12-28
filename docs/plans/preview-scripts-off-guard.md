@@ -114,7 +114,7 @@ What the proof does not show:
 - The checks run headless, so a load that only the editor or a renderer makes is not seen. Two such loads the check asks for itself: a visual shader's code, and a placeholder's scene.
 - A path already in Godot's cache is not asked for. A document whose own files are cached before it previews fails the check; the repo's scenes and resources are not held to that.
 - A query for a file's type, script class or uid does not reach the recorder, nor does a `.remap` or `.import` Godot opens itself, though a `Resource()` value inside one does.
-- The scene `preview_move_layer.tscn` is left out, since freeing it sends Godot into errors without end (GXAML-350).
+- The scene `preview_move_layer.tscn` is left out, since freeing it outside an editor ends Godot with heap corruption.
 
 ## Actors and moments
 

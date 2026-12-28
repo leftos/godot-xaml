@@ -682,7 +682,7 @@ public partial class Checks
         finally
         {
             RemoveChild(root);
-            root.Free();
+            preview.Free();
         }
 
         return scope.Result(preview, built: true);
@@ -720,8 +720,8 @@ public partial class Checks
         }
     }
 
-    // Godot cannot free this scene, whose TileMap renames a layer behind its parent's back: it reports errors without
-    // end. No check shows it.
+    // Outside an editor Godot cannot free this scene, whose TileMap renames a layer behind its parent's back: the free ends
+    // the process with heap corruption (0xC0000374). An editor frees it. No check shows it.
     private const string ProofUnshown = CasesPath + "preview_move_layer.tscn";
 
     // Every scene and resource of the repo that previews with no issue asks for judged paths alone, and for one at least when

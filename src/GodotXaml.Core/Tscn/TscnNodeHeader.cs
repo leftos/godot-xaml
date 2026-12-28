@@ -39,10 +39,12 @@ internal static class TscnNodeHeader
             + TscnWriter.Optional(node.Parent, parent => " " + TscnWriter.Escaped("parent", parent) + IdPath("parent_id_path", node.ParentIdPath));
     }
 
-    // :2036-2048: owner unless "." and its id path, index quoted, unique_id bare unless 0.
+    // :2036-2048: owner unless "." and its id path, index quoted, unique_id bare unless 0. The saver never gives the first node,
+    // the one with no parent, an owner, and Godot ends the process on one: it looks the path up through a root that is not made
+    // yet (packed_scene.cpp, SceneState::instantiate).
     private static string Ownership(TscnNode node)
     {
-        bool hasOwner = node.Owner is not null && node.Owner != ".";
+        bool hasOwner = node.Parent is not null && node.Owner is not null && node.Owner != ".";
         string text = hasOwner ? " " + TscnWriter.Escaped("owner", node.Owner!) + IdPath("owner_uid_path", node.OwnerUidPath) : "";
         text += node.Index is >= 0 ? " index=\"" + Itos(node.Index.Value) + "\"" : "";
         return text + (node.UniqueId is null or 0 ? "" : " unique_id=" + Itos(node.UniqueId.Value));

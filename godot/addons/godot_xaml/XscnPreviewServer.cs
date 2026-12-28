@@ -361,7 +361,7 @@ internal sealed class XscnPreviewServer(string discoveryFolder, string project, 
         if (active is not null)
         {
             failed.Add(active.Render);
-            FreeIfValid(active.Viewport);
+            active.Scene.FreeWith(active.Viewport);
             active = null;
         }
 
@@ -413,14 +413,6 @@ internal sealed class XscnPreviewServer(string discoveryFolder, string project, 
                 or ObjectDisposedException
                 or SocketException
                 or ChannelClosedException;
-
-    private static void FreeIfValid(Node node)
-    {
-        if (GodotObject.IsInstanceValid(node))
-        {
-            node.Free();
-        }
-    }
 
     private static bool Headless() => DisplayServer.GetName() == "headless";
 
@@ -844,14 +836,14 @@ internal sealed class XscnPreviewServer(string discoveryFolder, string project, 
         // A stop during the instantiation (a nested iteration can run one) found this render in neither the queue nor flight.
         if (IsStopping())
         {
-            scene.Root?.Free();
+            scene.Free();
             render.Complete(XscnPreviewProtocol.Error(render.Id, XscnPreviewProtocol.Stopping));
             return;
         }
 
         if (scene.Root is null || scene.Document is null)
         {
-            scene.Root?.Free();
+            scene.Free();
             Answer(render, null, _ => UnloadedReply(render, scene));
             return;
         }
@@ -900,7 +892,7 @@ internal sealed class XscnPreviewServer(string discoveryFolder, string project, 
         }
 
         active = null;
-        FreeIfValid(current.Viewport);
+        current.Scene.FreeWith(current.Viewport);
         if (read.Failed)
         {
             current.Render.Complete(XscnPreviewProtocol.Error(current.Render.Id, XscnPreviewProtocol.InternalError));

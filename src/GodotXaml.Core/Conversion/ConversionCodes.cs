@@ -136,8 +136,8 @@ public static class ConversionCodes
     public const string UidsDisagree = "GXC0120";
 
     /// <summary>
-    /// With scripts off, the preview could not strip a scene the text references (binary, unreadable, unparsable or failing
-    /// conversion); the preview gives no scene.
+    /// The preview refused a scene the text references and gives no scene: with scripts off, one it could not strip (binary,
+    /// unreadable, unparsable or failing conversion); with scripts off or allowed, a scene tile's scene that builds nothing.
     /// </summary>
     public const string InstanceNotStripped = "GXC0121";
 

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using Godot;
 using Godot.Collections;
@@ -19,6 +20,14 @@ internal static class XscnLoadRoute
     // A kept file is never one a live load or save is using: each deletes its own file within the call that made it, so a
     // file this old is a leftover from a process that died.
     private static readonly TimeSpan KeptFileRetention = TimeSpan.FromHours(24);
+
+    private const string BundledProperty = "_bundled";
+
+    // The ints before a node's property count and before a connection's bind count in a _bundled (PropertyValueIndexes,
+    // BindIndexes).
+    private const int NodeHeadLength = 5;
+
+    private const int ConnectionHeadLength = 5;
 
     private static int walkVisits;
 
@@ -336,19 +345,14 @@ internal static class XscnLoadRoute
     private static bool IsOwnSubResource(string resourcePath, string tempPrefix) =>
         resourcePath.Length == 0 || resourcePath.StartsWith(tempPrefix, StringComparison.Ordinal);
 
-    // A packed scene's values are walked through its state; its _bundled property holds the same values again. Only stored
-    // properties are read, as Godot's text saver reads them (resource_format_text.cpp:1690): a script variable that is not
-    // exported holds what another file owns.
+    // A packed scene's _bundled is walked by the values its nodes and connections name alone: the list also holds each scene
+    // a node instances, and a wrapper of one would keep it in Godot's cache after this scene is let go.
+    // Only stored properties are read, as Godot's text saver reads them (resource_format_text.cpp:1690): a script variable that
+    // is not exported holds what another file owns.
     // Every Godot value read here is disposed, the literal keys and the list itself included: one left to its finalizer can
     // be destroyed after the engine has shut down (GXAML-81). The typed list's cast returns its untyped Array, which can be.
     private static void PushHeldValues(Resource resource, Stack<Variant> pending)
     {
-        var scene = resource as PackedScene;
-        if (scene is not null)
-        {
-            PushSceneValues(scene.GetState(), pending);
-        }
-
         using Variant nameKey = "name";
         using Variant usageKey = "usage";
         using var properties = (Godot.Collections.Array)resource.GetPropertyList();
@@ -360,9 +364,19 @@ internal static class XscnLoadRoute
                 using Variant nameValue = property[nameKey];
                 using Variant usage = property[usageKey];
                 string name = nameValue.AsString();
-                if ((usage.AsInt64() & (long)PropertyUsageFlags.Storage) != 0 && (scene is null || name != "_bundled"))
+                if ((usage.AsInt64() & (long)PropertyUsageFlags.Storage) == 0)
                 {
-                    using var key = new StringName(name);
+                    continue;
+                }
+
+                using var key = new StringName(name);
+                if (resource is PackedScene && name == BundledProperty)
+                {
+                    using Variant bundled = resource.Get(key);
+                    PushSceneValues(bundled, pending);
+                }
+                else
+                {
                     // The walk owns the pushed value and disposes it once read.
                     pending.Push(resource.Get(key));
                 }
@@ -370,20 +384,67 @@ internal static class XscnLoadRoute
         }
     }
 
-    private static void PushSceneValues(SceneState state, Stack<Variant> pending)
+    // The values SceneState::get_node_property_value and get_connection_binds give, read from the state's own dictionary, since
+    // Godot follows an index past the variants with no check and ends the process. Such an index is skipped here.
+    private static void PushSceneValues(Variant bundled, Stack<Variant> pending)
     {
-        for (int node = 0; node < state.GetNodeCount(); node++)
+        using Dictionary scene = bundled.AsGodotDictionary();
+        using Variant variantsKey = "variants";
+        using Variant nodesKey = "nodes";
+        using Variant connectionsKey = "conns";
+        using Variant variantsValue = scene[variantsKey];
+        using Variant nodes = scene[nodesKey];
+        using Variant connections = scene[connectionsKey];
+        using Godot.Collections.Array variants = variantsValue.AsGodotArray();
+        foreach (int index in PropertyValueIndexes(nodes.AsInt32Array()).Concat(BindIndexes(connections.AsInt32Array())))
         {
-            for (int property = 0; property < state.GetNodePropertyCount(node); property++)
+            if (index >= 0 && index < variants.Count)
             {
-                pending.Push(state.GetNodePropertyValue(node, property));
+                pending.Push(variants[index]);
             }
         }
+    }
 
-        for (int connection = 0; connection < state.GetConnectionCount(); connection++)
+    // The layout SceneState::get_bundled_scene writes (scene/resources/packed_scene.cpp): per node the parent, owner, type,
+    // name and instance, the property count, each property's name and value, the group count and each group. An array cut
+    // short ends the walk of it.
+    private static IEnumerable<int> PropertyValueIndexes(int[] nodes)
+    {
+        int at = 0;
+        while (at + NodeHeadLength < nodes.Length)
         {
-            using Godot.Collections.Array binds = state.GetConnectionBinds(connection);
-            PushArrayItems(binds, pending);
+            int properties = nodes[at + NodeHeadLength];
+            at += NodeHeadLength + 1;
+            for (int property = 0; property < properties && at + 1 < nodes.Length; property++)
+            {
+                yield return nodes[at + 1];
+                at += 2;
+            }
+
+            if (at >= nodes.Length || nodes[at] < 0 || nodes[at] >= nodes.Length - at)
+            {
+                yield break;
+            }
+
+            at += 1 + nodes[at];
+        }
+    }
+
+    // Per connection the source, target, signal, method and flags, the bind count, each bind, and the unbind count.
+    private static IEnumerable<int> BindIndexes(int[] connections)
+    {
+        int at = 0;
+        while (at + ConnectionHeadLength < connections.Length)
+        {
+            int binds = connections[at + ConnectionHeadLength];
+            at += ConnectionHeadLength + 1;
+            for (int bind = 0; bind < binds && at < connections.Length; bind++)
+            {
+                yield return connections[at];
+                at++;
+            }
+
+            at++;
         }
     }
 

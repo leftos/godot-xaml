@@ -116,6 +116,32 @@ public sealed class TscnWriterTests
         Assert.Equal(expected, TscnWriter.Write(document));
     }
 
+    // Godot looks the first node's owner up through a root that is not made yet (packed_scene.cpp, SceneState::instantiate).
+    [Theory]
+    [InlineData("X")]
+    [InlineData("")]
+    [InlineData("../X")]
+    public void WritesNoOwnerOnANodeWithNoParent(string owner)
+    {
+        var document = new TscnDocument
+        {
+            Kind = TscnKind.Scene,
+            Nodes =
+            [
+                new TscnNode
+                {
+                    Name = "Root",
+                    Type = "Node",
+                    Owner = owner,
+                    OwnerUidPath = [5],
+                    UniqueId = 7,
+                },
+            ],
+        };
+
+        Assert.Equal("[gd_scene format=3]\n\n[node name=\"Root\" type=\"Node\" unique_id=7]\n", TscnWriter.Write(document));
+    }
+
     // resource_format_text.cpp:1736-1744, 1810: format 4 for a PackedByteArray over 64 bytes or any PackedVector4Array,
     // and values written with compat off; the format read from the file is not trusted.
     [Theory]

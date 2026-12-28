@@ -422,6 +422,10 @@ public partial class Checks : Node
             ("C356", APreviewRefusesAModeOrADrawingThatCrashesGodot),
             ("C357", APreviewRefusesARunawayMacro),
             ("C351", AGroupedThemeLoadsAndKeepsItsLayoutThroughASave),
+            // Documents that make Godot's own code end the process.
+            ("C352", AMalformedBuiltInSceneLoads),
+            ("C353", NoTextGivesTheFirstNodeAnOwner),
+            ("C354", APreviewRefusesASceneTileThatGivesNothing),
             // The scene format only the 4.8 betas read is refused; a 4.8 marker on a file without it refuses nothing.
             ("C159", AFileInTheBetaSceneFormatIsRefused),
             ("C161", AFourEightMarkedFileWithoutTheConstructsLoadsInAnOlderGodot),
@@ -644,6 +648,7 @@ public partial class Checks : Node
             ("C45", DroppedSceneReleasesContainerSubResources),
             ("C53", DroppedResourceReleasesContainerSubResources),
             ("C57", EngineDroppedSceneLeavesTheCache),
+            ("C366", ADroppedSceneLeavesNoInstancedSceneInTheCache),
             // The preview's Control rectangles and source spans (GXAML-166).
             ("C103", PreviewRectsFollowTheTreeAndSpans),
             ("C104", PreviewRectsSelectTheInstanceElement),
@@ -2848,7 +2853,7 @@ public partial class Checks : Node
         }
         finally
         {
-            root.Free();
+            preview.Free();
         }
     }
 
@@ -10271,7 +10276,7 @@ public partial class Checks : Node
         }
         finally
         {
-            viewport.Free();
+            preview.FreeWith(viewport);
         }
     }
 
