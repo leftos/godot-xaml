@@ -32,6 +32,9 @@ func _initialize() -> void:
 
 
 func _run() -> String:
+	var version := Engine.get_version_info()
+	if version.major != 4 or version.minor != 7:
+		return "the value fixtures need Godot 4.7, running %s" % version.string
 	var out_dir := _arg_value("--out-dir")
 	if out_dir.is_empty():
 		return "pass -- --out-dir <absolute folder>"

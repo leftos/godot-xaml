@@ -11,7 +11,8 @@ error line), or when Godot exits 0 after printing a Fatal error line, a script e
 saying it wrote its files.
 
 .PARAMETER Godot
-Path to a Godot 4.7 or 4.8 binary (the console build on Windows). Falls back to $env:GODOT_BIN.
+Path to a Godot 4.7 or 4.8 binary (the console build on Windows). Falls back to
+$env:GODOT_PATH, then $env:GODOT_BIN.
 
 .PARAMETER OutDir
 Folder the metadata JSON is written to. Defaults to the repo's metadata/ folder.
@@ -30,8 +31,9 @@ $ErrorActionPreference = 'Stop'
 
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..' '..')).Path
 Import-Module (Join-Path $repo 'godot' 'Harness.psm1') -Force
+if (-not $Godot) { $Godot = $env:GODOT_PATH }
 if (-not $Godot) { $Godot = $env:GODOT_BIN }
-if (-not $Godot) { throw 'dump.ps1: pass -Godot <path to a Godot 4.7 or 4.8 binary> or set GODOT_BIN' }
+if (-not $Godot) { throw 'dump.ps1: pass -Godot <path to a Godot 4.7 or 4.8 binary> or set GODOT_PATH or GODOT_BIN' }
 if (-not $OutDir) { $OutDir = Join-Path $repo 'metadata' }
 $OutDir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutDir)
 $null = New-Item -ItemType Directory -Force -Path $OutDir

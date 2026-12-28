@@ -150,7 +150,7 @@ foreach ($script in $fixtureScripts) {
 }
 [Console]::Out.WriteLine('STEP copy exit 0')
 
-$built = Invoke-Step 'build' { dotnet build (Join-Path $project 'GodotXaml.Addon.csproj') -c Debug -warnaserror --no-incremental }
+$built = Invoke-EngineBuild -Godot $godot -Csproj (Join-Path $project 'GodotXaml.Addon.csproj')
 if (-not $built) {
     exit 1
 }

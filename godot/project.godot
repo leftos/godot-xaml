@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="godot-xaml"
-config/features=PackedStringArray("4.7", "C#", "Forward Plus")
+config/features=PackedStringArray("4.8", "C#", "Forward Plus")
 run/main_scene.templated="res://checks/exported/game.xscn"
 
 [dotnet]

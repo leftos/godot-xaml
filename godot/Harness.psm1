@@ -4,7 +4,7 @@
 What the Godot harness scripts share: one named step, and a Godot run whose lines are echoed as they arrive.
 
 .DESCRIPTION
-godot/checks.ps1, compare.ps1, export.ps1, editor-checks.ps1 and compare-project.ps1 import this module, and so do
+godot/checks.ps1, compare.ps1, export.ps1, editor-checks.ps1, compare-project.ps1 and test-compare-project.ps1 import this module, and so do
 tools/scene-fixtures/generate.ps1, tools/value-fixtures/generate.ps1 and tools/metadata-dump/dump.ps1. Invoke-Step
 prints STEP <name>, runs the step's scriptblock and prints STEP <name> exit <code>, returning whether it exited 0.
 Invoke-GodotStreaming does the same around a Godot run and returns the lines it printed with its exit status, so a
@@ -22,6 +22,12 @@ no Fatal error line, which the import and reimport steps use.
 Invoke-GodotScript runs a script wrapper's Godot call and returns its exit status: Godot's own non-zero status, else 1
 when the run printed a Fatal error line, a SCRIPT ERROR line or no line matching the wrapper's done-line pattern, else
 0; a plain ERROR line leaves the status at 0.
+Get-EngineSdkVersion asks a Godot for --version and gives the Godot.NET.Sdk version that matches a stable release, else
+$null. Invoke-EngineBuild builds a csproj with warnings as errors on the engine's own Godot.NET.Sdk, writing that
+version into the csproj for the build alone and putting the file's original bytes back, and returns whether the build
+exited 0. The bytes wait in <csproj>.engine-build while the build runs, so a run a gate kill stopped is undone by the
+next build; checks.ps1, compare.ps1, export.ps1 and editor-checks.ps1 build the addon through it, and
+test-compare-project.ps1 takes its generated project's SDK from Get-EngineSdkVersion.
 Get-EngineErrorKind names the line kinds that fail a run (ERROR, SCRIPT-ERROR, SHADER-ERROR, FATAL), which
 Invoke-GodotStreaming and editor-checks.ps1 share. A run that starts a Godot editor (an import, an export flag, -e or
 --editor) leaves the project folder as it found it: the editor's C# tools rewrite the project's csproj Sdk to the
@@ -50,6 +56,59 @@ function Invoke-Step {
     $code = $LASTEXITCODE
     [Console]::Out.WriteLine("STEP $Name exit $code")
     return $code -eq 0
+}
+
+# Asks the engine for --version and returns the Godot.NET.Sdk version that matches it: 4.7.2.stable... is 4.7.2 and
+# 4.8.stable... is 4.8.0, a release without a patch number being patch 0. Any other shape, a beta included, is $null.
+function Get-EngineSdkVersion {
+    param([Parameter(Mandatory)][string] $Godot)
+    $run = Invoke-GodotStreaming -Godot $Godot -Name version -Arguments @('--version')
+    $line = "$(@($run.Lines) | Select-Object -First 1)"
+    if ($line -cnotmatch '^(?<release>\d+\.\d+)(\.(?<patch>\d+))?\.stable(\.|$)') {
+        return $null
+    }
+    $patch = '0'
+    if ($Matches.ContainsKey('patch')) {
+        $patch = $Matches['patch']
+    }
+    return "$($Matches['release']).$patch"
+}
+
+# Builds the csproj with warnings as errors and returns whether the build exited 0. A csproj that names another
+# Godot.NET.Sdk than the engine's is rewritten to the engine's for this build, and its original bytes are put back
+# however the build ends; an engine with no known version, or the csproj's own, leaves the file unwritten. A killed run
+# skips that restore, so the original bytes are saved to <csproj>.engine-build first, and a call that finds that file
+# puts them back before it reads the csproj.
+function Invoke-EngineBuild {
+    param(
+        [Parameter(Mandatory)][string] $Godot,
+        [Parameter(Mandatory)][string] $Csproj
+    )
+    $backup = "$Csproj.engine-build"
+    if (Test-Path -LiteralPath $backup) {
+        [IO.File]::WriteAllBytes($Csproj, [IO.File]::ReadAllBytes($backup))
+        [IO.File]::Delete($backup)
+        [Console]::Out.WriteLine("RESTORED $(Split-Path -Path $Csproj -Leaf) from a stopped build")
+    }
+    $version = Get-EngineSdkVersion -Godot $Godot
+    $original = [IO.File]::ReadAllBytes($Csproj)
+    $text = [IO.File]::ReadAllText($Csproj)
+    $sdk = [regex]::Match($text, 'Godot\.NET\.Sdk/(\d+\.\d+\.\d+)(?=")').Groups[1]
+    $rewrite = $null -ne $version -and $sdk.Success -and $sdk.Value -cne $version
+    try {
+        if ($rewrite) {
+            [Console]::Out.WriteLine("SDK $($sdk.Value) -> $version for this build")
+            [IO.File]::WriteAllBytes($backup, $original)
+            $changed = $text.Remove($sdk.Index, $sdk.Length).Insert($sdk.Index, $version)
+            [IO.File]::WriteAllText($Csproj, $changed)
+        }
+        return Invoke-Step 'build' { dotnet build $Csproj -c Debug -warnaserror --no-incremental }
+    } finally {
+        if ($rewrite) {
+            [IO.File]::WriteAllBytes($Csproj, $original)
+            [IO.File]::Delete($backup)
+        }
+    }
 }
 
 # Runs Godot, echoes every line as Godot prints it, and returns the lines with its exit status. A start that exited
@@ -276,5 +335,5 @@ function Get-EngineErrorKind {
     return $null
 }
 
-Export-ModuleMember -Function Invoke-Step, Invoke-GodotStreaming, Invoke-GodotStep, Invoke-GodotScript, Get-EngineErrorKind,
-    Test-GodotStartupCrash, Write-GodotStartupCrash
+Export-ModuleMember -Function Get-EngineSdkVersion, Invoke-EngineBuild, Invoke-Step, Invoke-GodotStreaming, Invoke-GodotStep,
+    Invoke-GodotScript, Get-EngineErrorKind, Test-GodotStartupCrash, Write-GodotStartupCrash

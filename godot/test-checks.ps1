@@ -23,11 +23,12 @@ compare run whose scene call has no frame budget.
 Four cases run compare.ps1 against a stub Godot that answers --version with a given line and runs without holding:
 under a 4.8 line the run prints the set line with the 4.8 pair count and the summary line with every pair passed; a
 line that does not start with major.minor stops the run before its copy; and under a 4.8 line, a 4.8 source without a
-golden or a missing tests/fixtures/tscn48 folder stops the run with the script's message. The last three cases check
+golden or a missing tests/fixtures/tscn48 folder stops the run with the script's message. The last four cases check
 Harness.psm1 directly: its line judgement against a table of engine error lines and the lines it must leave alone,
 its restore of a project's csproj after an editor run (an import, an export flag or the editor flag) rewrote it and
 left a backup, including a run that failed after the rewrite, and its rerun of a Godot start that died in its own
-Windows start-up before printing anything, with the table for Test-GodotStartupCrash. Each case gets its own temp root
+Windows start-up before printing anything, with the table for Test-GodotStartupCrash, and its build of a csproj with
+the engine's own Godot.NET.Sdk against a stub dotnet. Each case gets its own temp root
 and runs its script on a copy of the
 tree that script reads (godot/, tests/fixtures/ and the two tools/ projects, with the Godot cache and build output left
 out), then asserts the run left the repo's own godot/cases/, fixture scripts and .tmp/export/ exactly as they were. The
@@ -973,6 +974,112 @@ function Test-ImportRestoresTheCsproj {
     return (Write-CaseResult -Case 'ImportRestoresTheCsproj' -Failures $failures)
 }
 
+# Writes a stub dotnet as a folder's dotnet.ps1: a build copies the csproj it was given to GX_TEST_SEEN, then exits
+# with GX_TEST_EXIT, or throws when that says throw.
+function New-CaseStubDotnet {
+    param([Parameter(Mandatory)][string] $Root)
+    $folder = Join-Path $Root 'dotnet'
+    New-Item -ItemType Directory -Force -Path $folder | Out-Null
+    Set-Content -LiteralPath (Join-Path $folder 'dotnet.ps1') -Value @'
+[IO.File]::Copy($args[1], $env:GX_TEST_SEEN, $true)
+if ($env:GX_TEST_EXIT -eq 'throw') { throw 'the stub build died' }
+exit [int]$env:GX_TEST_EXIT
+'@
+    return $folder
+}
+
+# The bytes of a csproj naming the given Godot.NET.Sdk, with a byte-order mark and CRLF endings, so a restore that
+# rewrote the file's text in place of its bytes shows.
+function Get-SdkCsprojBytes {
+    param([Parameter(Mandatory)][string] $Sdk)
+    $text = "<Project Sdk=`"Godot.NET.Sdk/$Sdk`">`r`n</Project>`r`n"
+    return [byte[]]([Text.UTF8Encoding]::new($true).GetPreamble() + [Text.UTF8Encoding]::new($false).GetBytes($text))
+}
+
+# Builds one row's project through Invoke-EngineBuild and adds a failure for each way it differs from the row: the
+# returned verdict or the throw, the csproj the build saw, the bytes it was left with, and for an unwritten csproj its
+# last write time.
+function Add-EngineBuildRowFailures {
+    param(
+        [Parameter(Mandatory)] $Failures,
+        [Parameter(Mandatory)] $Row,
+        [Parameter(Mandatory)][string] $Root
+    )
+    $original = Get-SdkCsprojBytes -Sdk $Row.Sdk
+    $dir = New-CaseProject -Root $Root -Name $Row.Name -Content ''
+    $csproj = Join-Path $dir 'Probe.csproj'
+    [IO.File]::WriteAllBytes($csproj, $original)
+    $backup = "$csproj.engine-build"
+    if ($Row.ContainsKey('Left')) {
+        # What a killed build leaves: the csproj on another SDK, and its original bytes beside it.
+        [IO.File]::WriteAllBytes($backup, $original)
+        [IO.File]::WriteAllBytes($csproj, (Get-SdkCsprojBytes -Sdk $Row.Left))
+    }
+    $stamp = [DateTime]::new(2000, 1, 1, 0, 0, 0, [DateTimeKind]::Utc)
+    [IO.File]::SetLastWriteTimeUtc($csproj, $stamp)
+    $stub = "param()`n[Console]::Out.WriteLine('$($Row.Version)')`nexit 0"
+    $godot = New-CaseStubGodot -Root $Root -Name "$($Row.Name)-godot" -Stub $stub
+    $env:GX_TEST_SEEN = Join-Path $Root "$($Row.Name).seen"
+    $env:GX_TEST_EXIT = $Row.Exit
+
+    $got = 'threw'
+    try {
+        $got = "$(Invoke-EngineBuild -Godot $godot -Csproj $csproj)"
+    } catch {
+        if ($Row.Want -ne 'threw') { $Failures.Add("$($Row.Name): threw $($_.Exception.Message)") }
+    }
+    if ($got -cne $Row.Want) { $Failures.Add("$($Row.Name): gave '$got' where '$($Row.Want)' is right") }
+    # Compared as text: the build reads the file, and only the restore owes it the original's bytes.
+    $seen = ''
+    if (Test-Path -LiteralPath $env:GX_TEST_SEEN) { $seen = [IO.File]::ReadAllText($env:GX_TEST_SEEN) }
+    if ($seen -cne "<Project Sdk=`"Godot.NET.Sdk/$($Row.Built)`">`r`n</Project>`r`n") {
+        $Failures.Add("$($Row.Name): the build saw '$seen', not SDK $($Row.Built)")
+    }
+    if ([Convert]::ToBase64String([IO.File]::ReadAllBytes($csproj)) -cne [Convert]::ToBase64String($original)) {
+        $Failures.Add("$($Row.Name): the csproj did not end with its original bytes")
+    }
+    if (Test-Path -LiteralPath $backup) {
+        $Failures.Add("$($Row.Name): left $(Split-Path -Leaf $backup) behind")
+    }
+    if (-not $Row.ContainsKey('Left') -and $Row.Sdk -ceq $Row.Built -and [IO.File]::GetLastWriteTimeUtc($csproj) -ne $stamp) {
+        $Failures.Add("$($Row.Name): the csproj was written though the build needed no other SDK")
+    }
+}
+
+# Checks that Invoke-EngineBuild builds with the engine's own Godot.NET.Sdk and puts the csproj back however the build
+# ends, or before it starts when a killed build left it rewritten, and leaves the file unwritten when the engine's version
+# is the csproj's or is not a stable release. The rows with Left start from what a killed build leaves behind.
+function Test-EngineBuildMatchesTheSdk {
+    $failures = [System.Collections.Generic.List[string]]::new()
+    Import-Module (Join-Path $repo 'godot/Harness.psm1') -Force
+    $root = Join-Path ([IO.Path]::GetTempPath()) "gx-test-sdk-$([guid]::NewGuid().ToString('N'))"
+    $path = $env:PATH
+    $rows = @(
+        @{ Name = 'older'; Version = '4.7.2.stable.mono.stub'; Sdk = '4.8.0'; Built = '4.7.2'; Exit = '0'; Want = 'True' }
+        @{ Name = 'same'; Version = '4.8.stable.mono.stub'; Sdk = '4.8.0'; Built = '4.8.0'; Exit = '0'; Want = 'True' }
+        @{ Name = 'beta'; Version = '4.8.beta2.mono.stub'; Sdk = '4.7.2'; Built = '4.7.2'; Exit = '0'; Want = 'True' }
+        @{ Name = 'failing'; Version = '4.7.2.stable.mono.stub'; Sdk = '4.8.0'; Built = '4.7.2'; Exit = '1'; Want = 'False' }
+        @{ Name = 'throwing'; Version = '4.7.2.stable.mono.stub'; Sdk = '4.8.0'; Built = '4.7.2'; Exit = 'throw'; Want = 'threw' }
+        @{ Name = 'stopped-newer'; Version = '4.8.stable.mono.stub'; Sdk = '4.8.0'; Left = '4.7.2'
+            Built = '4.8.0'; Exit = '0'; Want = 'True' }
+        @{ Name = 'stopped-older'; Version = '4.7.2.stable.mono.stub'; Sdk = '4.8.0'; Left = '4.7.2'
+            Built = '4.7.2'; Exit = '0'; Want = 'True' }
+    )
+    try {
+        New-Item -ItemType Directory -Force -Path $root | Out-Null
+        $env:PATH = (New-CaseStubDotnet -Root $root) + [IO.Path]::PathSeparator + $path
+        foreach ($row in $rows) {
+            Add-EngineBuildRowFailures -Failures $failures -Row $row -Root $root
+        }
+    } finally {
+        $env:PATH = $path
+        $env:GX_TEST_SEEN = $null
+        $env:GX_TEST_EXIT = $null
+        Remove-TempRoot -Path $root
+    }
+    return (Write-CaseResult -Case 'EngineBuildMatchesTheSdk' -Failures $failures)
+}
+
 # Adds a failure for each way a row's run differs from what the row expects: its exit code, the number of Godot starts
 # it made, whether each STARTUP-CRASH line was printed, and the lines it returned.
 function Add-StartupCrashFailures {
@@ -1260,6 +1367,7 @@ $results = @(
         -Lines @('compare.ps1: tests/fixtures/tscn48 is missing, under a Godot 4.8 or newer'))
     (Test-EngineErrorKinds)
     (Test-ImportRestoresTheCsproj)
+    (Test-EngineBuildMatchesTheSdk)
     (Test-StartupCrashIsRerunOnce)
 )
 exit $(if ($results -contains $false) { 1 } else { 0 })

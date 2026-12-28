@@ -43,6 +43,8 @@ $ErrorActionPreference = 'Stop'
 # A child run's non-zero status is a case's to judge, not a throw.
 $PSNativeCommandUseErrorActionPreference = $false
 
+Import-Module (Join-Path $PSScriptRoot 'Harness.psm1') -Force
+
 $repo = Split-Path $PSScriptRoot -Parent
 $compareProject = Join-Path $PSScriptRoot 'compare-project.ps1'
 $stamp = [DateTime]::UtcNow.ToString('yyyyMMdd-HHmmss', [Globalization.CultureInfo]::InvariantCulture)
@@ -70,15 +72,30 @@ function Write-ProjectFile {
     [IO.File]::WriteAllText($path, $Text.Replace("`r`n", "`n"), [Text.UTF8Encoding]::new($false))
 }
 
+# The Godot.NET.Sdk version of the engine the generated project is built and run by.
+function Get-TestSdk {
+    $godot = if ($env:GODOT_PATH) { $env:GODOT_PATH } elseif ($env:GODOT_BIN) { $env:GODOT_BIN } else {
+        throw 'test-compare-project.ps1: GODOT_PATH or GODOT_BIN must name a Godot .NET console binary'
+    }
+    $sdk = Get-EngineSdkVersion -Godot $godot
+    if ($null -eq $sdk) {
+        $line = "$(& $godot --version | Select-Object -First 1)"
+        throw "test-compare-project.ps1: no Godot.NET.Sdk version for the engine `"$line`""
+    }
+    return $sdk
+}
+
 # Generates the project: settings, csproj, addon, script and the ten scene and resource files.
 function New-TestProject {
-    Write-ProjectFile 'project.godot' @'
+    param([Parameter(Mandatory)][string] $Sdk)
+    $features = ($Sdk -split '\.')[0..1] -join '.'
+    $settings = @'
 config_version=5
 
 [application]
 
 config/name="CompareProjectTest"
-config/features=PackedStringArray("4.7", "C#", "Forward Plus")
+config/features=PackedStringArray("__FEATURES__", "C#", "Forward Plus")
 
 [dotnet]
 
@@ -89,9 +106,10 @@ project/assembly_name="CompareProjectTest"
 enabled=PackedStringArray("res://addons/godot_xaml/plugin.cfg")
 
 '@
+    Write-ProjectFile 'project.godot' $settings.Replace('__FEATURES__', $features)
     $core = Join-Path $repo 'src/GodotXaml.Core/GodotXaml.Core.csproj'
     Write-ProjectFile 'CompareProjectTest.csproj' @"
-<Project Sdk="Godot.NET.Sdk/4.7.2">
+<Project Sdk="Godot.NET.Sdk/$Sdk">
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <EnableDynamicLoading>true</EnableDynamicLoading>
@@ -449,7 +467,7 @@ function Invoke-Case {
     [Console]::Out.WriteLine($(if ($failure.Length -eq 0) { "CASE $Name PASS" } else { "CASE $Name FAIL $failure" }))
 }
 
-New-TestProject
+New-TestProject -Sdk (Get-TestSdk)
 [Console]::Out.WriteLine("TEST project $project")
 
 [Console]::Out.WriteLine('STEP cli')

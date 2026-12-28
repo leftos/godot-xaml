@@ -36,7 +36,7 @@ $godot = if ($env:GODOT_PATH) { $env:GODOT_PATH } elseif ($env:GODOT_BIN) { $env
 $project = $PSScriptRoot
 $expectedChecks = 328
 
-$built = Invoke-Step 'build' { dotnet build (Join-Path $project 'GodotXaml.Addon.csproj') -c Debug -warnaserror --no-incremental }
+$built = Invoke-EngineBuild -Godot $godot -Csproj (Join-Path $project 'GodotXaml.Addon.csproj')
 if (-not $built) {
     exit 1
 }

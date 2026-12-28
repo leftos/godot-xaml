@@ -242,7 +242,7 @@ Set-RunProjectSettings (Join-Path $runProject 'project.godot')
 
 # The first scan of a fresh project runs before the C# global classes register, so .xscn and .xres files get no uid
 # (docs/DECISIONS.md, "The addon registers from C#, as global classes"); the second scan has the classes.
-$prepared = (Invoke-Step 'build' { dotnet build (Join-Path $runProject 'GodotXaml.Addon.csproj') -c Debug -warnaserror --no-incremental }) -and
+$prepared = (Invoke-EngineBuild -Godot $godot -Csproj (Join-Path $runProject 'GodotXaml.Addon.csproj')) -and
     (Invoke-GodotStep -Godot $godot -Name import -Arguments @('--headless', '--path', $runProject, '--import')) -and
     (Invoke-GodotStep -Godot $godot -Name reimport -Arguments @('--headless', '--path', $runProject, '--import'))
 
