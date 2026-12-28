@@ -6,8 +6,8 @@ Design for GXAML-357 (themes as easy to read as scenes) and its first two parts,
 
 - **Layout**: the grouped layout below, one `x:ThemeType` element per type.
 - **Hex**: written only where it reads back to the very same floats, for every color in scenes and resources, plus a command run once that moves near-hex colors onto their hex value. The command lists what it would move, takes `--check`, and names the colors it leaves.
+- **Opacity**: the last two hex digits, as Godot writes it (`#0e151ceb`). The command also moves an opacity between two of the 256 steps to the nearest one (0.92 to 0.9216). Until it is run, such a color stays four floats.
 - **Names**: a reference to one of the theme's own items, such as `{Palette.blood}`.
-- **Open**: whether a hex color can carry its own opacity (`#0e151c, 0.92`) for an alpha that is no 8-bit value.
 
 The sections below hold the evidence and the options that were weighed.
 
