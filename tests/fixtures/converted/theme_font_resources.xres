@@ -514,88 +514,112 @@
         BoneMap.Bone9='&amp;"skel_9"'
         Profile="{SkeletonProfile1}" />
   </x:Resources>
-  <x:Prop Name="Type0/base_type" Value='&amp;"Label"' />
-  <x:Prop Name="Type0/colors/font_color" Value="Color(0, 0.5, 0.25, 1)" />
-  <x:Prop Name="Type0/constants/separation" Value="1" />
-  <x:Prop Name="Type0/font_sizes/font_size" Value="10" />
-  <x:Prop Name="Type0/fonts/font" Value="{FontFile1}" />
-  <x:Prop Name="Type0/icons/icon" Value="{GradientTexture2D1}" />
-  <x:Prop Name="Type0/styles/normal" Value="{StyleBoxFlat1}" />
-  <x:Prop Name="Type1/base_type" Value='&amp;"Button"' />
-  <x:Prop Name="Type1/colors/font_color" Value="Color(0.08, 0.5, 0.25, 1)" />
-  <x:Prop Name="Type1/constants/separation" Value="2" />
-  <x:Prop Name="Type1/font_sizes/font_size" Value="11" />
-  <x:Prop Name="Type1/fonts/font" Value="{FontFile1}" />
-  <x:Prop Name="Type1/icons/icon" Value="{GradientTexture2D1}" />
-  <x:Prop Name="Type1/styles/normal" Value="{StyleBoxFlat1}" />
-  <x:Prop Name="Type10/base_type" Value='&amp;"Label"' />
-  <x:Prop Name="Type10/colors/font_color" Value="Color(0.8, 0.5, 0.25, 1)" />
-  <x:Prop Name="Type10/constants/separation" Value="11" />
-  <x:Prop Name="Type10/font_sizes/font_size" Value="20" />
-  <x:Prop Name="Type10/fonts/font" Value="{FontFile1}" />
-  <x:Prop Name="Type10/icons/icon" Value="{GradientTexture2D1}" />
-  <x:Prop Name="Type10/styles/normal" Value="{StyleBoxFlat1}" />
-  <x:Prop Name="Type11/base_type" Value='&amp;"Button"' />
-  <x:Prop Name="Type11/colors/font_color" Value="Color(0.88, 0.5, 0.25, 1)" />
-  <x:Prop Name="Type11/constants/separation" Value="12" />
-  <x:Prop Name="Type11/font_sizes/font_size" Value="21" />
-  <x:Prop Name="Type11/fonts/font" Value="{FontFile1}" />
-  <x:Prop Name="Type11/icons/icon" Value="{GradientTexture2D1}" />
-  <x:Prop Name="Type11/styles/normal" Value="{StyleBoxFlat1}" />
-  <x:Prop Name="Type2/base_type" Value='&amp;"Label"' />
-  <x:Prop Name="Type2/colors/font_color" Value="Color(0.16, 0.5, 0.25, 1)" />
-  <x:Prop Name="Type2/constants/separation" Value="3" />
-  <x:Prop Name="Type2/font_sizes/font_size" Value="12" />
-  <x:Prop Name="Type2/fonts/font" Value="{FontFile1}" />
-  <x:Prop Name="Type2/icons/icon" Value="{GradientTexture2D1}" />
-  <x:Prop Name="Type2/styles/normal" Value="{StyleBoxFlat1}" />
-  <x:Prop Name="Type3/base_type" Value='&amp;"Button"' />
-  <x:Prop Name="Type3/colors/font_color" Value="Color(0.24, 0.5, 0.25, 1)" />
-  <x:Prop Name="Type3/constants/separation" Value="4" />
-  <x:Prop Name="Type3/font_sizes/font_size" Value="13" />
-  <x:Prop Name="Type3/fonts/font" Value="{FontFile1}" />
-  <x:Prop Name="Type3/icons/icon" Value="{GradientTexture2D1}" />
-  <x:Prop Name="Type3/styles/normal" Value="{StyleBoxFlat1}" />
-  <x:Prop Name="Type4/base_type" Value='&amp;"Label"' />
-  <x:Prop Name="Type4/colors/font_color" Value="Color(0.32, 0.5, 0.25, 1)" />
-  <x:Prop Name="Type4/constants/separation" Value="5" />
-  <x:Prop Name="Type4/font_sizes/font_size" Value="14" />
-  <x:Prop Name="Type4/fonts/font" Value="{FontFile1}" />
-  <x:Prop Name="Type4/icons/icon" Value="{GradientTexture2D1}" />
-  <x:Prop Name="Type4/styles/normal" Value="{StyleBoxFlat1}" />
-  <x:Prop Name="Type5/base_type" Value='&amp;"Button"' />
-  <x:Prop Name="Type5/colors/font_color" Value="Color(0.4, 0.5, 0.25, 1)" />
-  <x:Prop Name="Type5/constants/separation" Value="6" />
-  <x:Prop Name="Type5/font_sizes/font_size" Value="15" />
-  <x:Prop Name="Type5/fonts/font" Value="{FontFile1}" />
-  <x:Prop Name="Type5/icons/icon" Value="{GradientTexture2D1}" />
-  <x:Prop Name="Type5/styles/normal" Value="{StyleBoxFlat1}" />
-  <x:Prop Name="Type6/base_type" Value='&amp;"Label"' />
-  <x:Prop Name="Type6/colors/font_color" Value="Color(0.48, 0.5, 0.25, 1)" />
-  <x:Prop Name="Type6/constants/separation" Value="7" />
-  <x:Prop Name="Type6/font_sizes/font_size" Value="16" />
-  <x:Prop Name="Type6/fonts/font" Value="{FontFile1}" />
-  <x:Prop Name="Type6/icons/icon" Value="{GradientTexture2D1}" />
-  <x:Prop Name="Type6/styles/normal" Value="{StyleBoxFlat1}" />
-  <x:Prop Name="Type7/base_type" Value='&amp;"Button"' />
-  <x:Prop Name="Type7/colors/font_color" Value="Color(0.56, 0.5, 0.25, 1)" />
-  <x:Prop Name="Type7/constants/separation" Value="8" />
-  <x:Prop Name="Type7/font_sizes/font_size" Value="17" />
-  <x:Prop Name="Type7/fonts/font" Value="{FontFile1}" />
-  <x:Prop Name="Type7/icons/icon" Value="{GradientTexture2D1}" />
-  <x:Prop Name="Type7/styles/normal" Value="{StyleBoxFlat1}" />
-  <x:Prop Name="Type8/base_type" Value='&amp;"Label"' />
-  <x:Prop Name="Type8/colors/font_color" Value="Color(0.64, 0.5, 0.25, 1)" />
-  <x:Prop Name="Type8/constants/separation" Value="9" />
-  <x:Prop Name="Type8/font_sizes/font_size" Value="18" />
-  <x:Prop Name="Type8/fonts/font" Value="{FontFile1}" />
-  <x:Prop Name="Type8/icons/icon" Value="{GradientTexture2D1}" />
-  <x:Prop Name="Type8/styles/normal" Value="{StyleBoxFlat1}" />
-  <x:Prop Name="Type9/base_type" Value='&amp;"Button"' />
-  <x:Prop Name="Type9/colors/font_color" Value="Color(0.72, 0.5, 0.25, 1)" />
-  <x:Prop Name="Type9/constants/separation" Value="10" />
-  <x:Prop Name="Type9/font_sizes/font_size" Value="19" />
-  <x:Prop Name="Type9/fonts/font" Value="{FontFile1}" />
-  <x:Prop Name="Type9/icons/icon" Value="{GradientTexture2D1}" />
-  <x:Prop Name="Type9/styles/normal" Value="{StyleBoxFlat1}" />
+  <x:ThemeType
+      Name="Type0"
+      Base="Label"
+      Colors.font_color="0, 0.5, 0.25, 1"
+      Constants.separation="1"
+      FontSizes.font_size="10"
+      Fonts.font="{FontFile1}"
+      Icons.icon="{GradientTexture2D1}"
+      Styles.normal="{StyleBoxFlat1}" />
+  <x:ThemeType
+      Name="Type1"
+      Base="Button"
+      Colors.font_color="0.08, 0.5, 0.25, 1"
+      Constants.separation="2"
+      FontSizes.font_size="11"
+      Fonts.font="{FontFile1}"
+      Icons.icon="{GradientTexture2D1}"
+      Styles.normal="{StyleBoxFlat1}" />
+  <x:ThemeType
+      Name="Type10"
+      Base="Label"
+      Colors.font_color="0.8, 0.5, 0.25, 1"
+      Constants.separation="11"
+      FontSizes.font_size="20"
+      Fonts.font="{FontFile1}"
+      Icons.icon="{GradientTexture2D1}"
+      Styles.normal="{StyleBoxFlat1}" />
+  <x:ThemeType
+      Name="Type11"
+      Base="Button"
+      Colors.font_color="0.88, 0.5, 0.25, 1"
+      Constants.separation="12"
+      FontSizes.font_size="21"
+      Fonts.font="{FontFile1}"
+      Icons.icon="{GradientTexture2D1}"
+      Styles.normal="{StyleBoxFlat1}" />
+  <x:ThemeType
+      Name="Type2"
+      Base="Label"
+      Colors.font_color="0.16, 0.5, 0.25, 1"
+      Constants.separation="3"
+      FontSizes.font_size="12"
+      Fonts.font="{FontFile1}"
+      Icons.icon="{GradientTexture2D1}"
+      Styles.normal="{StyleBoxFlat1}" />
+  <x:ThemeType
+      Name="Type3"
+      Base="Button"
+      Colors.font_color="0.24, 0.5, 0.25, 1"
+      Constants.separation="4"
+      FontSizes.font_size="13"
+      Fonts.font="{FontFile1}"
+      Icons.icon="{GradientTexture2D1}"
+      Styles.normal="{StyleBoxFlat1}" />
+  <x:ThemeType
+      Name="Type4"
+      Base="Label"
+      Colors.font_color="0.32, 0.5, 0.25, 1"
+      Constants.separation="5"
+      FontSizes.font_size="14"
+      Fonts.font="{FontFile1}"
+      Icons.icon="{GradientTexture2D1}"
+      Styles.normal="{StyleBoxFlat1}" />
+  <x:ThemeType
+      Name="Type5"
+      Base="Button"
+      Colors.font_color="0.4, 0.5, 0.25, 1"
+      Constants.separation="6"
+      FontSizes.font_size="15"
+      Fonts.font="{FontFile1}"
+      Icons.icon="{GradientTexture2D1}"
+      Styles.normal="{StyleBoxFlat1}" />
+  <x:ThemeType
+      Name="Type6"
+      Base="Label"
+      Colors.font_color="0.48, 0.5, 0.25, 1"
+      Constants.separation="7"
+      FontSizes.font_size="16"
+      Fonts.font="{FontFile1}"
+      Icons.icon="{GradientTexture2D1}"
+      Styles.normal="{StyleBoxFlat1}" />
+  <x:ThemeType
+      Name="Type7"
+      Base="Button"
+      Colors.font_color="0.56, 0.5, 0.25, 1"
+      Constants.separation="8"
+      FontSizes.font_size="17"
+      Fonts.font="{FontFile1}"
+      Icons.icon="{GradientTexture2D1}"
+      Styles.normal="{StyleBoxFlat1}" />
+  <x:ThemeType
+      Name="Type8"
+      Base="Label"
+      Colors.font_color="0.64, 0.5, 0.25, 1"
+      Constants.separation="9"
+      FontSizes.font_size="18"
+      Fonts.font="{FontFile1}"
+      Icons.icon="{GradientTexture2D1}"
+      Styles.normal="{StyleBoxFlat1}" />
+  <x:ThemeType
+      Name="Type9"
+      Base="Button"
+      Colors.font_color="0.72, 0.5, 0.25, 1"
+      Constants.separation="10"
+      FontSizes.font_size="19"
+      Fonts.font="{FontFile1}"
+      Icons.icon="{GradientTexture2D1}"
+      Styles.normal="{StyleBoxFlat1}" />
 </Theme>

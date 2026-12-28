@@ -5,6 +5,24 @@ using GodotXaml.Core.Xscn;
 
 namespace GodotXaml.Core.Conversion;
 
+/// <summary>What the document a conversion replaces offers its sub_resources: the keys of its <c>x:Resources</c> entries.</summary>
+/// <param name="Document">The document, or null when the conversion starts from scratch.</param>
+/// <param name="ById">
+/// Its keyed entries by the id its conversion back gives each, which a loaded sub_resource keeps through a save; a
+/// sub_resource whose id names one of them of the same type takes its key.
+/// </param>
+/// <param name="ByThemeItem">The entries its root Theme's items name (<see cref="PreviousKeys.EntriesByThemeItem"/>).</param>
+/// <param name="Owned">
+/// The save's own sub_resources, each text id to the id it loaded with, so only those pair by id; null pairs every
+/// sub_resource by its text id (<see cref="ConversionOptions.OwnedSubResourceIds"/>).
+/// </param>
+internal sealed record PreviousEntries(
+    XscnDocument? Document,
+    IReadOnlyDictionary<string, XscnResource> ById,
+    IReadOnlyDictionary<string, XscnResource> ByThemeItem,
+    IReadOnlyDictionary<string, string>? Owned
+);
+
 /// <summary>
 /// The keys a previous <c>.xscn</c> or <c>.xres</c> gives the sub_resources that pair with its <c>x:Resources</c> entries, so
 /// a save changes only what changed: first the id its conversion back gives an entry, which a loaded sub_resource keeps
@@ -95,6 +113,50 @@ internal static class PreviousKeys
             ? entry.Key
             : null;
     }
+
+    /// <summary>
+    /// The entries a previous document's root Theme names on the items that can hold a resource in place, by the item's
+    /// Godot name; none for a root that is no Theme.
+    /// </summary>
+    /// <param name="previous">The document the conversion replaces.</param>
+    /// <param name="metadata">The metadata the conversion runs with.</param>
+    /// <returns>Each such item's name, and the entry its <c>{Key}</c> names.</returns>
+    public static IReadOnlyDictionary<string, XscnResource> EntriesByThemeItem(XscnDocument previous, GodotMetadata metadata)
+    {
+        Dictionary<string, XscnResource> items = new(StringComparer.Ordinal);
+        if (previous.Root is not XscnResource root || !XscnThemeLayout.IsTheme(metadata, root.Type))
+        {
+            return items;
+        }
+
+        Dictionary<string, XscnResource> entries = new(StringComparer.Ordinal);
+        foreach (XscnResource entry in previous.Resources.Where(entry => entry.Key is not null))
+        {
+            entries.TryAdd(entry.Key!, entry);
+        }
+
+        foreach (XscnProperty property in root.Properties.DistinctBy(property => property.GodotName))
+        {
+            if (
+                property.Value is XscnKeyRef { Key: var key }
+                && XscnThemeLayout.CanHoldInline(property.GodotName, repeated: false)
+                && entries.TryGetValue(key, out XscnResource? entry)
+            )
+            {
+                items.Add(property.GodotName, entry);
+            }
+        }
+
+        return items;
+    }
+
+    /// <summary>The key of the previous entry the same item of the root Theme named.</summary>
+    /// <param name="sub">The sub_resource the item holds.</param>
+    /// <param name="item">The item's Godot name.</param>
+    /// <param name="entries">The previous document's entries by item (<see cref="EntriesByThemeItem"/>).</param>
+    /// <returns>The entry's key, or null when the item named none or one of another type.</returns>
+    public static string? KeyByItem(TscnSubResource sub, string item, IReadOnlyDictionary<string, XscnResource> entries) =>
+        entries.TryGetValue(item, out XscnResource? entry) && string.Equals(TypeName(entry), sub.Type, StringComparison.Ordinal) ? entry.Key : null;
 
     private static bool Matches(TscnSubResource sub, XscnResource entry, Func<string, string?> extPath) =>
         TypeName(entry) is { } type

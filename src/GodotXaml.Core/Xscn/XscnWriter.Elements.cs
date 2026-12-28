@@ -105,16 +105,28 @@ public static partial class XscnWriter
             return new XmlTag(tag, attributes, content);
         }
 
-        // A resource tagged with its class: its property elements, then its trailing comments.
+        // A resource tagged with its class: its property elements, a Theme's grouped by type, then its trailing comments.
         private XmlTag ResourceTag(XscnResource resource, bool isRoot)
         {
             string tag = TypeName(resource.Type);
-            List<PropertyOut> properties = Properties(
-                resource.Properties,
-                new PropertyOwner(tag, ClassOf(resource.Type), ResourceReserved, false, false, false)
-            );
+            var owner = new PropertyOwner(tag, ClassOf(resource.Type), ResourceReserved, false, false, false);
+            List<PropertyOut> properties;
+            IEnumerable<XmlItem> elements;
+            if (XscnThemeLayout.IsTheme(metadata, owner.Class))
+            {
+                Dictionary<string, XscnThemeType> records = ThemeRecords(resource);
+                ThemeParts parts = SplitTheme(resource, records);
+                properties = [.. Properties(parts.Rest, owner), .. parts.Flat.Select(property => FlatItem(tag, property))];
+                elements = ThemeElements(parts.Types, records, properties);
+            }
+            else
+            {
+                properties = Properties(resource.Properties, owner);
+                elements = PropertyElements(properties);
+            }
+
             List<XmlAttr> key = resource.Key is { } value ? [new XmlAttr(FormatPrefix + ":Key", value)] : [];
-            List<XmlItem> content = [.. RootTables(isRoot), .. PropertyElements(properties), .. Comments(resource.TrailingComments)];
+            List<XmlItem> content = [.. RootTables(isRoot), .. elements, .. Comments(resource.TrailingComments)];
             List<XmlAttr> attributes = [.. RootAttributes(isRoot), .. key, .. OrderedAttributes(properties, [])];
             return new XmlTag(tag, attributes, content);
         }

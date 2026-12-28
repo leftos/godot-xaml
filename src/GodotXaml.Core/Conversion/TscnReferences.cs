@@ -23,14 +23,21 @@ internal sealed class TscnReferences
     private readonly HashSet<string> onCycle = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> keys = new(StringComparer.Ordinal);
     private readonly HashSet<string> keptPrevious = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> inlinePrevious = new(StringComparer.Ordinal);
     private readonly List<ConversionIssue> issues;
-    private readonly Func<string?, string, bool> canInline;
+    private readonly CanInline canInline;
 
-    private TscnReferences(List<ConversionIssue> issues, Func<string?, string, bool> canInline)
+    private TscnReferences(List<ConversionIssue> issues, CanInline canInline)
     {
         this.issues = issues;
         this.canInline = canInline;
     }
+
+    /// <summary>Whether a property element can hold a resource set on a property.</summary>
+    /// <param name="ownerClass">The owning section's class; null for a node with no type, an instance or an override.</param>
+    /// <param name="godotName">The property's Godot name.</param>
+    /// <param name="repeated">Whether the section sets the name more than once.</param>
+    public delegate bool CanInline(string? ownerClass, string godotName, bool repeated);
 
     /// <summary>The ext_resources something refers to, in file order.</summary>
     public IEnumerable<TscnExtResource> UsedExtResources => extResources.Where(ext => usedExt.Contains(ext.Id));
@@ -45,38 +52,21 @@ internal sealed class TscnReferences
     /// <param name="document">The document.</param>
     /// <param name="issues">Where issues go.</param>
     /// <param name="canInline">
-    /// Whether a property element can hold a resource set on a property: given the owning section's class (null for a node
-    /// with no type, an instance or an override) and the property's Godot name. A bare reference on a property that cannot
-    /// is counted as one inside value text, so its sub_resource goes into <c>x:Resources</c>.
+    /// Whether a property element can hold a resource set on a property. A bare reference on a property that cannot is
+    /// counted as one inside value text, so its sub_resource goes into <c>x:Resources</c>.
     /// </param>
     /// <param name="previous">
-    /// The document the conversion replaces, whose <c>x:Resources</c> keys the sub_resources that match its entries keep;
-    /// null converts from scratch.
-    /// </param>
-    /// <param name="previousById">
-    /// The previous document's keyed entries by the id its conversion back gives each, which a loaded sub_resource keeps
-    /// through a save; a sub_resource whose id names one of them of the same type takes its key.
-    /// </param>
-    /// <param name="owned">
-    /// The save's own sub_resources, each text id to the id it loaded with, so only those pair by id; null pairs every
-    /// sub_resource by its text id (<see cref="ConversionOptions.OwnedSubResourceIds"/>).
+    /// The document the conversion replaces, whose <c>x:Resources</c> keys the sub_resources that match its entries keep.
     /// </param>
     /// <returns>The references.</returns>
-    public static TscnReferences Analyze(
-        TscnDocument document,
-        List<ConversionIssue> issues,
-        Func<string?, string, bool> canInline,
-        XscnDocument? previous,
-        IReadOnlyDictionary<string, XscnResource> previousById,
-        IReadOnlyDictionary<string, string>? owned
-    )
+    public static TscnReferences Analyze(TscnDocument document, List<ConversionIssue> issues, CanInline canInline, PreviousEntries previous)
     {
         var references = new TscnReferences(issues, canInline);
         references.Index(document);
         references.Count(document);
         references.ReportUnused();
         references.FindCycles();
-        references.ChooseKeys(previous, previousById, owned);
+        references.ChooseKeys(document, previous);
         return references;
     }
 
@@ -108,6 +98,12 @@ internal sealed class TscnReferences
     /// only keys an entry this conversion makes shares its comments with.
     /// </summary>
     public IReadOnlySet<string> KeptPreviousKeys => keptPrevious;
+
+    /// <summary>
+    /// The key of the previous document's <c>x:Resources</c> entry each inline sub_resource pairs with by id, by the
+    /// sub_resource's id: the entry that went in place.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> InlinePreviousKeys => inlinePrevious;
 
     private void Index(TscnDocument document)
     {
@@ -181,9 +177,10 @@ internal sealed class TscnReferences
 
     private void CountProperties(ImmutableArray<TscnProperty> properties, string? ownerClass, string? from, string location)
     {
+        HashSet<string> repeated = XscnThemeLayout.RepeatedNames(properties.Select(property => property.Name));
         foreach (TscnProperty property in properties)
         {
-            bool bare = property.Value is GodotResourceRef && canInline(ownerClass, property.Name);
+            bool bare = property.Value is GodotResourceRef && canInline(ownerClass, property.Name, repeated.Contains(property.Name));
             ValueReferences.Visit(property.Value, reference => Note(reference, from, bare, location));
         }
     }
@@ -276,31 +273,25 @@ internal sealed class TscnReferences
 
     // The previous document's key first, for a sub_resource that pairs with one of its entries by id, so an edited entry
     // keeps it and a value-equal duplicate gets a new key; then for the rest the key of an entry that matches by name or
-    // properties, never one whose resource went inline, which dropped it. Then the owner's ruling: the resource_name when
-    // it is an XML name no earlier entry took, else the type and a counter per type, skipping keys already taken; names
-    // are given out first so a counter never takes a later entry's name.
-    private void ChooseKeys(
-        XscnDocument? previous,
-        IReadOnlyDictionary<string, XscnResource> previousById,
-        IReadOnlyDictionary<string, string>? owned
-    )
+    // properties, never one whose resource went inline, which dropped it: by its id, or by the Theme item it is on. Then the
+    // owner's ruling: the resource_name when it is an XML name without a dot no earlier entry took, else the type and a
+    // counter per type, skipping keys already taken; names are given out first so a counter never takes a later entry's name.
+    private void ChooseKeys(TscnDocument document, PreviousEntries previous)
     {
         List<TscnSubResource> keyed = [.. KeyedSubResources];
         HashSet<string> taken = new(StringComparer.Ordinal);
-        PairByPreviousId(keyed, previousById, owned, taken);
-        HashSet<string> dropped =
-        [
-            .. subResources.Where(sub => IsInline(sub.Id)).Select(sub => PreviousKeys.KeyById(sub, previousById, owned)).OfType<string>(),
-        ];
+        PairByPreviousId(keyed, previous, taken);
+        PairInlineByPreviousId(previous);
+        HashSet<string> dropped = new(inlinePrevious.Values.Concat(KeysOfThemeItems(document, previous)), StringComparer.Ordinal);
 
         foreach (TscnSubResource sub in keyed.Where(sub => !keys.ContainsKey(sub.Id)))
         {
-            KeepPreviousKey(sub, previous, taken, dropped);
+            KeepPreviousKey(sub, previous.Document, taken, dropped);
         }
 
         foreach (TscnSubResource sub in keyed.Where(sub => !keys.ContainsKey(sub.Id)))
         {
-            if (ResourceName(sub) is { } name && IsXmlName(name) && taken.Add(name))
+            if (ResourceName(sub) is { } name && IsKeyName(name) && taken.Add(name))
             {
                 keys[sub.Id] = name;
             }
@@ -316,19 +307,45 @@ internal sealed class TscnReferences
     // The key of the entry whose id a loaded sub_resource keeps through a save, so an edited entry keeps it and a
     // value-equal duplicate gets a new one. Only the save's own sub_resources pair, when the host says which they are: one
     // from another file can carry an entry's id.
-    private void PairByPreviousId(
-        List<TscnSubResource> keyed,
-        IReadOnlyDictionary<string, XscnResource> previousById,
-        IReadOnlyDictionary<string, string>? owned,
-        HashSet<string> taken
-    )
+    private void PairByPreviousId(List<TscnSubResource> keyed, PreviousEntries previous, HashSet<string> taken)
     {
         foreach (TscnSubResource sub in keyed)
         {
-            if (PreviousKeys.KeyById(sub, previousById, owned) is { } key && taken.Add(key))
+            if (PreviousKeys.KeyById(sub, previous.ById, previous.Owned) is { } key && taken.Add(key))
             {
                 keptPrevious.Add(key);
                 keys[sub.Id] = key;
+            }
+        }
+    }
+
+    // The entries whose resource is inline now, so no other sub_resource takes their keys.
+    private void PairInlineByPreviousId(PreviousEntries previous)
+    {
+        foreach (TscnSubResource sub in subResources.Where(sub => IsInline(sub.Id)))
+        {
+            if (PreviousKeys.KeyById(sub, previous.ById, previous.Owned) is { } key)
+            {
+                inlinePrevious[sub.Id] = key;
+            }
+        }
+    }
+
+    // The keys of the entries the root Theme's items named before each held a resource in place that no id pairs. The comment
+    // carry gives those resources the entries' comments by the same item, so an equal shared one must not take them first.
+    private IEnumerable<string> KeysOfThemeItems(TscnDocument document, PreviousEntries previous)
+    {
+        foreach (TscnProperty property in document.ResourceProperties)
+        {
+            if (
+                property.Value is GodotResourceRef { Kind: GodotRefKind.Sub, Id: var id }
+                && Sub(id) is { } sub
+                && IsInline(id)
+                && !inlinePrevious.ContainsKey(id)
+                && PreviousKeys.KeyByItem(sub, property.Name, previous.ByThemeItem) is { } key
+            )
+            {
+                yield return key;
             }
         }
     }
@@ -353,8 +370,9 @@ internal sealed class TscnReferences
             ? name.Value
             : null;
 
-    // An XML name without a colon, which is also a {Key} the .xscn parser reads.
-    private static bool IsXmlName(string name) => XmlConvert.IsStartNCNameChar(name[0]) && name.All(XmlConvert.IsNCNameChar);
+    // An XML name without a colon, which is also a {Key} the .xscn parser reads, and without a dot, which inside {…} belongs
+    // to a reference to a Theme's item.
+    private static bool IsKeyName(string name) => XmlConvert.IsStartNCNameChar(name[0]) && name.All(c => c != '.' && XmlConvert.IsNCNameChar(c));
 
     private static string NextKey(string type, Dictionary<string, int> counters, HashSet<string> taken)
     {

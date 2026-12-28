@@ -157,9 +157,12 @@ public static partial class XscnWriter
                     $"The property '{property.GodotName}' holds an inline resource but has no attribute name to make a property element of; "
                         + "put the resource in x:Resources."
                 );
-            var element = new XmlTag(owner.Tag + "." + name, [], [.. InlineItems(resource), .. Comments(property.TrailingComments)]);
-            return new PropertyOut(property.GodotName, null, [.. Comments(property.LeadingComments), element]);
+            return new PropertyOut(property.GodotName, null, InlineElement(owner.Tag + "." + name, property, resource));
         }
+
+        // A property element holding a resource, and the comments before it.
+        private IReadOnlyList<XmlItem> InlineElement(string tag, XscnProperty property, XscnResource resource) =>
+            [.. Comments(property.LeadingComments), new XmlTag(tag, [], [.. InlineItems(resource), .. Comments(property.TrailingComments)])];
 
         // An attribute text holding a character XML cannot hold has no escape there, so the property becomes an x:Prop.
         private static PropertyOut Written(string tag, XscnProperty property, string name, XscnValueType type) =>

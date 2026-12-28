@@ -528,10 +528,9 @@ public sealed partial class ResourceConversionTests
         Assert.Equal(("res://a.png", "uid://b1x2y3"), (ext.Path, ext.Uid));
     }
 
-    // A Theme's type properties (Button/styles/normal) have no attribute name, so no property element can hold an
-    // inline resource there: a resource used once by one goes into x:Resources.
+    // An x:ThemeType's property element holds a resource only one item uses.
     [Fact]
-    public void ThemeTypePropertyWithAOnceUsedResourceGoesToTheTable()
+    public void ThemeTypePropertyWithAOnceUsedResourceHoldsItInPlace()
     {
         const string text = """
             [gd_resource type="Theme" format=3]
@@ -543,15 +542,70 @@ public sealed partial class ResourceConversionTests
             Button/styles/normal = SubResource("StyleBoxFlat_b1234")
 
             """;
-        ConversionResult<XscnDocument> forward = TscnToXscn.Convert(TscnReader.Read(text), Metadata, Options);
-        Assert.Empty(forward.Issues);
+        XscnDocument document = ForwardAndBack(text);
 
-        Assert.Equal("StyleBoxFlat1", Assert.Single(forward.Document.Resources).Key);
-        Assert.Equal(new XscnKeyRef("StyleBoxFlat1"), Assert.Single(RootProperties(forward.Document)).Value);
-        string written = XscnWriter.Write(forward.Document, Metadata);
+        string written = XscnWriter.Write(document, Metadata);
+        Assert.Equal(
+            """
+            <Theme xmlns:x="https://github.com/leftos/godot-xaml/format/1" x:Godot="4.7">
+              <x:ThemeType Name="Button">
+                <x:ThemeType.Styles.normal>
+                  <StyleBoxFlat BgColor="1, 0, 0, 1" />
+                </x:ThemeType.Styles.normal>
+              </x:ThemeType>
+            </Theme>
+
+            """,
+            written
+        );
         XscnParseResult parsed = XscnParser.Parse(written, XscnDocumentKind.Resource, Metadata);
         Assert.Empty(parsed.Diagnostics);
         Assert.Equal(written, XscnWriter.Write(parsed.Document, Metadata));
+    }
+
+    // Two uses, a name set twice, a use in value text, a name no x:ThemeType can say and a kind that holds no resource each
+    // keep a Theme's resource in x:Resources.
+    [Theory]
+    [InlineData(
+        """
+            Button/styles/hover = SubResource("StyleBoxFlat_b1234")
+            Button/styles/normal = SubResource("StyleBoxFlat_b1234")
+            """
+    )]
+    [InlineData(
+        """
+            Button/styles/normal = SubResource("StyleBoxFlat_b1234")
+            Button/styles/normal = null
+            """
+    )]
+    [InlineData("""Button/styles/normal = [SubResource("StyleBoxFlat_b1234")]""")]
+    [InlineData("""Button/styles/a.b = SubResource("StyleBoxFlat_b1234")""")]
+    [InlineData("""Button/colors/normal = SubResource("StyleBoxFlat_b1234")""")]
+    [InlineData("""my_type/base_type = SubResource("StyleBoxFlat_b1234")""")]
+    [InlineData(
+        """
+            default_font = SubResource("StyleBoxFlat_b1234")
+            default_font = null
+            """
+    )]
+    public void AThemesResourceNoItemCanHoldGoesToTheTable(string properties)
+    {
+        string text = $"""
+            [gd_resource type="Theme" format=3]
+
+            [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_b1234"]
+            bg_color = Color(1, 0, 0, 1)
+
+            [resource]
+            {properties}
+
+            """;
+
+        XscnDocument document = ForwardAndBack(text);
+
+        Assert.Equal("StyleBoxFlat1", Assert.Single(document.Resources).Key);
+        XscnParseResult parsed = XscnParser.Parse(XscnWriter.Write(document, Metadata), XscnDocumentKind.Resource, Metadata);
+        Assert.Empty(parsed.Diagnostics);
     }
 
     // Converts the text to an XscnDocument with no issue and back, once with the forward ids, which must write the text

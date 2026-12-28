@@ -11,7 +11,7 @@ namespace GodotXaml.Core.Conversion;
 /// <summary>
 /// Converts a .tscn or .tres model to an .xscn or .xres model, a scene's nodes nested as their parent paths say and its
 /// connections on their emitters. An ext_resource becomes its path where it is used; a sub_resource used once as a bare
-/// value of a property a property element can hold goes inline, and any other one into <c>x:Resources</c>. Ids, the
+/// value of a property a property element can hold (a Theme's item included) goes inline, and any other one into <c>x:Resources</c>. Ids, the
 /// header's <c>format</c>, <c>script_class</c> and <c>uid</c> are not kept (DECISIONS.md, "Where the rest of a .tscn
 /// goes"). What the .xscn cannot hold is reported as an issue, never thrown.
 /// </summary>
@@ -34,7 +34,7 @@ public static partial class TscnToXscn
         IReadOnlyDictionary<XscnResource, XscnResource> copies = new Dictionary<XscnResource, XscnResource>();
         if (options.Previous is { } previous)
         {
-            (converted, copies) = PreviousComments.Carry(previous.Document, converted, context.KeptPreviousKeys, context.Issues);
+            (converted, copies) = PreviousComments.Carry(previous.Document, converted, context.PairedEntries(), metadata, context.Issues);
         }
 
         return new ConversionResult<XscnDocument>(converted, [.. context.Issues]) { Ids = context.Ids(copies) };
@@ -44,6 +44,7 @@ public static partial class TscnToXscn
     {
         private readonly TscnDocument document;
         private readonly GodotMetadata metadata;
+        private readonly XscnPropertyNames names;
         private readonly TscnReferences references;
         private readonly Dictionary<XscnResource, string> subIds = new(ReferenceEqualityComparer.Instance);
         private readonly bool writeUidTable;
@@ -56,24 +57,57 @@ public static partial class TscnToXscn
             writeUidTable = options.WriteUidTable;
             writeNodeIds = options.WriteNodeIds;
             ReportExtra(document);
-            XscnPropertyNames names = XscnParser.NamesOf(metadata);
-            IReadOnlyDictionary<string, XscnResource> previousById = options.Previous is { } previous
-                ? PreviousKeys.EntriesById(previous.Document, previous.Metadata, options.Seed)
-                : new Dictionary<string, XscnResource>();
-            references = TscnReferences.Analyze(
-                document,
-                Issues,
-                (cls, name) => names.AttributeName(cls is null ? null : metadata.FindClass(cls), name) is not null,
-                options.Previous?.Document,
-                previousById,
-                options.OwnedSubResourceIds
-            );
+            names = XscnParser.NamesOf(metadata);
+            references = TscnReferences.Analyze(document, Issues, CanInline, EntriesOf(options, metadata));
         }
 
         public List<ConversionIssue> Issues { get; } = [];
 
-        // The keys the previous document's x:Resources entries gave, which are the only ones that keep its comments.
-        public IReadOnlySet<string> KeptPreviousKeys => references.KeptPreviousKeys;
+        private static PreviousEntries EntriesOf(ConversionOptions options, GodotMetadata metadata)
+        {
+            if (options.Previous is not { } previous)
+            {
+                Dictionary<string, XscnResource> none = [];
+                return new PreviousEntries(null, none, none, options.OwnedSubResourceIds);
+            }
+
+            return new PreviousEntries(
+                previous.Document,
+                PreviousKeys.EntriesById(previous.Document, previous.Metadata, options.Seed),
+                PreviousKeys.EntriesByThemeItem(previous.Document, metadata),
+                options.OwnedSubResourceIds
+            );
+        }
+
+        // Whether the writer has a property element for a resource on a property. On a Theme an item's is its x:ThemeType's or
+        // none, and any other property's is the one its attribute name makes; a repeated name has none there, so that all its
+        // uses stay in the table.
+        private bool CanInline(string? ownerClass, string godotName, bool repeated)
+        {
+            GodotClassInfo? cls = ownerClass is null ? null : metadata.FindClass(ownerClass);
+            if (XscnThemeLayout.IsTheme(metadata, cls) && (repeated || XscnThemeItemNames.IsSayable(godotName)))
+            {
+                return XscnThemeLayout.CanHoldInline(godotName, repeated);
+            }
+
+            return names.AttributeName(cls, godotName) is not null;
+        }
+
+        // The previous document's x:Resources entries that have a resource here, which are the only ones that keep comments
+        // by it: those whose key an entry kept, and those whose resource, paired by id, is now inline.
+        public PairedEntries PairedEntries()
+        {
+            Dictionary<XscnResource, string> inline = new(ReferenceEqualityComparer.Instance);
+            foreach ((XscnResource resource, string id) in subIds)
+            {
+                if (references.InlinePreviousKeys.TryGetValue(id, out string? key))
+                {
+                    inline[resource] = key;
+                }
+            }
+
+            return new PairedEntries(references.KeptPreviousKeys, inline);
+        }
 
         // The first ext_resource at a path gives the path's id, as the .xscn keeps one file per path. A sub_resource's id
         // goes to the copy the comment carry made of its resource, when it made one, so it names the returned document's.

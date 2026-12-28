@@ -214,6 +214,79 @@ public sealed class SubResourceIdTests
         Assert.Equal(5, resources.Select(resource => ids.SubIdOf(resource)).Distinct(StringComparer.Ordinal).Count());
     }
 
+    // An entry whose resource goes in place gives it its comments, and the copy that carries them keeps the resource's id.
+    [Fact]
+    public void IdsFindAResourceThatWentInPlace()
+    {
+        const string text = $$"""
+            <Node2D {{X}} Name="Root">
+              <x:Resources>
+                <!-- about it -->
+                <GradientTexture2D x:Key="Moved" Width="8">
+                  <GradientTexture2D.Gradient><Gradient /></GradientTexture2D.Gradient>
+                </GradientTexture2D>
+              </x:Resources>
+              <Sprite2D Name="One" Texture="{Moved}" />
+              <Sprite2D Name="Two" Texture="{Moved}" />
+            </Node2D>
+            """;
+        XscnDocument previous = Parse(text);
+        TscnDocument both = Convert(previous).Document;
+        TscnDocument saved = both with { Nodes = [.. both.Nodes.Where(node => node.Name != "One")] };
+
+        ConversionResult<XscnDocument> forward = TscnToXscn.Convert(
+            saved,
+            Metadata,
+            Options with
+            {
+                Previous = new PreviousDocument(previous, Metadata),
+            }
+        );
+
+        Assert.Empty(forward.Issues);
+        Assert.Empty(forward.Document.Resources);
+        XscnResource[] resources = [.. AllResources(forward.Document)];
+        Assert.Equal([" about it "], resources[0].LeadingComments);
+        var savedIds = saved.SubResources.ToDictionary(sub => sub.Type, sub => sub.Id);
+        ConversionIds ids = Assert.IsType<ConversionIds>(forward.Ids);
+        Assert.Equal([savedIds["GradientTexture2D"], savedIds["Gradient"]], resources.Select(resource => ids.SubIdOf(resource)));
+    }
+
+    // A StyleBox added to a Theme that is saved over its file matches nothing there, and its copy still keeps its id.
+    [Fact]
+    public void IdsFindAnInPlaceResourceThePreviousFileDoesNotHave()
+    {
+        XscnParseResult previous = XscnParser.Parse(
+            $"""<Theme {X}><x:ThemeType Name="Button" Constants.a="1" /></Theme>""",
+            XscnDocumentKind.Resource,
+            Metadata
+        );
+        Assert.Empty(previous.Diagnostics);
+        TscnDocument saved = TscnReader.Read(
+            """
+            [gd_resource type="Theme" format=3]
+
+            [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_new"]
+
+            [resource]
+            Button/constants/a = 1
+            Button/styles/normal = SubResource("StyleBoxFlat_new")
+            """
+        );
+
+        ConversionResult<XscnDocument> forward = TscnToXscn.Convert(
+            saved,
+            Metadata,
+            Options with
+            {
+                Previous = new PreviousDocument(previous.Document, Metadata),
+            }
+        );
+
+        XscnResource box = Assert.Single(AllResources(forward.Document));
+        Assert.Equal("StyleBoxFlat_new", Assert.IsType<ConversionIds>(forward.Ids).SubIdOf(box));
+    }
+
     // Every resource a document holds: the table's entries and each resource held inline, at any depth.
     private static IEnumerable<XscnResource> AllResources(XscnDocument document) =>
         document.Resources.SelectMany(entry => HeldResources(entry).Prepend(entry)).Concat(HeldResources(document.Root));

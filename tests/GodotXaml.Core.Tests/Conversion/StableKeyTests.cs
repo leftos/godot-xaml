@@ -211,6 +211,24 @@ public sealed class StableKeyTests
         AssertKeys(forward, "Hero", "StyleBoxFlat1");
     }
 
+    // The dot inside {…} belongs to a Theme's item references, so no key made here holds one.
+    [Fact]
+    public void AResourceNameWithADotIsNoKey()
+    {
+        string text = Scene(Section("StyleBoxFlat", "1", "resource_name = \"My.Box\""), UsedTwice("1"));
+
+        AssertKeys(Forward(text, previous: null), "StyleBoxFlat1");
+    }
+
+    // A save does not rename what the user wrote.
+    [Fact]
+    public void AKeyWithADotIsKept()
+    {
+        string text = Scene(Section("StyleBoxFlat", "1", "resource_name = \"My.Box\""), UsedTwice("1"));
+
+        AssertKeys(Forward(text, Previous(text, "My.Box")), "My.Box");
+    }
+
     [Fact]
     public void AnEditedResourceWithNoNameKeepsItsKey()
     {

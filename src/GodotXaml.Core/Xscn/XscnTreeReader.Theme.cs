@@ -10,9 +10,6 @@ namespace GodotXaml.Core.Xscn;
 /// </summary>
 internal sealed partial class XscnTreeReader
 {
-    // The class whose resources, and those of every class inheriting it, hold theme types.
-    private const string ThemeClass = "Theme";
-
     // The theme override family that a Godot with theme sounds has (scene/gui/control.cpp).
     private const string SoundFamily = "theme_override_sounds/";
 
@@ -21,7 +18,7 @@ internal sealed partial class XscnTreeReader
 
     private void AddThemeType(ElementParts parent, IXmlElementSyntax element)
     {
-        if (parent.IsNode || parent.Class is not { } cls || !metadata.Inherits(cls, ThemeClass))
+        if (parent.IsNode || !XscnThemeLayout.IsTheme(metadata, parent.Class))
         {
             Report(XscnCodes.MisplacedElement, $"<{FullName(element)}> belongs inside a Theme.", NameSpan(element));
             return;

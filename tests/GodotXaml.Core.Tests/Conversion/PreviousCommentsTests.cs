@@ -2,6 +2,7 @@ using GodotXaml.Core.Conversion;
 using GodotXaml.Core.Metadata;
 using GodotXaml.Core.Tests.Values;
 using GodotXaml.Core.Tscn;
+using GodotXaml.Core.Values;
 using GodotXaml.Core.Xscn;
 
 namespace GodotXaml.Core.Tests.Conversion;
@@ -848,6 +849,420 @@ public sealed partial class PreviousCommentsTests
         Assert.Contains("<!-- about the second A -->\n  <Node Name=\"A2\" x:UniqueId=\"7\" />", text, StringComparison.Ordinal);
     }
 
+    // A type's comments are matched by its name, its items' by theirs.
+    [Fact]
+    public void KeepsTheCommentsOfAThemeType()
+    {
+        string previous = $$"""
+            <Theme {{X}} x:Godot="4.7">
+              <!-- about Button -->
+              <x:ThemeType Name="Button" Colors.font_color="1, 0, 0, 1">
+                <!-- about normal -->
+                <x:ThemeType.Styles.normal>
+                  <!-- about the box -->
+                  <StyleBoxFlat BgColor="1, 0, 0, 1" />
+                  <!-- end of normal -->
+                </x:ThemeType.Styles.normal>
+                <!-- end of Button -->
+              </x:ThemeType>
+              <x:ThemeType Name="Label" Constants.a="1" />
+            </Theme>
+            """;
+
+        string text = Forward(
+            previous,
+            ThemeWith(
+                """
+                Button/colors/font_color = Color(0, 1, 0, 1)
+                Button/styles/normal = SubResource("1")
+                Label/constants/a = 1
+                """
+            ),
+            XscnDocumentKind.Resource
+        );
+
+        Assert.Equal(previous.Replace("font_color=\"1, 0, 0, 1\"", "font_color=\"0, 1, 0, 1\"", StringComparison.Ordinal) + "\n", text);
+    }
+
+    // Gone, or no item of it left in an x:ThemeType: a value not of its kind's type stays an x:Prop.
+    [Theory]
+    [InlineData("Label/constants/a = 1")]
+    [InlineData("Button/constants/a = 1.5")]
+    public void ReportsTheCommentsOfAThemeTypeThatIsNotWritten(string properties)
+    {
+        string previous = $$"""
+            <Theme {{X}}>
+              <!-- about Button -->
+              <x:ThemeType Name="Button" Constants.a="1" />
+              <x:ThemeType Name="Tree" Constants.a="1" />
+            </Theme>
+            """;
+
+        ConversionResult<XscnDocument> forward = Converted(previous, ThemeWith(properties), XscnDocumentKind.Resource);
+
+        Assert.DoesNotContain("<!--", XscnWriter.Write(forward.Document, Metadata), StringComparison.Ordinal);
+        ConversionIssue issue = Dropped(forward);
+        Assert.Contains("theme type Button of .", issue.Message, StringComparison.Ordinal);
+        Assert.Equal(".", issue.Location);
+    }
+
+    // The item's comment keeps it an x:Prop, so nothing is left for the type's element to hold.
+    [Fact]
+    public void ReportsTheCommentsOfAThemeTypeWhoseOnlyItemKeepsItsOwnComment()
+    {
+        string previous = $$"""
+            <Theme {{X}}>
+              <!-- about Button -->
+              <x:ThemeType Name="Button" />
+              <!-- about a -->
+              <x:Prop Name="Button/constants/a" Value="1" />
+            </Theme>
+            """;
+
+        ConversionResult<XscnDocument> forward = Converted(previous, ThemeWith("Button/constants/a = 2"), XscnDocumentKind.Resource);
+
+        Assert.Contains("<!-- about a -->\n  <x:Prop", XscnWriter.Write(forward.Document, Metadata), StringComparison.Ordinal);
+        Assert.Contains("theme type Button of .", Dropped(forward).Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ReportsTheThemeTypesOfADroppedTheme()
+    {
+        string previous = $$"""
+            <Control {{X}} Name="Root">
+              <x:Resources>
+                <Theme x:Key="Look">
+                  <!-- about Button -->
+                  <x:ThemeType Name="Button" Constants.a="1" />
+                </Theme>
+              </x:Resources>
+            </Control>
+            """;
+
+        ConversionIssue issue = Dropped(Converted(previous, ControlRoot));
+
+        Assert.Contains("theme type Button of Look", issue.Message, StringComparison.Ordinal);
+        Assert.Equal("Look", issue.Location);
+    }
+
+    // The first save over a file of the flat layout: the entry goes in place, found by the property that named it, since a
+    // new id pairs with nothing.
+    [Fact]
+    public void AnEntryThatGoesInPlaceTakesItsCommentsAlong()
+    {
+        string previous = $$"""
+            <Theme {{X}}>
+              <x:Resources>
+                <!-- about the box -->
+                <StyleBoxFlat x:Key="Box" BgColor="1, 0, 0, 1">
+                  <!-- about the corner -->
+                  <x:Prop Name="corner_radius_top_left" Value="4" />
+                  <!-- end of the box -->
+                </StyleBoxFlat>
+              </x:Resources>
+              <!-- about normal -->
+              <x:Prop Name="Button/styles/normal" Value="{Box}" />
+            </Theme>
+            """;
+
+        string text = Forward(
+            previous,
+            """
+            [gd_resource type="Theme" format=3]
+
+            [sub_resource type="StyleBoxFlat" id="1"]
+            bg_color = Color(1, 0, 0, 1)
+            corner_radius_top_left = 4
+
+            [resource]
+            Button/styles/normal = SubResource("1")
+            """,
+            XscnDocumentKind.Resource
+        );
+
+        Assert.Equal(
+            $$"""
+            <Theme {{X}} x:Godot="4.7">
+              <x:ThemeType Name="Button">
+                <!-- about normal -->
+                <x:ThemeType.Styles.normal>
+                  <!-- about the box -->
+                  <StyleBoxFlat BgColor="1, 0, 0, 1">
+                    <!-- about the corner -->
+                    <x:Prop Name="corner_radius_top_left" Value="4" />
+                    <!-- end of the box -->
+                  </StyleBoxFlat>
+                </x:ThemeType.Styles.normal>
+              </x:ThemeType>
+            </Theme>
+            """ + "\n",
+            text
+        );
+    }
+
+    // A StyleBox two items share is made unique at the first: the second holds the entry's own resource, which its id says,
+    // and the first, which named the entry too, holds a new one.
+    [Fact]
+    public void AnEntrysIdFindsItsResourceBeforeTheProperty()
+    {
+        XscnDocument previous = SharedBox();
+        string id = Assert.Single(XscnToTscn.Convert(previous, Metadata, Options).Document.SubResources).Id;
+
+        string text = ForwardFrom(previous, UniqueBoxes("new", id));
+
+        Assert.Contains("<x:ThemeType.Styles.hover>\n      <StyleBoxFlat", text, StringComparison.Ordinal);
+        Assert.Contains("<x:ThemeType.Styles.normal>\n      <!-- about the box -->\n      <StyleBoxFlat", text, StringComparison.Ordinal);
+    }
+
+    // With no id to tell them apart the first item that named the entry takes its comments, once.
+    [Fact]
+    public void AnEntryNoIdPairsGivesItsCommentsToTheFirstPropertyThatNamedIt()
+    {
+        string text = ForwardFrom(SharedBox(), UniqueBoxes("new", "other"));
+
+        Assert.Contains("<x:ThemeType.Styles.hover>\n      <!-- about the box -->\n      <StyleBoxFlat", text, StringComparison.Ordinal);
+        Assert.Contains("<x:ThemeType.Styles.normal>\n      <StyleBoxFlat", text, StringComparison.Ordinal);
+    }
+
+    // On a node as in a Theme, and by its id even on a node that matches none of the previous document's.
+    [Theory]
+    [InlineData("A", "new")]
+    [InlineData("Renamed", null)]
+    public void AnEntryThatGoesInPlaceOnANodeTakesItsCommentsAlong(string node, string? newId)
+    {
+        XscnDocument previous = Parsed(
+            $$"""
+            <Control {{X}} Name="Root">
+              <x:Resources>
+                <!-- about the box -->
+                <StyleBoxFlat x:Key="Box" BgColor="1, 0, 0, 1" />
+              </x:Resources>
+              <PanelContainer Name="A" ThemeOverrideStyles.panel="{Box}" />
+              <PanelContainer Name="B" ThemeOverrideStyles.panel="{Box}" />
+            </Control>
+            """,
+            XscnDocumentKind.Scene
+        );
+        string id = newId ?? Assert.Single(XscnToTscn.Convert(previous, Metadata, Options).Document.SubResources).Id;
+
+        string text = ForwardFrom(
+            previous,
+            $"""
+            [gd_scene format=3]
+
+            [sub_resource type="StyleBoxFlat" id="{id}"]
+            bg_color = Color(1, 0, 0, 1)
+
+            [node name="Root" type="Control"]
+
+            [node name="{node}" type="PanelContainer" parent="."]
+            theme_override_styles/panel = SubResource("{id}")
+            """
+        );
+
+        Assert.Contains(
+            "<PanelContainer.ThemeOverrideStyles.panel>\n      <!-- about the box -->\n      <StyleBoxFlat",
+            text,
+            StringComparison.Ordinal
+        );
+    }
+
+    [Fact]
+    public void AnEntryGivesNoCommentsToAResourceOfAnotherClass()
+    {
+        XscnDocument previous = SharedBox();
+
+        ConversionResult<XscnDocument> forward = ConvertedFrom(
+            previous,
+            """
+            [gd_resource type="Theme" format=3]
+
+            [sub_resource type="StyleBoxEmpty" id="1"]
+
+            [resource]
+            Button/styles/hover = SubResource("1")
+            """
+        );
+
+        Assert.DoesNotContain("<!--", XscnWriter.Write(forward.Document, Metadata), StringComparison.Ordinal);
+        ConversionIssue issue = Dropped(forward);
+        Assert.Contains("the x:Resources entry Box", issue.Message, StringComparison.Ordinal);
+        Assert.Equal("Box", issue.Location);
+    }
+
+    // The entry's resource replaces one the item held in place, whose comments have nowhere to go.
+    [Fact]
+    public void AnEntryThatReplacesAnInPlaceResourceDropsThatOnesComments()
+    {
+        XscnDocument previous = Parsed(
+            $$"""
+            <Theme {{X}}>
+              <x:Resources>
+                <!-- about the box -->
+                <StyleBoxFlat x:Key="Box" BgColor="1, 0, 0, 1" />
+              </x:Resources>
+              <x:ThemeType Name="Button" Styles.focus="{Box}" Styles.hover="{Box}">
+                <x:ThemeType.Styles.normal>
+                  <!-- about the old one -->
+                  <StyleBoxFlat BgColor="0, 1, 0, 1" />
+                </x:ThemeType.Styles.normal>
+              </x:ThemeType>
+            </Theme>
+            """,
+            XscnDocumentKind.Resource
+        );
+        TscnDocument loaded = XscnToTscn.Convert(previous, Metadata, Options).Document;
+        string id = loaded
+            .ResourceProperties.Where(property => property.Name == "Button/styles/hover")
+            .Select(property => ((GodotResourceRef)property.Value).Id)
+            .Single();
+
+        ConversionResult<XscnDocument> forward = ConvertedFrom(
+            previous,
+            ThemeWith("Button/styles/normal = SubResource(\"1\")").Replace("\"1\"", $"\"{id}\"", StringComparison.Ordinal)
+        );
+
+        string text = XscnWriter.Write(forward.Document, Metadata);
+        Assert.Contains("<!-- about the box -->\n      <StyleBoxFlat", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("about the old one", text, StringComparison.Ordinal);
+        ConversionIssue issue = Dropped(forward);
+        Assert.Contains("property Button/styles/normal of .", issue.Message, StringComparison.Ordinal);
+        Assert.Equal(".", issue.Location);
+    }
+
+    // Two equal entries and no ids: the box that goes in place is the entry its item named, so the shared one keeps the other.
+    [Fact]
+    public void AnInPlaceResourceReservesTheEntryItsItemNamed()
+    {
+        XscnDocument previous = TwoBoxes("StyleBoxEmpty");
+
+        ConversionResult<XscnDocument> forward = ConvertedFrom(
+            previous,
+            OneInPlaceAndOneShared("StyleBoxEmpty", "in_place", "StyleBoxEmpty", "shared")
+        );
+
+        AssertBoxComments(forward, inPlace: " about A ", sharedKey: "B", shared: " about B ");
+        Assert.Empty(forward.Issues);
+    }
+
+    // The item named a resource of another class, so its entry is free for the shared box that equals it.
+    [Fact]
+    public void AnInPlaceResourceOfAnotherClassReservesNothing()
+    {
+        XscnDocument previous = TwoBoxes("StyleBoxFlat");
+
+        ConversionResult<XscnDocument> forward = ConvertedFrom(
+            previous,
+            OneInPlaceAndOneShared("StyleBoxEmpty", "in_place", "StyleBoxFlat", "shared")
+        );
+
+        AssertBoxComments(forward, inPlace: null, sharedKey: "A", shared: " about A ");
+        Assert.Equal("B", Dropped(forward).Location);
+    }
+
+    // The two boxes changed places: their ids say so, whatever the items named.
+    [Fact]
+    public void AnInPlaceResourcePairedByItsIdReservesNothing()
+    {
+        XscnDocument previous = TwoBoxes("StyleBoxEmpty");
+        TscnDocument loaded = XscnToTscn.Convert(previous, Metadata, Options).Document;
+
+        ConversionResult<XscnDocument> forward = ConvertedFrom(
+            previous,
+            OneInPlaceAndOneShared("StyleBoxEmpty", IdOf("Label/styles/normal"), "StyleBoxEmpty", IdOf("Button/styles/normal"))
+        );
+
+        AssertBoxComments(forward, inPlace: " about B ", sharedKey: "A", shared: " about A ");
+        Assert.Empty(forward.Issues);
+
+        string IdOf(string item) => ((GodotResourceRef)loaded.ResourceProperties.Single(property => property.Name == item).Value).Id;
+    }
+
+    // Entry A, of the class given, on Button, and entry B, a StyleBoxEmpty, on Label and Panel.
+    private static XscnDocument TwoBoxes(string firstClass) =>
+        Parsed(
+            $$"""
+            <Theme {{X}}>
+              <x:Resources>
+                <!-- about A -->
+                <{{firstClass}} x:Key="A" />
+                <!-- about B -->
+                <StyleBoxEmpty x:Key="B" />
+              </x:Resources>
+              <x:Prop Name="Button/styles/normal" Value="{A}" />
+              <x:Prop Name="Label/styles/normal" Value="{B}" />
+              <x:Prop Name="Panel/styles/panel" Value="{B}" />
+            </Theme>
+            """,
+            XscnDocumentKind.Resource
+        );
+
+    // The items of TwoBoxes, Button's resource its own and the other two items' shared.
+    private static string OneInPlaceAndOneShared(string inPlaceClass, string inPlaceId, string sharedClass, string sharedId) =>
+        $"""
+            [gd_resource type="Theme" format=3]
+
+            [sub_resource type="{inPlaceClass}" id="{inPlaceId}"]
+
+            [sub_resource type="{sharedClass}" id="{sharedId}"]
+
+            [resource]
+            Button/styles/normal = SubResource("{inPlaceId}")
+            Label/styles/normal = SubResource("{sharedId}")
+            Panel/styles/panel = SubResource("{sharedId}")
+            """;
+
+    private static void AssertBoxComments(ConversionResult<XscnDocument> forward, string? inPlace, string sharedKey, string shared)
+    {
+        XscnResource entry = Assert.Single(forward.Document.Resources);
+        Assert.Equal((sharedKey, shared), (entry.Key, Assert.Single(entry.LeadingComments)));
+        XscnProperty button = ((XscnResource)forward.Document.Root).Properties.Single(property => property.GodotName == "Button/styles/normal");
+        Assert.Equal(inPlace, Assert.IsType<XscnInline>(button.Value).Resource.LeadingComments.SingleOrDefault());
+    }
+
+    // A StyleBox entry with a comment, which two items of one type use.
+    private static XscnDocument SharedBox() =>
+        Parsed(
+            $$"""
+            <Theme {{X}}>
+              <x:Resources>
+                <!-- about the box -->
+                <StyleBoxFlat x:Key="Box" BgColor="1, 0, 0, 1" />
+              </x:Resources>
+              <x:ThemeType Name="Button" Styles.hover="{Box}" Styles.normal="{Box}" />
+            </Theme>
+            """,
+            XscnDocumentKind.Resource
+        );
+
+    // Both items of SharedBox with a StyleBox of their own.
+    private static string UniqueBoxes(string hoverId, string normalId) =>
+        $"""
+            [gd_resource type="Theme" format=3]
+
+            [sub_resource type="StyleBoxFlat" id="{hoverId}"]
+            bg_color = Color(0, 0, 1, 1)
+
+            [sub_resource type="StyleBoxFlat" id="{normalId}"]
+            bg_color = Color(1, 0, 0, 1)
+
+            [resource]
+            Button/styles/hover = SubResource("{hoverId}")
+            Button/styles/normal = SubResource("{normalId}")
+            """;
+
+    // A Theme with a StyleBoxFlat, id 1, for the properties to use.
+    private static string ThemeWith(string properties) =>
+        $"""
+            [gd_resource type="Theme" format=3]
+
+            [sub_resource type="StyleBoxFlat" id="1"]
+            bg_color = Color(1, 0, 0, 1)
+
+            [resource]
+            {properties}
+            """;
+
     private const string Connection = """
         [connection signal="resized" from="." to="." method="OnResized"]
         """;
@@ -858,19 +1273,28 @@ public sealed partial class PreviousCommentsTests
     // The text of the save that replaces the previous document: its .tscn converted forward with Previous, then written.
     // A comment the save cannot carry fails the test here, and so does any issue that is not one; a test that expects a
     // carried-comment warning converts for itself.
-    private static string Forward(string previousText, string tscnText, XscnDocumentKind kind = XscnDocumentKind.Scene)
+    private static string Forward(string previousText, string tscnText, XscnDocumentKind kind = XscnDocumentKind.Scene) =>
+        ForwardFrom(Parsed(previousText, kind), tscnText);
+
+    private static string ForwardFrom(XscnDocument previous, string tscnText)
     {
-        ConversionResult<XscnDocument> forward = Converted(previousText, tscnText, kind);
+        ConversionResult<XscnDocument> forward = ConvertedFrom(previous, tscnText);
         Assert.DoesNotContain(forward.Issues, issue => issue.Code == ConversionCodes.CommentDropped);
         Assert.All(forward.Issues, issue => Assert.Equal(ConversionCodes.CommentDropped, issue.Code));
         return XscnWriter.Write(forward.Document, Metadata);
     }
 
-    private static ConversionResult<XscnDocument> Converted(string previousText, string tscnText, XscnDocumentKind kind = XscnDocumentKind.Scene)
+    private static ConversionResult<XscnDocument> Converted(string previousText, string tscnText, XscnDocumentKind kind = XscnDocumentKind.Scene) =>
+        ConvertedFrom(Parsed(previousText, kind), tscnText);
+
+    private static ConversionResult<XscnDocument> ConvertedFrom(XscnDocument previous, string tscnText) =>
+        TscnToXscn.Convert(TscnReader.Read(tscnText), Metadata, Options with { Previous = new PreviousDocument(previous, Metadata) });
+
+    private static XscnDocument Parsed(string text, XscnDocumentKind kind)
     {
-        XscnParseResult parsed = XscnParser.Parse(previousText, kind, Metadata);
+        XscnParseResult parsed = XscnParser.Parse(text, kind, Metadata);
         Assert.False(parsed.HasErrors);
-        return TscnToXscn.Convert(TscnReader.Read(tscnText), Metadata, Options with { Previous = new PreviousDocument(parsed.Document, Metadata) });
+        return parsed.Document;
     }
 
     // The one warning a save reports for a comment it could not carry.

@@ -6,7 +6,8 @@ namespace GodotXaml.Core.Xscn;
 
 /// <summary>
 /// Writes a document as canonical <c>.xscn</c> or <c>.xres</c> text: one fixed layout and order, and no property whose
-/// value is its class's default, so that every save of the same scene gives the same text.
+/// value is its class's default, so that every save of the same scene gives the same text. A Theme's items are grouped in
+/// one <c>x:ThemeType</c> per theme type, whatever layout they were read from.
 /// </summary>
 public static partial class XscnWriter
 {
@@ -29,8 +30,8 @@ public static partial class XscnWriter
     /// <returns>The text, with LF line ends and a final newline; save it as UTF-8 without a byte order mark.</returns>
     /// <exception cref="ArgumentException">
     /// A property holds an inline resource but has no attribute name to make a property element of (such a resource
-    /// belongs in <c>x:Resources</c>); or text holds a character XML 1.0 cannot hold where no escape exists (a name, a key,
-    /// a method, a path, a comment), or a lone surrogate anywhere.
+    /// belongs in <c>x:Resources</c>); a Theme has two records of one theme type; or text holds a character XML 1.0 cannot
+    /// hold where no escape exists (a name, a key, a method, a path, a comment), or a lone surrogate anywhere.
     /// </exception>
     public static string Write(XscnDocument document, GodotMetadata metadata)
     {
