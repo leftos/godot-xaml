@@ -79,7 +79,7 @@ The packages carry the commit they were built from, so the release commit comes 
 ## Phase 6: Pack
 
 ```
-pwsh -NoProfile -File tools/gate.ps1 run --log .tmp/pack.log --slot heavy --timeout 900 -- pwsh -NoProfile -File tools/pack-release.ps1 -Version <v>
+pwsh -NoProfile -File tools/gate.ps1 run --log .tmp/pack.log --slot heavy --timeout 120 -- pwsh -NoProfile -File tools/pack-release.ps1 -Version <v>
 ```
 
 **Done when** it exits 0 and lists `GodotXaml.Core.<v>.nupkg`, `GodotXaml.Cli.<v>.nupkg` and `godot-xaml-addon-<v>.zip`, all under `.tmp/release/<v>/`.

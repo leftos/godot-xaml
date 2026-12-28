@@ -32,7 +32,7 @@ Packs <Version>-local.<UTC stamp> for trying an install on this machine, and ski
 Checks that <Version> is free to release, against the version homes, the tag on origin and nuget.org, and packs nothing.
 
 .EXAMPLE
-pwsh -NoProfile -File tools/gate.ps1 run --log .tmp/pack.log --slot heavy --timeout 900 -- pwsh -NoProfile -File tools/pack-release.ps1 -Version 0.1.0
+pwsh -NoProfile -File tools/gate.ps1 run --log .tmp/pack.log --slot heavy --timeout 120 -- pwsh -NoProfile -File tools/pack-release.ps1 -Version 0.1.0
 
 .EXAMPLE
 pwsh -NoProfile -File tools/pack-release.ps1 -Version 0.1.0 -Local
