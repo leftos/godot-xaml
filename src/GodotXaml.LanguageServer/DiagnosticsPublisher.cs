@@ -267,6 +267,10 @@ internal static class DiagnosticLinks
         [XscnCodes.MalformedGodotMarker] = "gx0121-malformed-xgodot",
         [XscnCodes.BetaSceneFormat] = "gx0122-48-beta-scene-format",
         [XscnCodes.UnnamedProperty] = "gx0124-unknown-property",
+        [XscnCodes.RepeatedThemeItem] = "gx0125-repeated-theme-item",
+        [XscnCodes.EmptyThemeType] = "gx0126-empty-theme-type",
+        [XscnCodes.ThemeKindNotInVersion] = "gx0127-theme-kind-not-in-this-version",
+        [XscnCodes.DottedKey] = "gx0128-dotted-key",
     }.ToFrozenDictionary(StringComparer.Ordinal);
 
     /// <summary>The link to a code's heading, or to the reference itself for a code it does not know.</summary>

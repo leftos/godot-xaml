@@ -630,8 +630,8 @@ internal static class DynamicPropertyFamilies
         // modules/gridmap/grid_map.cpp, GridMap::_get_property_list
         Row.AnyOrder("GridMap", @"^baked_meshes\z"),
         Row.AnyOrder("GridMap", @"^data\z"),
-        // scene/resources/theme.cpp, Theme::_get_property_list (one list, sorted by name)
-        Row.AnyOrder("Theme", @"^[^/]+/(?:base_type$|(?:icons|styles|fonts|font_sizes|colors|constants|sounds)/)"),
+        // scene/resources/theme.cpp, Theme::_get_property_list (one list, sorted by name; a type may be empty)
+        Row.ByMatchedName("Theme", @"^[^/]*/(?:base_type$|(?:icons|styles|fonts|font_sizes|colors|constants|sounds)/)"),
         // scene/resources/2d/tile_set.cpp, TileSet::_get_property_list
         // Each layer kind's layers in numeric order, each layer's keys in a fixed order; TileSet::_set adds layers up to the
         // index on any key, so any order loads.
@@ -1299,6 +1299,13 @@ internal static class DynamicPropertyFamilies
         ByName,
 
         /// <summary>
+        /// Godot lists the names sorted by code point, as in <see cref="ByName"/>, but no literal prefix starts them all (a
+        /// Theme's items, each under its own type), so the row's pattern names them; the row carries no key order, sibling or
+        /// ranker.
+        /// </summary>
+        ByMatchedName,
+
+        /// <summary>
         /// Each name sets its value on its own, as in <see cref="AnyOrder"/>, but Godot lists the names in the order of a list
         /// another resource holds: a ShaderMaterial's parameters in its shader's uniform order, a MeshInstance3D's blend shapes
         /// in its mesh's blend shape order. The row's pattern is a literal prefix; it names the sibling property that holds the
@@ -1419,8 +1426,8 @@ internal static class DynamicPropertyFamilies
 
     // A table row: a class, its family's pattern and how Godot creates the family's entries. Only the factories make one, so
     // every row states its kind: in any order, sized first by a named count property, on one key with its key order, in an
-    // order a sibling property chooses, placed by its own ranker, sorted by name, in the order of a list another resource
-    // holds, or node path by node path.
+    // order a sibling property chooses, placed by its own ranker, sorted by name under a prefix or a pattern, in the order of
+    // a list another resource holds, or node path by node path.
     private sealed record Row
     {
         private Row(
@@ -1499,6 +1506,10 @@ internal static class DynamicPropertyFamilies
 
         // A family whose names Godot sets in any order but lists sorted by code point; the pattern is a literal prefix.
         public static Row ByName(string cls, string pattern) => new(cls, pattern, EntryCreation.ByName, null, [], [], null, [], null, null);
+
+        // A family whose names Godot sets in any order but lists sorted by code point, with no literal prefix to name them.
+        public static Row ByMatchedName(string cls, string pattern) =>
+            new(cls, pattern, EntryCreation.ByMatchedName, null, [], [], null, [], null, null);
 
         // A family whose names Godot sets in any order but lists in the order of a list read from the resource the sibling
         // property holds; the pattern is a literal prefix, and the name after it is looked up in the list.

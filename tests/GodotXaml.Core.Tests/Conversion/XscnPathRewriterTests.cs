@@ -104,6 +104,28 @@ public sealed class XscnPathRewriterTests
         """;
 
     [Fact]
+    public void RewritesAFileInsideAThemeType()
+    {
+        XscnDocument document = Parse(
+            $"""
+            <Control {X} Name="Root">
+              <Control.Theme>
+                <Theme>
+                  <x:ThemeType Name="T" Fonts.font="res://a.ttf" />
+                </Theme>
+              </Control.Theme>
+            </Control>
+            """
+        );
+
+        XscnDocument rewritten = Rewrite(document, ("res://a.ttf", "res://b.ttf")).Document;
+
+        XscnResource theme = Assert.IsType<XscnInline>(Assert.Single(Root(rewritten).Properties).Value).Resource;
+        Assert.Equal(new XscnProperty("T/fonts/font", new XscnFile("res://b.ttf")), Assert.Single(theme.Properties));
+        Assert.Equal("T", Assert.Single(theme.ThemeTypes).Name);
+    }
+
+    [Fact]
     public void RewritesAPathInsideValueText()
     {
         XscnDocument document = Parse(

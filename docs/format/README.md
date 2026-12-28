@@ -213,6 +213,21 @@ A conversion names a new key after its type (`StyleBoxFlat1`, `CanvasItemMateria
 
 A `PackedScene` resource keeps its scene in `_Bundled`, as value text, and holds no node elements (`GX0122`). A scene to be edited as nodes goes in its own `.xscn` file.
 
+### Theme types: `x:ThemeType`
+
+Inside a `Theme`, an `<x:ThemeType>` holds the items of one theme type. `Name` is the type and `Base` its base type. Each item is an attribute named by its kind (`Colors`, `Constants`, `FontSizes`, `Fonts`, `Icons`, `Styles` or `Sounds`), a dot and the item's name. A resource can also be written in place, as a property element:
+
+```xml xres
+<Theme xmlns:x="https://github.com/leftos/godot-xaml/format/1">
+  <x:ThemeType Name="Lead" Base="Label" Colors.font_color="0.5, 0.25, 0, 1" FontSizes.font_size="20" />
+  <x:ThemeType Name="Card" Base="Button">
+    <x:ThemeType.Styles.normal>
+      <StyleBoxFlat BgColor="0, 0, 0, 1" />
+    </x:ThemeType.Styles.normal>
+  </x:ThemeType>
+</Theme>
+```
+
 ## Files and uids
 
 A file is referred to by its `res://` path where it is used. Each referenced file's uid is kept in the `<x:Uids>` table, the root's first child, so a reference still resolves after the file moves:

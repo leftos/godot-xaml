@@ -113,8 +113,9 @@ internal sealed class PropertyOrder(GodotMetadata metadata)
     // The family's rank for a name, or null when the family does not name it. A family the pattern alone names by one literal
     // matches by an ordinal comparison, which costs less than its regex. A ranked family's ranker places the name, from the
     // match and its row's class list. A by-name family's literal prefix names it, and its place among the section's names
-    // of the family places it. A by-source family's literal prefix names it too, and the place of the rest of the name in
-    // the list its sibling's resource holds places it. A by-path family's literal prefix names it as well, and its node path's
+    // of the family places it; a by-matched-name family differs only in that its pattern names it. A by-source family's
+    // literal prefix names it too, and the place of the rest of the name in the list its sibling's resource holds places it.
+    // A by-path family's literal prefix names it as well, and its node path's
     // place among the section's paths of the family, then its key's place in the row's key order, places it.
     private static Rank? RankIn(
         DynamicPropertyFamilies.DynamicFamily family,
@@ -126,6 +127,12 @@ internal sealed class PropertyOrder(GodotMetadata metadata)
         family.Creation switch
         {
             DynamicPropertyFamilies.EntryCreation.ByName => RankByName(family, slot, name, context),
+            DynamicPropertyFamilies.EntryCreation.ByMatchedName => family.Pattern.IsMatch(name)
+                ? slot with
+                {
+                    Entry = context.MatchedNamePlaceOf(family.Pattern, name),
+                }
+                : null,
             DynamicPropertyFamilies.EntryCreation.BySource => RankBySource(family, slot, name, context),
             DynamicPropertyFamilies.EntryCreation.ByPath => RankByPath(family, slot, name, context),
             _ => RankByPattern(family, slot, classKeys, name, context),
@@ -426,16 +433,19 @@ internal sealed class PropertyOrder(GodotMetadata metadata)
 
         // The name's place among the section's names the literal prefix names, sorted by code point as StringName::AlphCompare
         // (str_compare) sorts them; a repeated name holds one place, so the stable sort keeps its copies in source order.
-        public int NamePlaceOf((string Text, DynamicPropertyFamilies.LiteralMatch Kind) prefix, string name)
+        public int NamePlaceOf((string Text, DynamicPropertyFamilies.LiteralMatch Kind) prefix, string name) =>
+            NamePlaceOf(prefix.Text, candidate => MatchesLiteral(prefix, candidate), name);
+
+        // The same place among the section's names the pattern matches.
+        public int MatchedNamePlaceOf(Regex pattern, string name) => NamePlaceOf(pattern.ToString(), pattern.IsMatch, name);
+
+        private int NamePlaceOf(string family, Func<string, bool> isNamed, string name)
         {
             namePlaces ??= new Dictionary<string, Dictionary<string, int>>(StringComparer.Ordinal);
-            if (!namePlaces.TryGetValue(prefix.Text, out Dictionary<string, int>? places))
+            if (!namePlaces.TryGetValue(family, out Dictionary<string, int>? places))
             {
-                places = PlacesOf(
-                    properties.Select(property => property.GodotName).Where(candidate => MatchesLiteral(prefix, candidate)),
-                    GodotKeyOrder.CompareCodePoints
-                );
-                namePlaces.Add(prefix.Text, places);
+                places = PlacesOf(properties.Select(property => property.GodotName).Where(isNamed), GodotKeyOrder.CompareCodePoints);
+                namePlaces.Add(family, places);
             }
 
             return places[name];

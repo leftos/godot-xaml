@@ -737,6 +737,135 @@ public sealed class XscnParserTests
         Assert.Empty(result.Diagnostics);
     }
 
+    // A Theme's items read the same grouped by type and flat.
+    [Fact]
+    public void AThemeTypeReadsAsItsFlatProperties()
+    {
+        XscnResource grouped = ParseTheme(
+            """
+            <x:ThemeType
+                Name="0 A-B.é"
+                Base="Label"
+                Colors.0x="1, 0.5, 0, 1"
+                Constants.gap="-2"
+                FontSizes.size="20"
+                Fonts.font="res://f.ttf"
+                Icons.icon="{Icon}"
+                Styles.normal="{x:Null}" />
+            <x:ThemeType Name="T" Base="" />
+            """
+        );
+        XscnResource flat = ParseTheme(
+            """
+            <x:Prop Name="0 A-B.é/base_type" Value='&amp;"Label"' />
+            <x:Prop Name="0 A-B.é/colors/0x" Value="Color(1, 0.5, 0, 1)" />
+            <x:Prop Name="0 A-B.é/constants/gap" Value="-2" />
+            <x:Prop Name="0 A-B.é/font_sizes/size" Value="20" />
+            <x:Prop Name="0 A-B.é/fonts/font" Value='Resource("res://f.ttf")' />
+            <x:Prop Name="0 A-B.é/icons/icon" Value="{Icon}" />
+            <x:Prop Name="0 A-B.é/styles/normal" Value="null" />
+            <x:Prop Name="T/base_type" Value='&amp;""' />
+            """
+        );
+
+        Assert.Equal(flat.Properties, grouped.Properties);
+        Assert.Equal(["0 A-B.é", "T"], grouped.ThemeTypes.Select(type => type.Name));
+        Assert.Empty(flat.ThemeTypes);
+    }
+
+    [Theory]
+    [InlineData("Styles", "styles")]
+    [InlineData("Fonts", "fonts")]
+    [InlineData("Icons", "icons")]
+    public void AThemeTypesPropertyElementHoldsAResource(string kind, string godotKind)
+    {
+        XscnResource theme = ParseTheme(
+            $"""<x:ThemeType Name="T"><x:ThemeType.{kind}.a><StyleBoxFlat DrawCenter="False" /></x:ThemeType.{kind}.a></x:ThemeType>"""
+        );
+
+        XscnProperty item = Assert.Single(theme.Properties);
+        Assert.Equal($"T/{godotKind}/a", item.GodotName);
+        Assert.Equal("draw_center", Assert.Single(Assert.IsType<XscnInline>(item.Value).Resource.Properties).GodotName);
+    }
+
+    [Fact]
+    public void AThemeTypesCommentsStayWhereTheyStand()
+    {
+        const string Text = """
+            <!-- before type -->
+            <x:ThemeType Name="T" Base="Label">
+              <!-- before item -->
+              <x:ThemeType.Styles.normal>
+                <StyleBoxFlat />
+                <!-- after resource -->
+              </x:ThemeType.Styles.normal>
+              <!-- end of type -->
+            </x:ThemeType>
+            <!-- before prop -->
+            <x:Prop Name="U/constants/a" Value="1" />
+            <!-- end of theme -->
+            """;
+        XscnResource theme = ParseTheme(Text);
+
+        XscnThemeType type = Assert.Single(theme.ThemeTypes);
+        Assert.Equal([" before type "], type.LeadingComments);
+        Assert.Equal([" end of type "], type.TrailingComments);
+        Assert.Equal(["T/base_type", "T/styles/normal", "U/constants/a"], theme.Properties.Select(p => p.GodotName));
+        Assert.Equal([" before item "], theme.Properties[1].LeadingComments);
+        Assert.Equal([" after resource "], theme.Properties[1].TrailingComments);
+        Assert.Equal([" before prop "], theme.Properties[2].LeadingComments);
+        Assert.Equal([" end of theme "], theme.TrailingComments);
+        string source = ThemeText(Text);
+        Assert.Equal(source.IndexOf("<x:ThemeType ", StringComparison.Ordinal), type.Span.Start);
+        Assert.Equal(source.IndexOf("</x:ThemeType>\n", StringComparison.Ordinal) + "</x:ThemeType>".Length, type.Span.Start + type.Span.Length);
+    }
+
+    [Fact]
+    public void AThemeTypeIsReadInATableEntryAndInAnInlineTheme()
+    {
+        const string Type = """<x:ThemeType Name="T" Constants.a="1" />""";
+        XscnDocument document = Parse(
+            $"""
+            <Control {X} Name="Root">
+              <x:Resources><Theme x:Key="K">{Type}</Theme></x:Resources>
+              <Control.Theme><Theme>{Type}</Theme></Control.Theme>
+            </Control>
+            """
+        );
+
+        XscnValue inline = Assert.Single(Assert.IsType<XscnNode>(document.Root).Properties).Value;
+        Assert.All(
+            [Assert.Single(document.Resources), Assert.IsType<XscnInline>(inline).Resource],
+            theme =>
+            {
+                Assert.Equal("T/constants/a", Assert.Single(theme.Properties).GodotName);
+                Assert.Equal("T", Assert.Single(theme.ThemeTypes).Name);
+            }
+        );
+    }
+
+    [Fact]
+    public void AThemeTypesSoundsAreReadWhereGodotHasThem()
+    {
+        XscnParseResult result = XscnParser.Parse(
+            $"""<Theme {X}><x:ThemeType Name="T" Sounds.click="res://c.ogg" /></Theme>""",
+            XscnDocumentKind.Resource,
+            Bundled48
+        );
+
+        Assert.Empty(result.Diagnostics);
+        Assert.Equal(new XscnProperty("T/sounds/click", new XscnFile("res://c.ogg")), Assert.Single(((XscnResource)result.Document.Root).Properties));
+    }
+
+    private static string ThemeText(string content) => $"<Theme {X}>\n{content}\n</Theme>";
+
+    private static XscnResource ParseTheme(string content)
+    {
+        XscnParseResult result = XscnParser.Parse(ThemeText(content), XscnDocumentKind.Resource, Real);
+        Assert.Empty(result.Diagnostics);
+        return Assert.IsType<XscnResource>(result.Document.Root);
+    }
+
     private static XscnDocument Parse(string text)
     {
         XscnParseResult result = XscnParser.Parse(text, XscnDocumentKind.Scene, Real);

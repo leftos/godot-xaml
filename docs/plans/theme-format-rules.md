@@ -48,7 +48,8 @@ The conversion decides that a resource goes in place by predicting what the writ
 | A StyleBox used once on a sayable item | In place |
 | A StyleBox used by two items, or once by an item and once inside another resource | `x:Resources`, `{Key}` at each use |
 | A Theme in `x:Resources` or inline on a node | Grouped the same way; what it shares sits in the root table |
-| `x:ThemeType` outside a Theme, or under an unknown class | `GX0111` |
+| `x:ThemeType` outside a Theme, or under an unknown class | `GX0111`; `GX0112` directly in a property element, as for `x:Prop` |
+| An `x:Prop` with a fourth part (`T/colors/x/y`) beside an element's `T/colors/x` | Two names, no repeat |
 | A child of `x:ThemeType` that is not its own property element | `GX0111` or `GX0112` |
 | A comment before the element, before a property element, after the last child | The record's leading, the item's leading, the record's trailing |
 | A comment before a flat `x:Prop` | Kept; the item stays an `x:Prop`, after its type's group |

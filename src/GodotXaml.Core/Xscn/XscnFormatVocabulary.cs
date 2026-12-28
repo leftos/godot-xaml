@@ -51,6 +51,9 @@ public static class XscnFormatVocabulary
     /// <summary>The attributes of <c>x:Prop</c>, both unprefixed.</summary>
     internal static readonly string[] PropAttributes = ["Name", "Value"];
 
+    /// <summary>The attributes of <c>x:ThemeType</c> besides its items' dotted ones, both unprefixed.</summary>
+    internal static readonly string[] ThemeTypeAttributes = ["Name", "Base"];
+
     /// <summary>The attributes of <c>x:Uid</c>, both unprefixed.</summary>
     internal static readonly string[] UidAttributes = ["Path", "Value"];
 
@@ -78,7 +81,7 @@ public static class XscnFormatVocabulary
 
     private static readonly string[] RootAttributeNames = ["x:" + Godot];
 
-    private static readonly string[] ElementNames = ["Uids", "Uid", "Resources", "Instance", "Override", "Connect", "Prop"];
+    private static readonly string[] ElementNames = ["Uids", "Uid", "Resources", "Instance", "Override", "Connect", "Prop", "ThemeType"];
 
     private static readonly FrozenDictionary<string, IReadOnlyList<string>> AttributesByKind = new Dictionary<string, IReadOnlyList<string>>(
         StringComparer.Ordinal
@@ -94,6 +97,7 @@ public static class XscnFormatVocabulary
         ["Resources"] = Array.AsReadOnly<string>([]),
         ["Connect"] = Array.AsReadOnly(ConnectAttributes),
         ["Prop"] = Array.AsReadOnly(PropAttributes),
+        ["ThemeType"] = Array.AsReadOnly(ThemeTypeAttributes),
     }.ToFrozenDictionary(StringComparer.Ordinal);
 
     /// <summary>The local names of the <c>x:</c> elements, without the prefix.</summary>

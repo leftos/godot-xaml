@@ -187,6 +187,22 @@ A signal's name and a dotted name are not reported, nor is anything on a placeho
 
 For example `<AnimationNodeBlendSpace2D Triangles="PackedInt32Array(0, 1, 2)" />` read with Godot 4.8's metadata, where the class has only `triangles`. Write the right name (here `triangles` under 4.8, or `Triangles` under 4.7), or set `Script="res://…"` when a script declares the property.
 
+### GX0125 Repeated theme item
+
+Error. A Theme has two `x:ThemeType` elements with one `Name`, or an item that an `x:ThemeType` sets is set again: by a property element, or by an `x:Prop` before or after it. It is reported at the second place, and the first is kept. Merge the two elements, or remove one of the two values.
+
+### GX0126 Empty theme type
+
+Warning. An `x:ThemeType` has a `Name` and nothing else. Godot stores nothing for such a type, so a conversion loses it. Give it an item or a `Base`, or remove it.
+
+### GX0127 Theme kind not in this version
+
+Warning. An `x:ThemeType` sets a `Sounds` item, and the Godot version the file is read with has no theme sounds. The item is kept as written. Use Godot 4.8 or newer, or remove the item.
+
+### GX0128 Dotted key
+
+Warning. An `x:Key` in `x:Resources` holds a dot. The key still resolves. Rename it without the dot, in the entry and in each `{Key}` that refers to it.
+
 ## Conversion to `.xscn`: `GXC00xx`
 
 Reported when a `.tscn` or `.tres` is converted forward, by `godot-xaml convert` and by the editor's saver.

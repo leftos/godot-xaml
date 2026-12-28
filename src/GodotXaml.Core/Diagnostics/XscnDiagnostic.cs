@@ -109,4 +109,18 @@ public static class XscnCodes
 
     /// <summary>A capitalised attribute or property element naming no property of the element's class, on an element with no script.</summary>
     public const string UnnamedProperty = "GX0124";
+
+    /// <summary>
+    /// A theme type with two <c>x:ThemeType</c> elements, or an item one of them sets that the Theme sets again; the first is kept.
+    /// </summary>
+    public const string RepeatedThemeItem = "GX0125";
+
+    /// <summary>An <c>x:ThemeType</c> that sets nothing, for which Godot stores nothing.</summary>
+    public const string EmptyThemeType = "GX0126";
+
+    /// <summary>An <c>x:ThemeType</c> item of a kind the file's Godot version does not have (sounds before 4.8).</summary>
+    public const string ThemeKindNotInVersion = "GX0127";
+
+    /// <summary>An <c>x:Key</c> holding a dot; it still resolves.</summary>
+    public const string DottedKey = "GX0128";
 }

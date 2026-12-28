@@ -20,7 +20,8 @@ internal sealed partial class XscnTreeReader
         AttributeText? value = Required(element, attributes, "Value");
         if (name is not null && value is not null)
         {
-            parent.Properties.Add(new XscnProperty(name.Value, ReadValue(value, XscnValueType.Unknown)) { LeadingComments = TakePending(parent) });
+            var property = new XscnProperty(name.Value, ReadValue(value, XscnValueType.Unknown)) { LeadingComments = TakePending(parent) };
+            AddProperty(parent, property, name.ValueSpan);
         }
     }
 
@@ -190,6 +191,9 @@ internal sealed partial class XscnTreeReader
 
         public List<XscnNodeElement> Children { get; } = [];
 
+        // What the x:ThemeType elements of a Theme gave; null before the first one.
+        public ThemeParts? Theme { get; set; }
+
         // Comments read since the last element; they lead the next one, or trail the content at its end.
         public List<string> Pending { get; } = [];
 
@@ -235,5 +239,6 @@ internal sealed partial class XscnTreeReader
         Override,
         Resource,
         TableEntry,
+        ThemeType,
     }
 }

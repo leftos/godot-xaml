@@ -27,6 +27,7 @@ internal sealed partial class XscnTreeReader
             "Prop" => (reader, parent, element) => reader.AddProp(parent, element),
             "Uids" => (reader, parent, element) => reader.AddUidTable(parent, element),
             "Resources" => (reader, parent, element) => reader.AddResourceTable(parent, element),
+            "ThemeType" => (reader, parent, element) => reader.AddThemeType(parent, element),
             "Uid" => null,
             _ => throw new InvalidOperationException($"The vocabulary lists x:{name}, which the reader cannot read."),
         };
@@ -175,6 +176,7 @@ internal sealed partial class XscnTreeReader
             Type = type,
             Key = parts.Key,
             Properties = [.. parts.Properties],
+            ThemeTypes = parts.Theme is { } theme ? [.. theme.Types] : [],
             LeadingComments = leading,
             TrailingComments = CommentList(parts.Pending),
             Span = SpanOf(parts.Syntax.AsNode),
@@ -412,10 +414,18 @@ internal sealed partial class XscnTreeReader
         }
     }
 
+    private void ReadPropertyElement(ElementParts parent, IXmlElementSyntax element)
+    {
+        if (HeldProperty(parent, element, name => ResolveProperty(parent, name, NameSpan(element)).GodotName) is { } property)
+        {
+            AddProperty(parent, property, NameSpan(element));
+        }
+    }
+
     // <Owner.Property>, the owner being the parent's own tag, holding the one resource the property is set to; comments
     // after the resource trail the property. Without a resource, the comments before and inside it go back to the parent,
-    // to lead its next element.
-    private void ReadPropertyElement(ElementParts parent, IXmlElementSyntax element)
+    // to lead its next element; the same goes for a name godotNameOf refuses, which it reports.
+    private XscnProperty? HeldProperty(ElementParts parent, IXmlElementSyntax element, Func<string, string?> godotNameOf)
     {
         string fullName = FullName(element);
         int dot = fullName.IndexOf('.', StringComparison.Ordinal);
@@ -432,20 +442,17 @@ internal sealed partial class XscnTreeReader
                 NameSpan(element)
             );
             parent.Pending.AddRange([.. leading, .. trailing]);
-            return;
+            return null;
         }
 
         CheckHoldsOne(element, held.Count);
-        if (held.Count == 0)
+        if (held.Count == 0 || godotNameOf(fullName[(dot + 1)..]) is not { } godotName)
         {
             parent.Pending.AddRange([.. leading, .. trailing]);
-            return;
+            return null;
         }
 
-        XscnResolvedProperty property = ResolveProperty(parent, fullName[(dot + 1)..], NameSpan(element));
-        parent.Properties.Add(
-            new XscnProperty(property.GodotName, new XscnInline(held[0])) { LeadingComments = leading, TrailingComments = CommentList(trailing) }
-        );
+        return new XscnProperty(godotName, new XscnInline(held[0])) { LeadingComments = leading, TrailingComments = CommentList(trailing) };
     }
 
     // <Owner.Property> with a segment left empty names no property, the same as a property element with no name at all.
@@ -535,6 +542,11 @@ internal sealed partial class XscnTreeReader
 
         if (resourceKeys.Add(parts.Key))
         {
+            if (parts.Key.Contains('.', StringComparison.Ordinal))
+            {
+                Warn(XscnCodes.DottedKey, $"The key '{parts.Key}' holds a dot; rename it without one.", parts.KeySpan);
+            }
+
             return true;
         }
 

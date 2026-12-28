@@ -3017,6 +3017,86 @@ public sealed class PropertyOrderTests
         );
     }
 
+    // Theme::_get_property_list sorts one list of every type's names by code point, so A-B goes before A: '-' is below '/'.
+    [Fact]
+    public void AThemesTypeKeysAreListedByName()
+    {
+        TscnDocument resource = BackResource(
+            $$"""
+            <Theme {{X}}>
+              <x:Prop Name="&#x1F600;/colors/x" Value="Color(1, 0, 0, 1)" />
+              <x:Prop Name="&#xFB01;/colors/x" Value="Color(1, 0, 0, 1)" />
+              <x:Prop Name="A/font_sizes/x" Value="1" />
+              <x:Prop Name="A/colors/x" Value="Color(1, 0, 0, 1)" />
+              <x:Prop Name="A/base_type" Value='&amp;"Label"' />
+              <x:Prop Name="A-B/colors/x" Value="Color(1, 0, 0, 1)" />
+            </Theme>
+            """
+        );
+
+        Assert.Equal(
+            ["A-B/colors/x", "A/base_type", "A/colors/x", "A/font_sizes/x", "\uFB01/colors/x", "\U0001F600/colors/x"],
+            PropertyNames(resource.ResourceProperties)
+        );
+    }
+
+    // Theme::is_valid_type_name accepts an empty type, whose names Godot lists with the others, before the script.
+    [Fact]
+    public void AThemesEmptyTypeIsListedWithTheOthers()
+    {
+        TscnDocument scene = Back(
+            $$"""
+            <Label {{X}} Name="Root">
+              <Label.Theme>
+                <Theme Script="res://t.gd" DefaultFontSize="20">
+                  <x:Prop Name="A/colors/x" Value="Color(1, 0, 0, 1)" />
+                  <x:Prop Name="/colors/x" Value="Color(1, 0, 0, 1)" />
+                </Theme>
+              </Label.Theme>
+            </Label>
+            """
+        );
+
+        Assert.Equal(["default_font_size", "/colors/x", "A/colors/x", "script"], PropertyNames(Assert.Single(scene.SubResources).Properties));
+    }
+
+    // The .tres is the same whether the types are grouped or flat, and whatever the order of the elements and attributes.
+    [Fact]
+    public void AThemesSpellingAndOrderDoNotChangeTheTres()
+    {
+        const string BoxA = """<StyleBoxFlat DrawCenter="False" />""";
+        const string BoxB = """<StyleBoxFlat ShadowSize="2" />""";
+        string grouped = Tres(
+            $"""
+            <x:ThemeType Name="A-B" Base="Label" Fonts.font="res://a.ttf">
+              <x:ThemeType.Styles.normal>{BoxA}</x:ThemeType.Styles.normal>
+            </x:ThemeType>
+            <x:ThemeType Name="A" Base="Button" Colors.c="1, 0, 0, 1" FontSizes.s="3" Fonts.font="res://b.ttf">
+              <x:ThemeType.Styles.hover>{BoxA}</x:ThemeType.Styles.hover>
+              <x:ThemeType.Styles.normal>{BoxB}</x:ThemeType.Styles.normal>
+            </x:ThemeType>
+            """
+        );
+        string shuffled = Tres(
+            $"""
+            <x:ThemeType Fonts.font="res://b.ttf" FontSizes.s="3" Colors.c="1, 0, 0, 1" Base="Button" Name="A">
+              <x:ThemeType.Styles.normal>{BoxB}</x:ThemeType.Styles.normal>
+              <x:ThemeType.Styles.hover>{BoxA}</x:ThemeType.Styles.hover>
+            </x:ThemeType>
+            <x:Prop Name="A-B/fonts/font" Value='Resource("res://a.ttf")' />
+            <x:ThemeType Name="A-B" Base="Label">
+              <x:ThemeType.Styles.normal>{BoxA}</x:ThemeType.Styles.normal>
+            </x:ThemeType>
+            """
+        );
+
+        Assert.Equal(grouped, shuffled);
+        Assert.True(grouped.IndexOf("A-B/base_type", StringComparison.Ordinal) < grouped.IndexOf("A/base_type", StringComparison.Ordinal));
+        Assert.Equal(3, grouped.Split("[sub_resource ").Length - 1);
+
+        static string Tres(string content) => TscnWriter.Write(BackResource($"<Theme {X}>\n{content}\n</Theme>"));
+    }
+
     // TileSetAtlasSource::_get_property_list names a tile <x>:<y>/..., in its family's place rather than a slash-named tail.
     [Fact]
     public void AnAtlasTileNameMatchesItsFamily()

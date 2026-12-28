@@ -21,6 +21,7 @@ public sealed partial class XscnFormatVocabularyTests
         ["Override"] = $"<Control {X} Name=\"R\"><x:Override Path=\"A\" /></Control>",
         ["Connect"] = $"<Control {X} Name=\"R\"><x:Connect Signal=\"Ready\" Method=\"M\" /></Control>",
         ["Prop"] = $"<Control {X} Name=\"R\"><x:Prop Name=\"a\" Value=\"1\" /></Control>",
+        ["ThemeType"] = $"<Control {X} Name=\"R\"><Control.Theme><Theme><x:ThemeType Name=\"T\" Base=\"Label\" /></Theme></Control.Theme></Control>",
     };
 
     // Each element kind as a scene whose {0} is that element's attributes.
@@ -37,6 +38,7 @@ public sealed partial class XscnFormatVocabularyTests
             { "Override", $"<Control {X} Name=\"R\"><x:Override {{0}} /></Control>" },
             { "Connect", $"<Control {X} Name=\"R\"><x:Connect {{0}} /></Control>" },
             { "Prop", $"<Control {X} Name=\"R\"><x:Prop {{0}} /></Control>" },
+            { "ThemeType", $"<Control {X} Name=\"R\"><Control.Theme><Theme><x:ThemeType {{0}} /></Theme></Control.Theme></Control>" },
         };
 
     [Fact]

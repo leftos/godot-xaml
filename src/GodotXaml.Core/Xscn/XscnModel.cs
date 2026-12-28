@@ -251,12 +251,30 @@ public sealed record XscnResource : XscnElement
     /// <summary>The <c>x:Key</c> of a table entry, or null.</summary>
     public string? Key { get; init; }
 
-    /// <summary>The properties set on the resource, in source order.</summary>
+    /// <summary>The properties set on the resource, in source order; a Theme's items are here, however they are written.</summary>
     public ImmutableArray<XscnProperty> Properties
     {
         get;
         init => field = GodotValueTables.Required(value, nameof(Properties));
     } = [];
+
+    /// <summary>The <c>&lt;x:ThemeType&gt;</c> elements of a Theme, in source order; empty for any other resource.</summary>
+    public ImmutableArray<XscnThemeType> ThemeTypes
+    {
+        get;
+        init => field = GodotValueTables.Required(value, nameof(ThemeTypes));
+    } = [];
+}
+
+/// <summary>
+/// An <c>&lt;x:ThemeType&gt;</c> of a Theme: the type's name, the comments around the element and where it lies. It holds no
+/// value: each item it sets is in the Theme's <see cref="XscnResource.Properties"/> under its Godot name
+/// (<c>Button/colors/font_color</c>).
+/// </summary>
+public sealed record XscnThemeType : XscnElement
+{
+    /// <summary>The theme type's name.</summary>
+    public required string Name { get; init; }
 }
 
 /// <summary>A property set on an element; <c>script</c> is one like any other.</summary>

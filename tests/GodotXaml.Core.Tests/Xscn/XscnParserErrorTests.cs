@@ -841,6 +841,183 @@ public sealed class XscnParserErrorTests
     public void AKnownFormatNameInTheWrongPlaceHasNoNewerToolHint(string content, string code) =>
         AssertNewerToolHint($"<Control {X} Name=\"Root\">{content}</Control>", XscnDocumentKind.Scene, code, hinted: false);
 
+    // Each problem of an x:ThemeType is reported once, where the § stands.
+    [Theory]
+    [InlineData("<§x:ThemeType Constants.a=\"1\" />", XscnCodes.MissingAttribute)]
+    [InlineData("<x:ThemeType §Name=\"\" Constants.a=\"1\" />", XscnCodes.MissingAttribute)]
+    [InlineData("<x:ThemeType Name=\"§A/B\" Constants.a=\"1\" />", XscnCodes.InvalidValue)]
+    [InlineData("<x:ThemeType Name=\"T\" §Foo.x=\"1\" />", XscnCodes.UnknownFormatAttribute)]
+    [InlineData("<x:ThemeType Name=\"T\" §Value=\"1\" />", XscnCodes.UnknownFormatAttribute)]
+    [InlineData("<x:ThemeType Name=\"T\" §Colors=\"1\" />", XscnCodes.UnknownFormatAttribute)]
+    [InlineData("<x:ThemeType Name=\"T\" §Colors.a.b=\"1, 1, 1, 1\" />", XscnCodes.UnknownFormatAttribute)]
+    [InlineData("<x:ThemeType Name=\"T\" §x:Key=\"K\" />", XscnCodes.UnknownFormatAttribute)]
+    [InlineData("<x:ThemeType Name=\"T\" Base=\"A\" §Base=\"B\" />", XscnCodes.DuplicateAttribute)]
+    [InlineData("<x:ThemeType Name=\"T\" Colors.x=\"§red\" />", XscnCodes.InvalidValue)]
+    [InlineData("<x:ThemeType Name=\"T\" Styles.x=\"§5\" />", XscnCodes.InvalidValue)]
+    [InlineData(
+        "<x:ThemeType Name=\"T\"><§x:ThemeType.Colors.x><StyleBoxFlat /></x:ThemeType.Colors.x></x:ThemeType>",
+        XscnCodes.InvalidPropertyElement
+    )]
+    [InlineData(
+        "<x:ThemeType Name=\"T\"><§x:ThemeType.Constants.x><StyleBoxFlat /></x:ThemeType.Constants.x></x:ThemeType>",
+        XscnCodes.InvalidPropertyElement
+    )]
+    [InlineData(
+        "<x:ThemeType Name=\"T\"><§x:ThemeType.FontSizes.x><StyleBoxFlat /></x:ThemeType.FontSizes.x></x:ThemeType>",
+        XscnCodes.InvalidPropertyElement
+    )]
+    [InlineData("<x:ThemeType Name=\"T\"><§x:ThemeType.Base><StyleBoxFlat /></x:ThemeType.Base></x:ThemeType>", XscnCodes.InvalidPropertyElement)]
+    [InlineData("<x:ThemeType Name=\"T\"><§x:ThemeType.Foo.x><StyleBoxFlat /></x:ThemeType.Foo.x></x:ThemeType>", XscnCodes.InvalidPropertyElement)]
+    [InlineData("<x:ThemeType Name=\"T\"><§x:ThemeType.Styles.x /></x:ThemeType>", XscnCodes.InvalidPropertyElement)]
+    [InlineData("<x:ThemeType Name=\"T\"><§Theme.Styles.x><StyleBoxFlat /></Theme.Styles.x></x:ThemeType>", XscnCodes.InvalidPropertyElement)]
+    [InlineData("<x:ThemeType Name=\"T\"><§Label Name=\"L\" /></x:ThemeType>", XscnCodes.MisplacedElement)]
+    [InlineData("<x:ThemeType Name=\"T\"><§x:Prop Name=\"a\" Value=\"1\" /></x:ThemeType>", XscnCodes.MisplacedElement)]
+    public void AThemeTypesProblemIsAnErrorAtItsPlace(string content, string code) => AssertThemeProblem(content, code, XscnSeverity.Error);
+
+    [Theory]
+    [InlineData("<§x:ThemeType Name=\"T\" />", XscnCodes.EmptyThemeType)]
+    [InlineData("<x:ThemeType Name=\"T\" §Sounds.click=\"res://c.ogg\" />", XscnCodes.ThemeKindNotInVersion)]
+    [InlineData(
+        "<x:ThemeType Name=\"T\"><§x:ThemeType.Sounds.a><AudioStreamWav /></x:ThemeType.Sounds.a></x:ThemeType>",
+        XscnCodes.ThemeKindNotInVersion
+    )]
+    [InlineData("<x:Resources><StyleBoxFlat x:Key=\"§A.B\" /></x:Resources>", XscnCodes.DottedKey)]
+    public void AThemesOddityIsAWarningAtItsPlace(string content, string code) => AssertThemeProblem(content, code, XscnSeverity.Warning);
+
+    [Fact]
+    public void AnEmptyThemeTypeIsKept()
+    {
+        (XscnParseResult result, _) = ParseResource($"<Theme {X}><x:ThemeType Name=\"T\" /></Theme>");
+
+        Assert.Equal("T", Assert.Single(Assert.IsType<XscnResource>(result.Document.Root).ThemeTypes).Name);
+    }
+
+    // An item an x:ThemeType holds is set nowhere else in the Theme: the second place is the error, and the first is kept.
+    [Theory]
+    [InlineData("<x:ThemeType Name=\"T\" Styles.a=\"{First}\"><§x:ThemeType.Styles.a><StyleBoxFlat /></x:ThemeType.Styles.a></x:ThemeType>", "First")]
+    [InlineData(
+        "<x:ThemeType Name=\"T\"><x:ThemeType.Styles.a><StyleBoxEmpty /></x:ThemeType.Styles.a>"
+            + "<§x:ThemeType.Styles.a><StyleBoxFlat /></x:ThemeType.Styles.a></x:ThemeType>",
+        "StyleBoxEmpty"
+    )]
+    [InlineData("<x:ThemeType Name=\"T\" Styles.a=\"{First}\" /><x:ThemeType Name=\"§T\" Styles.a=\"{Second}\" />", "First")]
+    [InlineData("<x:ThemeType Name=\"T\" Styles.a=\"{First}\" /><x:ThemeType Name=\"§T\" Base=\"Label\" />", "First")]
+    [InlineData("<x:ThemeType Name=\"T\" Styles.a=\"{First}\" /><x:Prop Name=\"§T/styles/a\" Value=\"{Second}\" />", "First")]
+    [InlineData("<x:Prop Name=\"T/styles/a\" Value=\"{First}\" /><x:ThemeType Name=\"T\" §Styles.a=\"{Second}\" />", "First")]
+    public void ARepeatedThemeItemIsAnErrorAtTheSecondPlace(string content, string kept)
+    {
+        XscnResource theme = AssertThemeProblem(content, XscnCodes.RepeatedThemeItem, XscnSeverity.Error);
+
+        XscnProperty item = Assert.Single(theme.Properties);
+        Assert.Equal(("T/styles/a", kept), (item.GodotName, ShortText(item.Value)));
+    }
+
+    // The Theme's own attributes and property elements can name a lowercase type's item too.
+    [Theory]
+    [InlineData("<Theme {0} my_type.base_type='&amp;\"A\"'><x:ThemeType Name=\"my_type\" §Base=\"B\" /></Theme>", "A")]
+    [InlineData(
+        "<Theme {0}><x:ThemeType Name=\"my_type\" Base=\"B\" /><§Theme.MyType.base_type><StyleBoxFlat /></Theme.MyType.base_type></Theme>",
+        "B"
+    )]
+    public void AnItemTheThemesOwnTagSetsIsRepeatedToo(string marked, string kept)
+    {
+        string text = marked.Replace("{0}", X, StringComparison.Ordinal);
+
+        (XscnParseResult result, List<(string, int, int)> positions) = ParseResource(text.Replace("§", "", StringComparison.Ordinal));
+
+        Assert.Equal([(XscnCodes.RepeatedThemeItem, 1, text.IndexOf('§') + 1)], positions);
+        Assert.Equal(kept, ShortText(Assert.Single(Assert.IsType<XscnResource>(result.Document.Root).Properties).Value));
+    }
+
+    // A key reference's key, an inline resource's class or a StringName's text.
+    private static string ShortText(XscnValue value) =>
+        value switch
+        {
+            XscnKeyRef key => key.Key,
+            XscnInline { Resource.Type: XscnClassType type } => type.Class.Name,
+            XscnScalar { Value: GodotStringName name } => name.Value,
+            _ => throw new ArgumentException($"No short text for {value}.", nameof(value)),
+        };
+
+    [Fact]
+    public void AFlatThemeItemSetTwiceIsKeptTwice()
+    {
+        const string Item = "<x:Prop Name=\"T/constants/a\" Value=\"1\" />";
+
+        (XscnParseResult result, List<(string, int, int)> positions) = ParseResource(
+            $"<Theme {X}><x:ThemeType Name=\"T\" Base=\"Label\" />{Item}{Item}</Theme>"
+        );
+
+        Assert.Empty(positions);
+        Assert.Equal(3, Assert.IsType<XscnResource>(result.Document.Root).Properties.Length);
+    }
+
+    [Theory]
+    [InlineData("<Control {0} Name=\"R\">\n<x:ThemeType Name=\"T\" Base=\"B\" />\n</Control>")]
+    [InlineData("<Gadget {0} Name=\"R\">\n<x:ThemeType Name=\"T\" Base=\"B\" />\n</Gadget>")]
+    [InlineData("<Control {0} Name=\"R\"><x:Resources>\n<x:ThemeType Name=\"T\" Base=\"B\" />\n</x:Resources></Control>")]
+    [InlineData("<Control {0} Name=\"R\"><Control.Theme><Gadget>\n<x:ThemeType Name=\"T\" Base=\"B\" />\n</Gadget></Control.Theme></Control>")]
+    [InlineData(
+        "<Control {0} Name=\"R\"><Control.Theme><StyleBoxFlat>\n<x:ThemeType Name=\"T\" Base=\"B\" />\n</StyleBoxFlat></Control.Theme></Control>"
+    )]
+    public void AThemeTypeOutsideAThemeIsMisplaced(string text)
+    {
+        (_, List<(string Code, int, int)> positions) = Parse(text.Replace("{0}", X, StringComparison.Ordinal));
+
+        Assert.Equal([(XscnCodes.MisplacedElement, 2, 2)], positions.Where(p => p.Code != XscnCodes.UnknownClass));
+    }
+
+    [Fact]
+    public void ADottedKeyStillResolves()
+    {
+        (XscnParseResult result, _) = Parse(
+            $"<Control {X} Name=\"R\" Theme=\"{{A.B}}\"><x:Resources><Theme x:Key=\"A.B\" /></x:Resources></Control>"
+        );
+
+        Assert.False(result.HasErrors);
+        Assert.Equal("A.B", Assert.Single(result.Document.Resources).Key);
+        Assert.Equal(new XscnKeyRef("A.B"), Assert.Single(Assert.IsType<XscnNode>(result.Document.Root).Properties).Value);
+    }
+
+    [Theory]
+    [InlineData("<x:ThemeType Name=\"T\" Foo.x=\"1\" />", XscnCodes.UnknownFormatAttribute, true)]
+    [InlineData("<x:ThemeType Name=\"T\" Value=\"1\" />", XscnCodes.UnknownFormatAttribute, false)]
+    [InlineData("<x:ThemeType Name=\"T\" x:Bogus=\"1\" />", XscnCodes.UnknownFormatAttribute, true)]
+    [InlineData(
+        "<x:ThemeType Name=\"T\"><x:ThemeType.Foo.x><StyleBoxFlat /></x:ThemeType.Foo.x></x:ThemeType>",
+        XscnCodes.InvalidPropertyElement,
+        true
+    )]
+    [InlineData(
+        "<x:ThemeType Name=\"T\"><x:ThemeType.Base><StyleBoxFlat /></x:ThemeType.Base></x:ThemeType>",
+        XscnCodes.InvalidPropertyElement,
+        false
+    )]
+    [InlineData(
+        "<x:ThemeType Name=\"T\"><x:ThemeType.Colors.x><StyleBoxFlat /></x:ThemeType.Colors.x></x:ThemeType>",
+        XscnCodes.InvalidPropertyElement,
+        false
+    )]
+    [InlineData(
+        "<x:ThemeType Name=\"T\"><x:ThemeType.Name><StyleBoxFlat /></x:ThemeType.Name></x:ThemeType>",
+        XscnCodes.InvalidPropertyElement,
+        false
+    )]
+    public void AThemeTypesUnknownNameHasANewerToolHint(string content, string code, bool hinted) =>
+        AssertNewerToolHint($"<Theme {X}>{content}</Theme>", XscnDocumentKind.Resource, code, hinted);
+
+    // The content, read inside a Theme with its § removed, gives the one diagnostic, where the § stood.
+    private static XscnResource AssertThemeProblem(string content, string code, XscnSeverity severity)
+    {
+        (XscnParseResult result, List<(string, int, int)> positions) = ParseResource(
+            $"<Theme {X}>\n{content.Replace("§", "", StringComparison.Ordinal)}\n</Theme>"
+        );
+
+        Assert.Equal([(code, 2, content.IndexOf('§') + 1)], positions);
+        Assert.Equal(severity, Assert.Single(result.Diagnostics).Severity);
+        return Assert.IsType<XscnResource>(result.Document.Root);
+    }
+
     private static void AssertNewerToolHint(string text, XscnDocumentKind kind, string code, bool hinted)
     {
         (XscnParseResult result, _) = ParseAs(text, kind, Real);
