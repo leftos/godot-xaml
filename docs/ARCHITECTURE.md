@@ -165,7 +165,7 @@ Each component gets an entry here in the commit that adds its project.
 
   It also retypes typed containers of a removed script (or typed by a `Resource()` path) to `Object`. `XscnPreviewScene` and `XscnPreviewBundled.Stilled` leave no connection and no animation that plays, in every scene and `_bundled`.
 
-  Nor do they leave a node that may be a RichTextLabel translating (`XscnPreviewScene.MayBeLabel`), since a translated text's `[img]` path loads a file. `XscnPreviewScene.WithoutMainTranslations` keeps the main translation domain off while the scene is built.
+  Nor do they leave a node that may be a RichTextLabel translating (`XscnPreviewScene.MayBeLabel`), since a translated text's `[img]` path loads a file, or `plural_format` on a node that may be a SpinBox (`XscnPreviewScene.KeepsTranslation`). `XscnPreviewScene.WithoutMainTranslations` keeps the main translation domain off while the scene is built.
 
   `XscnPreviewReach` names what would act on the editor around the picture (a resource registered under a project path, native popups, dialogs and menus, a window blocking input, a tray icon, sound, a node's opening of a file or a folder and the like) or keep processing (a node's own `process_mode`), which the strip drops or overrides; it also hides every StatusIndicator of the built tree (`DECISIONS.md`, "The preview server": Scripts).
 

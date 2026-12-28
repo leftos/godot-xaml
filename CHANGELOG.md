@@ -8,6 +8,7 @@
 
 ### Fixed
 
+- On Godot 4.8, a scripts-off preview no longer lets a SpinBox's plural format evaluate a translation's plural rule, which could run a script.
 - On macOS and Linux, `convert --project` no longer refuses a project whose scene is a link to a read-only file.
 
 ## 0.7.0 - 2026-12-23

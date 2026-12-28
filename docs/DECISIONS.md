@@ -494,6 +494,8 @@ A node that is an instance, or names no class, loses those properties too, keepi
 - The main translation domain is off while the scene is built, since a node outside the tree translates there (`XscnPreviewScene.WithoutMainTranslations`).
 - The preview viewport has a private, empty translation domain, with scripts on or off (`XscnPreviewServer.Begin`), so the shown scene does not inherit the editor's.
 
+**Plural formats.** Godot 4.8's SpinBox passes its `plural_format` to `tr_n` (`SpinBox::_get_text`, `scene/gui/spin_box.cpp`), which evaluates a translation's plural rule as an `Expression`, and an Expression can load a script. So the strip drops `plural_format` from every node that may be a SpinBox, one whose class another scene decides included (`XscnPreviewScene.KeepsTranslation`). Such a preview shows the singular text for every value, which is accepted.
+
 An accepted case: a TextMesh, being a resource, still has its text looked up in the project's translations when the editor's View > Preview Translation is on. Nothing is loaded from it.
 
 **Editor reach.** With scripts off, no property of a previewed document acts on the editor around the picture: the strip drops it or writes a safe value, in the text and in every `_bundled` (`XscnPreviewReach`).

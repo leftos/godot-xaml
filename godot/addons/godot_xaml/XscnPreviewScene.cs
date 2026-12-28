@@ -58,6 +58,9 @@ internal static class XscnPreviewScene
     // The base of the one class that turns a translated message into a load (see MayBeLabel).
     private const string LabelClass = "RichTextLabel";
 
+    // The one class whose plural_format Godot translates (see KeepsTranslation).
+    private const string SpinBoxClass = "SpinBox";
+
     // Node's auto_translate_mode property (scene/main/node.h, AutoTranslateMode) and its Disabled value.
     internal const string AutoTranslateProperty = "auto_translate_mode";
 
@@ -178,9 +181,10 @@ internal static class XscnPreviewScene
     /// Script class, no tag field the model does not hold, no connection, no animation that plays (<see cref="Playback"/>),
     /// and no translation a RichTextLabel could make: a node that may be a RichTextLabel is written
     /// <c>auto_translate_mode</c> Disabled first (<see cref="MayBeLabel"/>), and a node whose class another scene says
-    /// keeps only a Disabled mode (<see cref="KeepsTranslation"/>). A connection or an animation calls a method or writes a
-    /// property of the preview's nodes, and a translated message's [img] path loads a file. Each <c>_bundled</c> value is
-    /// stripped so too (<see cref="XscnPreviewBundled"/>), and a resource file's
+    /// keeps only a Disabled mode (<see cref="KeepsTranslation"/>), and no <c>plural_format</c> on a node that may be a
+    /// SpinBox. A connection or an animation calls a method or writes a property of the preview's nodes, and a translated
+    /// message's [img] path loads a file. Each <c>_bundled</c> value is stripped so too (<see cref="XscnPreviewBundled"/>),
+    /// and a resource file's
     /// <c>[resource]</c> properties as a sub-resource's are. A property that would act on the editor around the preview or
     /// keep a node processing, or move a built node, is dropped or overridden (<see cref="XscnPreviewReach"/>). A
     /// NodePath that leaves its own scene, or a String or StringName Godot turns into one, is emptied
@@ -347,22 +351,33 @@ internal static class XscnPreviewScene
     // translated message into a load (scene/gui/rich_text_label.cpp, append_text: an [img] path loads as the text parses).
     internal static bool MayBeLabel(string? type) => type is not null && XscnPreviewReferences.Inherits(type, LabelClass) != false;
 
-    // Whether a node's translation property, or a node_paths entry where value is null, stays as written. A node that may
-    // be a RichTextLabel gets auto_translate_mode Disabled written first instead, whatever instance, placeholder or base
-    // scene says (rich_text_label.cpp turns a translated message into a load, MayBeLabel). A typed node that cannot be a
-    // label keeps its own writes: Godot 4.8's SpinBox reads the mode for its number format (scene/gui/spin_box.cpp). A
-    // node whose class is another scene's to say (no type, an instance, a placeholder, or the first node of a _bundled
-    // whose base_scene key is present; packed_scene.cpp inherits only from a base scene of 0 or more) keeps
-    // auto_translate_mode only when it is already Disabled: any other value would turn translation on for a RichTextLabel
-    // that scene creates. auto_translate is Control's and Window's old bool for the mode (scene/gui/control.cpp,
-    // scene/main/window.cpp) and stays only on a typed non-label node.
-    internal static bool KeepsTranslation(string? type, bool instanced, string? name, GodotValue? value)
-    {
-        if (name is not ("auto_translate_mode" or "auto_translate"))
-        {
-            return true;
-        }
+    // Whether Godot may make a SpinBox of the node: its class is another scene's to say (no type, an instance or a
+    // placeholder), or the class is SpinBox, inherits it or is one nothing here knows (an old name Godot may map to it).
+    private static bool MayBeSpinBox(string? type, bool instanced) =>
+        type is null || instanced || XscnPreviewReferences.Inherits(type, SpinBoxClass) != false;
 
+    // Whether a property that reaches translation, or a node_paths entry where value is null, stays as written.
+    // plural_format never stays on a node that may be a SpinBox: SpinBox::_get_text passes it to tr_n in Godot 4.8, which
+    // evaluates a translation's plural rule as an Expression, and an Expression can load a script.
+    internal static bool KeepsTranslation(string? type, bool instanced, string? name, GodotValue? value) =>
+        name switch
+        {
+            "auto_translate_mode" or "auto_translate" => KeepsTranslateMode(type, instanced, name, value),
+            "plural_format" => !MayBeSpinBox(type, instanced),
+            _ => true,
+        };
+
+    // Whether a node's translation mode property stays. A node that may be a RichTextLabel gets auto_translate_mode
+    // Disabled written first instead, whatever instance, placeholder or base scene says (rich_text_label.cpp turns a
+    // translated message into a load, MayBeLabel). A typed node that cannot be a label keeps its own writes: Godot 4.8's
+    // SpinBox reads the mode for its number format (scene/gui/spin_box.cpp). A node whose class is another scene's to say
+    // (no type, an instance, a placeholder, or the first node of a _bundled whose base_scene key is present;
+    // packed_scene.cpp inherits only from a base scene of 0 or more) keeps auto_translate_mode only when it is already
+    // Disabled: any other value would turn translation on for a RichTextLabel that scene creates. auto_translate is
+    // Control's and Window's old bool for the mode (scene/gui/control.cpp, scene/main/window.cpp) and stays only on a
+    // typed non-label node.
+    private static bool KeepsTranslateMode(string? type, bool instanced, string name, GodotValue? value)
+    {
         if (MayBeLabel(type))
         {
             return false;
