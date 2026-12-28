@@ -595,7 +595,7 @@ internal static partial class XscnPreviewReferences
         string drawing = Encoding.Latin1.GetString(file.GetBuffer((long)(file.GetLength() - file.GetPosition())));
         return drawing.Contains("image", StringComparison.OrdinalIgnoreCase)
             ? $"{path} holds an SVG drawing with the word image, by which Godot could open a file it names"
-            : null;
+            : XscnPreviewStrings.DrawingCrash(path, drawing);
     }
 
     // How restrictive a kind is: any refusal, then a script, then a text file the preview copies, then a kept file.

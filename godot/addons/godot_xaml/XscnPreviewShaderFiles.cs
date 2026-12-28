@@ -31,7 +31,11 @@ internal sealed class XscnPreviewShaderFiles
     /// The paths its text could make Godot load, as the text has them, whatever its conditions and macros say.
     /// </param>
     /// <param name="Refusal">Why the file is refused, null when it is not.</param>
-    internal readonly record struct Contents(long? Length, ImmutableArray<string> Includes, string? Refusal);
+    internal readonly record struct Contents(long? Length, ImmutableArray<string> Includes, string? Refusal)
+    {
+        /// <summary>Its text, empty when it is refused or there is no such file.</summary>
+        internal string Text { get; init; } = "";
+    }
 
     /// <summary>A file's bytes, within the limits of the preview.</summary>
     /// <param name="Length">Their number, null when the file cannot be opened.</param>
@@ -82,7 +86,7 @@ internal sealed class XscnPreviewShaderFiles
 
     private static Contents ContentsOf(string text, long length, string named) =>
         GodotShaderIncludes.TryCandidates(text, out ImmutableArray<string> includes) && !includes.Any(XscnPreviewStrings.IsCostly)
-            ? new Contents(length, includes, Refusal: null)
+            ? new Contents(length, includes, Refusal: null) { Text = text }
             : new Contents(length, [], TooLongRefusal(named));
 
     /// <summary>

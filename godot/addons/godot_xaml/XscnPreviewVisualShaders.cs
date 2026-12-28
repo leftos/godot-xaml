@@ -36,6 +36,8 @@ internal static class XscnPreviewVisualShaders
     private const string NodesPrefix = "nodes/";
     private const string PreviewPrefix = "preview_params/";
     private const string MetadataPrefix = "metadata/";
+    private const string ModesPrefix = "modes/";
+    private const string StencilModesPrefix = "stencil_modes/";
     private const string Connections = "connections";
     private const string Node = "node";
     private const string Expression = "expression";
@@ -49,6 +51,10 @@ internal static class XscnPreviewVisualShaders
     private const string WrittenTwice = "a global expression with a port has its text written twice";
     private const string QuoteOutside = "a double quote stands outside a plain #include line";
     private const string NotAWholePath = "a group's #include must be a whole path";
+
+    // The numbers of a connection: the node and the port it leaves, then the node and the port it enters.
+    private const int ConnectionSize = 4;
+    private const int TargetOffset = 2;
 
     // The first Godot whose shaders add a node at a place below 2.
     private static readonly Version LowPlacesVersion = new(4, 8);
@@ -129,9 +135,52 @@ internal static class XscnPreviewVisualShaders
 
                 includes.AddRange(judged.Includes.Select(path => new Include(part.Section.Place, property.Name, path)));
             }
+
+            refusals.AddRange(RingRefusals(part));
         }
 
         return new Findings(refusals, includes);
+    }
+
+    // Why the connections of each function of the shader, or of the group, that lead back to a node refuse it: Godot writes a
+    // node's code by calling itself for every node wired to it (VisualShader::_write_node, visual_shader.cpp; ShaderGraph's,
+    // shader_graph.cpp), so a ring overflows the stack. Each write of a function's connections adds to those before it.
+    private static IEnumerable<string> RingRefusals(Part part) =>
+        part
+            .Section.Properties.Select(property => (property.Name, property.Value, Key: KeyOf(property.Name, part.HoldsShader, part.HoldsGroup)))
+            .Where(write => write.Key is { Name: Connections })
+            .GroupBy(write => write.Name, StringComparer.Ordinal)
+            .Where(writes => HasRing([.. writes.SelectMany(write => Wires(write.Value))]))
+            .Select(writes =>
+                $"{part.Section.Place} has a ring in {writes.Key}, which Godot follows without end; {XscnPreviewInstances.AllowScriptsHint}"
+            );
+
+    // The nodes each connection leads from and to. Godot ignores a value of any other size whole.
+    private static IEnumerable<(int From, int To)> Wires(GodotValue value) =>
+        value is GodotPackedInts { Items: var items } && items.Length % ConnectionSize == 0
+            ? Enumerable.Range(0, items.Length / ConnectionSize).Select(i => (items[i * ConnectionSize], items[(i * ConnectionSize) + TargetOffset]))
+            : [];
+
+    // Takes away each node nothing leads to, with its connections, until none is left or only rings and what they lead to are.
+    private static bool HasRing((int From, int To)[] wires)
+    {
+        ILookup<int, int> targets = wires.ToLookup(wire => wire.From, wire => wire.To);
+        var entering = wires.GroupBy(wire => wire.To).ToDictionary(same => same.Key, same => same.Count());
+        var free = new Queue<int>(targets.Select(node => node.Key).Where(node => !entering.ContainsKey(node)));
+        int taken = 0;
+        while (free.TryDequeue(out int node))
+        {
+            foreach (int target in targets[node])
+            {
+                taken++;
+                if (--entering[target] == 0)
+                {
+                    free.Enqueue(target);
+                }
+            }
+        }
+
+        return taken < wires.Length;
     }
 
     // A section the rule covers. A class neither Godot nor the metadata knows may be any of them.
@@ -325,13 +374,24 @@ internal static class XscnPreviewVisualShaders
             name == Expression
                 ? JudgedExpression(property.Value, UseOf(part, key, held.Globals))
                 : new Judged(ValueRefusal(name, property.Value), []);
-        return judged.Refusal is { } what
-            ? judged with
-            {
-                Refusal = $"value in {property.Name} that a visual shader would join into code the preview cannot check: {what}",
-            }
-            : judged;
+        return judged with
+        {
+            Refusal = judged.Refusal is { } what
+                ? $"value in {property.Name} that a visual shader would join into code the preview cannot check: {what}"
+                : NumberRefusal(property.Name, name, property.Value),
+        };
     }
+
+    // Why a value that holds numbers is refused; null when it is not. Godot turns another value into the numbers of
+    // connections. It tests a mode only against the end of its list (VisualShader::_update_shader, visual_shader.cpp), after
+    // it cut the number to 32 bits, so a negative one reads before the list and crashes it.
+    private static string? NumberRefusal(string property, string key, GodotValue value) =>
+        key == Connections && value is not GodotPackedInts ? $"value in {property} that is not a packed int array"
+        : IsMode(property) && value is not GodotInt { Value: >= 0 and <= int.MaxValue } ? $"value in {property} that Godot reads outside its list"
+        : null;
+
+    private static bool IsMode(string property) =>
+        property.StartsWith(ModesPrefix, StringComparison.Ordinal) || property.StartsWith(StencilModesPrefix, StringComparison.Ordinal);
 
     private static bool IsPlainPropertyName(string name) =>
         !name.StartsWith(NodesPrefix, StringComparison.Ordinal) && name.Split('/').All(GodotVisualShaderStrings.IsName);

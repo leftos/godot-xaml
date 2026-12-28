@@ -417,6 +417,10 @@ public partial class Checks : Node
             ("C344", ANetworkPathIsToldByItsText),
             ("C345", APreviewRefusesAPathThatClimbsToAShare),
             ("C350", APreviewKeepsNoPluralFormatOnASpinBox),
+            // With scripts off, a document that Godot would hang or crash on is refused where its text shows it.
+            ("C355", APreviewRefusesARingInAVisualShader),
+            ("C356", APreviewRefusesAModeOrADrawingThatCrashesGodot),
+            ("C357", APreviewRefusesARunawayMacro),
             // The scene format only the 4.8 betas read is refused; a 4.8 marker on a file without it refuses nothing.
             ("C159", AFileInTheBetaSceneFormatIsRefused),
             ("C161", AFourEightMarkedFileWithoutTheConstructsLoadsInAnOlderGodot),

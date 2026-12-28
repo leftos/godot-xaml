@@ -417,6 +417,16 @@ With scripts off the preview also refuses a string of a `VisualShader`, a `Visua
 
 A property Godot does not write there, a node's `size`, ports or `expression` without its `node` set first to a sub-resource that has them included, gives `<location>: <place> has a property <name>, which Godot does not write in a visual shader; turn on godot_xaml/preview_server/allow_scripts to preview it`. The files a global expression includes are judged like any other include.
 
+With scripts off the preview also refuses what Godot would hang or crash on and the text shows, in the text and in every scene and text resource it references. Each message ends `; turn on godot_xaml/preview_server/allow_scripts to preview it`:
+
+- `<location>: <place> has a ring in <property>, which Godot follows without end`: the connections of one function of a visual shader, or of a group, lead back to a node, a node wired to itself included.
+- `<location>: <place> has a value in <property> that is not a packed int array`: a `connections` value of a visual shader or a group.
+- `<location>: <place> has a value in <property> that Godot reads outside its list`: a `modes/` or `stencil_modes/` value of a visual shader that is not a whole number from 0 to 2147483647.
+- `<location>: <place> has a drawing that holds the text src, on which Godot <version> can crash`, before Godot 4.8 only: a `DPITexture`'s `_source`. An `.image` file holding such an SVG drawing is refused too, as `<path> has a drawing that holds …`.
+- `<location>: <place> has a macro that grows past what the preview checks`, or `<file> has a macro that grows past what the preview checks` for a shader file: expanding it, as Godot does, passes the preview's limits. A file is judged with everything it includes, and a document's strings count as one text.
+
+These do not cover every hostile file. One can still hang or crash the editor, for example by hiding a doubling macro behind a second body of the same name.
+
 An ext_resource, instance placeholder or `Resource()` path too long to check gives `<location> names a path too long to check; turn on godot_xaml/preview_server/allow_scripts to preview it`. A `uid://` path there that Godot reads no id in gives `<location> names a path Godot reads differently from this tool, which the preview cannot check`.
 
 A sub-resource id holding `/`, `\` or `:` gives `<location> holds a sub-resource with the id "<id>", which Godot reads as part of a path`. The messages here that do not say how to lift the refusal themselves end `; turn on godot_xaml/preview_server/allow_scripts to preview it`. Remove the name or value, or allow scripts for the preview.

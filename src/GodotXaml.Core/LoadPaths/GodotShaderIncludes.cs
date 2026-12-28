@@ -59,6 +59,26 @@ public static class GodotShaderIncludes
         return true;
     }
 
+    /// <summary>The code as the preprocessor reads it, its comments taken out and the newlines in them kept.</summary>
+    /// <param name="code">The shader code.</param>
+    /// <returns>The code without comments.</returns>
+    internal static string WithoutComments(string code)
+    {
+        // The comment marks are single units, so UTF-16 units give the same text as code points.
+        int[] stripped = CommentRemover.Strip([.. code.Select(c => (int)c)]);
+        return string.Create(
+            stripped.Length,
+            stripped,
+            (text, units) =>
+            {
+                for (int i = 0; i < text.Length; i++)
+                {
+                    text[i] = (char)units[i];
+                }
+            }
+        );
+    }
+
     // Godot's strings hold one char32_t per character from the start: a surrogate pair is one code point, and a lone
     // surrogate counts as the one unit it is and is kept as it is.
     private static int[] ToCodePoints(string text)

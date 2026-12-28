@@ -46,6 +46,9 @@ internal static partial class XscnPreviewStrings
 
         private readonly NamedResources namedResources;
 
+        /// <summary>The shader texts met so far. Their macros are judged once every document of the preview is.</summary>
+        internal XscnPreviewMacros Macros { get; } = new();
+
         // The referenced files whose work is in the total.
         private readonly HashSet<string> kept = new(StringComparer.Ordinal);
 
@@ -237,6 +240,7 @@ internal static partial class XscnPreviewStrings
                 }
 
                 includes.Add(ask.Path);
+                Macros.AddInclude(asker, ask.Path);
                 if (IsKnownSafe(ask.Path))
                 {
                     walk.Nested = Math.Max(walk.Nested, known[ask.Path].Nested);
@@ -247,6 +251,7 @@ internal static partial class XscnPreviewStrings
                 }
             }
 
+            Macros.Add(asker, named, contents.Text);
             walk.Files[asker].Add(new WalkedFile(named, length, includes));
             return null;
         }

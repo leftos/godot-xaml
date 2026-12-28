@@ -22,6 +22,9 @@ internal static partial class XscnPreviewStrings
 {
     private const string FontFileClass = "FontFile";
 
+    // The first Godot whose SVG reader takes any text.
+    private static readonly Version SafeDrawingVersion = new(4, 8);
+
     // Each property that opens a file, the class that has it, and why a value of it, at a place, is refused.
     private static readonly ImmutableArray<(string Property, string BaseClass, Func<string, TscnProperty, string?> Judge)> Openers =
     [
@@ -80,7 +83,20 @@ internal static partial class XscnPreviewStrings
         : TextOf(property.Value)?.Contains("image", StringComparison.OrdinalIgnoreCase) == true
             ? $"{place} has a drawing in {property.Name} that holds the word image, by which Godot could open a file it names; "
                 + XscnPreviewInstances.AllowScriptsHint
+        : TextOf(property.Value) is { } text && DrawingCrash(place, text) is { } crash ? $"{crash}; {XscnPreviewInstances.AllowScriptsHint}"
         : null;
+
+    /// <summary>
+    /// Why Godot can crash as it reads an SVG drawing. Before 4.8 its reader looks for "src" in every style, and with no ';'
+    /// after it reads through a null pointer (xmlParseW3CAttribute, thirdparty/thorvg/src/loaders/svg/tvgXmlParser.cpp).
+    /// </summary>
+    /// <param name="place">How the message names what holds the drawing.</param>
+    /// <param name="drawing">The drawing's text.</param>
+    /// <returns>The reason, without the hint, or null when it cannot.</returns>
+    internal static string? DrawingCrash(string place, string drawing) =>
+        Version.Parse(XscnMetadata.EngineMinor()) < SafeDrawingVersion && drawing.Contains("src", StringComparison.Ordinal)
+            ? $"{place} has a drawing that holds the text src, on which Godot {XscnMetadata.EngineMinor()} can crash"
+            : null;
 
     private static string? FontRefusal(string place, TscnProperty property) =>
         property.Value switch

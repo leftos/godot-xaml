@@ -62,6 +62,9 @@ What godot-xaml does not do, or does differently from a `.tscn`.
   So is a font kept inside the document that has SVG glyphs or is WOFF or WOFF2, and a Godot 3 font that names its file by `font_path`. So are a few rare `.remap` and `.import` sidecar arrangements. Allowing scripts previews these.
 
   A FileDialog shows its default folder, and a MultiplayerSpawner's list of spawnable scenes is left out, with nothing refused.
+- **With scripts off a hostile file can still hang or crash the editor.** The preview promises only that no project code runs, and it does not render in a separate Godot process. It refuses, with [`GXC0121`](../format/diagnostics.md#gxc0121-instance-not-stripped), the hangs and crashes that are simple to spot in the text.
+
+  Those are a ring in a visual shader's connections, a shader mode that is negative or otherwise not a whole number Godot can take, a shader macro that grows too long and, before Godot 4.8, a drawing whose text holds `src`. An honest file with such a drawing or a macro past the limits is refused as well. Allowing scripts previews these.
 - **With scripts off the live preview refuses files on a network share.** A scene, a resource or a `.remap` or `.import` file in your project that names a file on a network share or a pipe is refused with [`GXC0121`](../format/diagnostics.md#gxc0121-instance-not-stripped), a script included, without contacting the share. On Linux and macOS, an absolute path outside the addon's temp folder counts as one.
 
   Also refused is a `.image` file holding an SVG drawing with the word `image` anywhere or too large to check, or an image in a format other than png, jpg, jpeg, webp, tga, bmp, hdr, exr and svg. Allowing scripts previews these.

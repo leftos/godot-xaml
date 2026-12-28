@@ -72,7 +72,20 @@ internal sealed class XscnPreviewInstances : IDisposable
             Failed(path, LoaderClassRefusal(className));
         }
 
-        return loaderClasses.Count > 0 ? document : Judged(document, resPath);
+        if (loaderClasses.Count > 0)
+        {
+            return document;
+        }
+
+        TscnDocument stripped = Judged(document, resPath);
+
+        // Only now is every text of the preview known, and with it which defines meet.
+        if (textVerdicts.Macros.Refusal() is { } refusal)
+        {
+            Failed(refusal.Path, refusal.Message);
+        }
+
+        return stripped;
     }
 
     // Why a project's loader class leaves nothing to preview.

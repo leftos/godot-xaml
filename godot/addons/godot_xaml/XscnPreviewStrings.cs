@@ -51,13 +51,19 @@ internal static partial class XscnPreviewStrings
     internal static IEnumerable<string> Refusals(TscnDocument document, string location, Verdicts verdicts)
     {
         Section[] sections = [.. Sections(document)];
+        Held[] texts = [.. sections.SelectMany(HeldTexts), .. NodeNames(document)];
+        foreach (Held held in texts)
+        {
+            verdicts.Macros.Add(location, $"{location}: {held.Place}", held.Text);
+        }
+
         var judge = new Judge(location, verdicts);
         XscnPreviewVisualShaders.Findings visualShaders = XscnPreviewVisualShaders.Of(sections);
         IEnumerable<string> ofTexts = sections
             .SelectMany(JoinedRefusals)
             .Concat(sections.SelectMany(OpenedRefusals))
             .Concat(visualShaders.Refusals)
-            .Concat(sections.SelectMany(HeldTexts).Concat(NodeNames(document)).SelectMany(judge.Refusals))
+            .Concat(texts.SelectMany(judge.Refusals))
             .Concat(visualShaders.Includes.SelectMany(judge.IncludeRefusals))
             .Distinct(StringComparer.Ordinal)
             .Select(refusal => $"{location}: {refusal}");
@@ -360,6 +366,11 @@ internal static partial class XscnPreviewStrings
                 if (ask.Refusal is null && !verdicts.TryCount(ask.Path))
                 {
                     return TextVerdict.PastLimit;
+                }
+
+                if (form == IncludeForm)
+                {
+                    verdicts.Macros.AddInclude(location, ask.Path);
                 }
 
                 Verdict verdict = ask.Refusal is { } refusal ? new Verdict(refusal, Cost: 0) : verdicts.Of(ask.Path);

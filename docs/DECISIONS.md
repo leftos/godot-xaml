@@ -608,7 +608,23 @@ Orchestrator decisions, open to the owner:
 - The cost of a shader file is its bytes, plus 4,096, plus twice the costs of the files it includes. One past 67,108,864, or a preview whose loads pass it together, is refused. A file an ext_resource or a `Resource()` value names counts once, since Godot caches it; a text counts each place that holds it.
 - These limits bound the judge and the reloading of an include graph.
 
-The owner's ruling on what a scripts-off preview promises: only that no project code runs. It will also refuse the hangs and crashes that are simple to spot in the text (a ring in a visual shader's connections, a negative blend mode, runaway macros), which is not built yet (GXAML-346). Other hostile files can still hang or crash the editor.
+**Hangs and crashes.** The owner's ruling on what a scripts-off preview promises: only that no project code runs. It also refuses the hangs and crashes that are simple to spot in the text: a ring in a visual shader's connections, a negative blend mode, runaway macros. Other hostile files can still hang or crash the editor, and no separate Godot process contains them.
+
+Each refusal is GXC0121 in the document and each stripped copy, and ends with the hint to turn on `allow_scripts`, which lifts it. The Godot facts are read from source:
+
+- Godot writes a visual shader's code by calling itself for each node wired to a node (`VisualShader::_write_node`, and `ShaderGraph`'s in 4.8), so a ring overflows the stack. A ring in the connections of one function of a `VisualShader`, or of a group, is refused, a node wired to itself included, and so is a `connections` value that is not a packed int array.
+- `VisualShader::_update_shader` tests a mode only against the end of its option list, after the value is cut to 32 bits, so a negative one reads before the list. A `modes/*` or `stencil_modes/*` value that is not a whole number from 0 to 2147483647 is refused.
+- Before 4.8, Godot's SVG reader can read through a null pointer on a style that holds `src` (`xmlParseW3CAttribute`, `thirdparty/thorvg/src/loaders/svg/tvgXmlParser.cpp`). There a drawing whose text holds `src` anywhere is refused, a `DPITexture`'s `_source` and an `.image` file alike.
+- Godot expands a line's macros in up to 51 passes with no bound on the line's length (`ShaderPreprocessor::expand_macros`), so a macro that writes its argument twice can double the line at each step. The core's `GodotShaderMacros` ports that expansion and runs it with limits.
+
+  It refuses a line that grows by more than 65,536 characters, or a preview whose expansion has copied and searched more than 16,000,000. It runs only when some define can multiply: one that writes a parameter twice, takes more than one, or holds `##`.
+
+  `XscnPreviewMacros` collects the texts: a file is judged with everything it includes, since they share their defines, and a document's strings count as one text.
+
+Orchestrator decisions, open to the owner:
+
+- Conditions and `#undef` are not read, so a define in a branch Godot skips counts too. Defines of one name are judged as one: with the same parameters every body is joined, with others only the body that repeats its parameters most is kept.
+- Accepted limits: a hostile file can still hide a doubling macro behind a second body of the same name, and a visual shader and a group kept in another file are judged apart.
 
 **Text resources a string names.** A `.tres` or `.xres` that a text, a shader file or another named resource names is loaded from the disk as it is, with no stripped copy. It previews when that load can do no harm, and is refused with GXC0121 in every other case (`XscnPreviewStrings.NamedResources`, in `XscnPreviewNamedResources.cs`).
 
@@ -704,7 +720,7 @@ The order of classification for a file is: a network or pipe path; the extension
 
 Godot's `.image` loader reads `GDIM` and a format name, and gives the rest to the image loader of that name, in any letter case (`core/io/image_resource_format.cpp`). The SVG one opens the file an `image` element names (Files a property opens, above).
 
-So a bitmap format (png, jpg, jpeg, webp, tga, bmp, hdr, exr) is kept; an SVG drawing is refused when it holds `image` in any letter case or the file is longer than 16,777,216 bytes; and any other format, or a name the file is too short to hold, is refused. A file that does not start with `GDIM` loads nothing and stays kept (orchestrator decisions, open to the owner).
+So a bitmap format (png, jpg, jpeg, webp, tga, bmp, hdr, exr) is kept; an SVG drawing is refused when it holds `image` in any letter case, when before 4.8 it holds `src` (Hangs and crashes, above), or when the file is longer than 16,777,216 bytes; and any other format, or a name the file is too short to hold, is refused. A file that does not start with `GDIM` loads nothing and stays kept (orchestrator decisions, open to the owner).
 
 The content head is the first bytes: `RSRC` or `RSCC` magic means a binary resource whatever the extension, and a text file whose first tag is `[gd_scene` is a text scene even in a `.tres`. "Is it a Script, a PackedScene or a GDExtension" asks ClassDB first, then the bundled metadata; a type neither knows is refused.
 
