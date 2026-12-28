@@ -7,7 +7,8 @@ Runs the addon's editor checks in a windowed Godot 4.7 or 4.8 editor.
 Recreates <repo>/.tmp/editor-checks, copies godot/ (without the headless checks in checks/ and compare.ps1's copies), src/
 and metadata/ into its run/ folder, overlays the editor_checks plugin and the fixtures of tools/editor-checks, and enables
 the plugin in the copy, so the tracked files stay untouched and nothing
-needs restoring. It then builds the copy as a full rebuild (--no-incremental), imports it headless twice, and starts the
+needs restoring. It then builds the copy as a full rebuild (--no-incremental), waits, printing a WAIT line, until no other
+harness run on the machine has Godot (a turn it holds to its end), imports the copy headless twice, and starts the
 editor twice with the plugin's user arguments: once with --xscn-editor-checks=run, and once with
 --xscn-editor-checks=reopen, for the check that needs a fresh editor.
 
@@ -240,24 +241,33 @@ Copy-Tree (Join-Path $sources 'addons/editor_checks') (Join-Path $runProject 'ad
 Copy-Tree (Join-Path $sources 'fixtures') (Join-Path $runProject 'fixtures') @() @()
 Set-RunProjectSettings (Join-Path $runProject 'project.godot')
 
-# The first scan of a fresh project runs before the C# global classes register, so .xscn and .xres files get no uid
-# (docs/DECISIONS.md, "The addon registers from C#, as global classes"); the second scan has the classes.
-$prepared = (Invoke-EngineBuild -Godot $godot -Csproj (Join-Path $runProject 'GodotXaml.Addon.csproj')) -and
-    (Invoke-GodotStep -Godot $godot -Name import -Arguments @('--headless', '--path', $runProject, '--import')) -and
-    (Invoke-GodotStep -Godot $godot -Name reimport -Arguments @('--headless', '--path', $runProject, '--import'))
+$built = Invoke-EngineBuild -Godot $godot -Csproj (Join-Path $runProject 'GodotXaml.Addon.csproj')
+try {
+    if ($built) {
+        Enter-HarnessTurn
+    }
 
-$editorsPassed = $false
-if ($prepared) {
-    $ran = Invoke-Editor 'run'
-    $reopened = Invoke-Editor 'reopen'
-    $editorsPassed = $ran -and $reopened
+    # The first scan of a fresh project runs before the C# global classes register, so .xscn and .xres files get no uid
+    # (docs/DECISIONS.md, "The addon registers from C#, as global classes"); the second scan has the classes.
+    $prepared = $built -and
+        (Invoke-GodotStep -Godot $godot -Name import -Arguments @('--headless', '--path', $runProject, '--import')) -and
+        (Invoke-GodotStep -Godot $godot -Name reimport -Arguments @('--headless', '--path', $runProject, '--import'))
+
+    $editorsPassed = $false
+    if ($prepared) {
+        $ran = Invoke-Editor 'run'
+        $reopened = Invoke-Editor 'reopen'
+        $editorsPassed = $ran -and $reopened
+    }
+
+    $lines = if (Test-Path -LiteralPath $resultsFile) { @(Get-Content -LiteralPath $resultsFile) } else { @() }
+    [Console]::Out.WriteLine('--- results.txt')
+    $lines | ForEach-Object { [Console]::Out.WriteLine($_) }
+    $passes = @($lines | Where-Object { $_ -match '^CHECK \S+ PASS$' }).Count
+    $fails = @($lines | Where-Object { $_ -match '^CHECK \S+ FAIL' }).Count
+    $allPassed = $editorsPassed -and $fails -eq 0 -and $passes -eq $expectedChecks
+    [Console]::Out.WriteLine("EDITOR-CHECKS passed $passes, failed $fails, expected $expectedChecks")
+    exit $(if ($allPassed) { 0 } else { 1 })
+} finally {
+    Exit-HarnessTurn
 }
-
-$lines = if (Test-Path -LiteralPath $resultsFile) { @(Get-Content -LiteralPath $resultsFile) } else { @() }
-[Console]::Out.WriteLine('--- results.txt')
-$lines | ForEach-Object { [Console]::Out.WriteLine($_) }
-$passes = @($lines | Where-Object { $_ -match '^CHECK \S+ PASS$' }).Count
-$fails = @($lines | Where-Object { $_ -match '^CHECK \S+ FAIL' }).Count
-$allPassed = $editorsPassed -and $fails -eq 0 -and $passes -eq $expectedChecks
-[Console]::Out.WriteLine("EDITOR-CHECKS passed $passes, failed $fails, expected $expectedChecks")
-exit $(if ($allPassed) { 0 } else { 1 })

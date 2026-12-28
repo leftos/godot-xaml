@@ -28,7 +28,8 @@ Harness.psm1 directly: its line judgement against a table of engine error lines 
 its restore of a project's csproj after an editor run (an import, an export flag or the editor flag) rewrote it and
 left a backup, including a run that failed after the rewrite, and its rerun of a Godot start that died in its own
 Windows start-up before printing anything, with the table for Test-GodotStartupCrash, and its build of a csproj with
-the engine's own Godot.NET.Sdk against a stub dotnet. Each case gets its own temp root
+the engine's own Godot.NET.Sdk against a stub dotnet, and the turn that lets one harness run at a time have the machine,
+held, waited for and freed by child processes. Each case gets its own temp root
 and runs its script on a copy of the
 tree that script reads (godot/, tests/fixtures/ and the two tools/ projects, with the Godot cache and build output left
 out), then asserts the run left the repo's own godot/cases/, fixture scripts and .tmp/export/ exactly as they were. The
@@ -582,6 +583,8 @@ function Test-LinesReachTheOutputWhileGodotRuns {
         $psi.Environment['PATH'] = $stubs + [System.IO.Path]::PathSeparator + $env:PATH
         $psi.Environment['GX_TEST_RELEASE'] = $release
         $psi.Environment['GX_TEST_HOLD_SECONDS'] = [string]($HangGuardSeconds * 2)
+        # A stub run must not wait for a real harness run's turn.
+        $psi.Environment['GX_HARNESS_LOCK_DIR'] = $root
 
         $process = [System.Diagnostics.Process]::Start($psi)
         $stderr = $process.StandardError.ReadToEndAsync()
@@ -687,6 +690,8 @@ exit 0
         $psi.UseShellExecute = $false
         $psi.Environment['GODOT_PATH'] = Join-Path $stubs 'godot.cmd'
         $psi.Environment['GODOT_BIN'] = ''
+        # A stub run must not wait for a real harness run's turn.
+        $psi.Environment['GX_HARNESS_LOCK_DIR'] = $root
         $psi.Environment['PATH'] = $stubs + [System.IO.Path]::PathSeparator + $env:PATH
         $process = [System.Diagnostics.Process]::Start($psi)
         $stdout = $process.StandardOutput.ReadToEndAsync()
@@ -1199,6 +1204,102 @@ __LATER__
     return (Write-CaseResult -Case 'StartupCrashIsRerunOnce' -Failures $failures)
 }
 
+# The child of the one-run-at-a-time case: it takes the harness turn, says HOLDING, keeps the turn until the release file
+# appears, lets go twice and says RELEASED. The hold's bound is past the test's hang guard, so only the test ends it.
+$turnHolderScript = @'
+param([string] $Module, [string] $Release, [int] $HoldSeconds)
+$ErrorActionPreference = 'Stop'
+Import-Module $Module -Force
+Enter-HarnessTurn
+[Console]::Out.WriteLine('HOLDING')
+$deadline = [DateTime]::UtcNow.AddSeconds($HoldSeconds)
+while (-not (Test-Path -LiteralPath $Release) -and [DateTime]::UtcNow -lt $deadline) { Start-Sleep -Milliseconds 100 }
+Exit-HarnessTurn
+Exit-HarnessTurn
+[Console]::Out.WriteLine('RELEASED')
+'@
+
+# Starts a child that asks for the harness turn, with its lock in the case's root; <name>.release there lets it go.
+function Start-TurnHolder {
+    param([Parameter(Mandatory)][string] $Root, [Parameter(Mandatory)][string] $Name)
+    $psi = [System.Diagnostics.ProcessStartInfo]::new('pwsh')
+    $arguments = @('-NoProfile', '-File', (Join-Path $Root 'holder.ps1'), (Join-Path $repo 'godot/Harness.psm1'),
+        (Join-Path $Root "$Name.release"), "$($HangGuardSeconds * 2)")
+    foreach ($argument in $arguments) { $psi.ArgumentList.Add($argument) }
+    $psi.Environment['GX_HARNESS_LOCK_DIR'] = $Root
+    $psi.RedirectStandardOutput = $true
+    return [System.Diagnostics.Process]::Start($psi)
+}
+
+# Waits for a holder to print the line and returns the lines it printed up to it; adds a failure and returns $null when
+# it ends, or the hang guard passes, without printing it.
+function Read-TurnLine {
+    param(
+        [Parameter(Mandatory)] $Process,
+        [Parameter(Mandatory)][string] $Line,
+        [Parameter(Mandatory)][AllowEmptyCollection()] $Failures
+    )
+    $wait = Wait-GodotLine -Process $Process -FirstLine $Line -GuardSeconds $HangGuardSeconds
+    if (-not $wait.Seen) {
+        $Failures.Add("a turn holder never printed '$Line': $($wait.Detail)")
+        return $null
+    }
+    return , @($wait.Printed)
+}
+
+# Starts one holder, then a second once the first says it holds the turn, and adds a failure unless the second waits and
+# says so until the first lets go, or with -Kill is killed, and holds the turn after that.
+function Add-TurnHandOverFailures {
+    param(
+        [Parameter(Mandatory)][string] $Root,
+        [Parameter(Mandatory)][string] $Name,
+        [Parameter(Mandatory)][AllowEmptyCollection()] $Holders,
+        [Parameter(Mandatory)][AllowEmptyCollection()] $Failures,
+        [switch] $Kill
+    )
+    $waitLine = 'WAIT another godot-xaml harness run has this machine'
+    $first = Start-TurnHolder -Root $Root -Name "$Name-first"
+    $Holders.Add($first)
+    if ($null -eq (Read-TurnLine -Process $first -Line 'HOLDING' -Failures $Failures)) { return }
+    $second = Start-TurnHolder -Root $Root -Name "$Name-second"
+    $Holders.Add($second)
+    $waiting = Read-TurnLine -Process $second -Line $waitLine -Failures $Failures
+    if ($null -eq $waiting) { return }
+    if ($waiting -ccontains 'HOLDING') { $Failures.Add("${Name}: the second run held the turn while the first had it") }
+    if ($Kill) {
+        $first.Kill($true)
+    } else {
+        New-Item -ItemType File -Force (Join-Path $Root "$Name-first.release") | Out-Null
+        $null = Read-TurnLine -Process $first -Line 'RELEASED' -Failures $Failures
+    }
+    $held = Read-TurnLine -Process $second -Line 'HOLDING' -Failures $Failures
+    if ($null -ne $held -and $held -ccontains $waitLine) { $Failures.Add("${Name}: the second run printed its WAIT line twice") }
+    New-Item -ItemType File -Force (Join-Path $Root "$Name-second.release") | Out-Null
+    $null = Read-TurnLine -Process $second -Line 'RELEASED' -Failures $Failures
+}
+
+# Checks that one harness run has the machine at a time: a second one says it waits and gets the turn when the first
+# lets go, and a holder that is killed frees the turn with its process.
+function Test-OneHarnessRunAtATime {
+    $failures = [System.Collections.Generic.List[string]]::new()
+    $holders = [System.Collections.Generic.List[System.Diagnostics.Process]]::new()
+    $root = Join-Path ([IO.Path]::GetTempPath()) "gx-test-turn-$([guid]::NewGuid().ToString('N'))"
+    try {
+        New-Item -ItemType Directory -Force -Path $root | Out-Null
+        Set-Content -LiteralPath (Join-Path $root 'holder.ps1') -Value $turnHolderScript
+        Add-TurnHandOverFailures -Root $root -Name released -Holders $holders -Failures $failures
+        Add-TurnHandOverFailures -Root $root -Name killed -Holders $holders -Failures $failures -Kill
+    } finally {
+        foreach ($holder in $holders) {
+            if (-not $holder.HasExited) { $holder.Kill($true) }
+            $holder.WaitForExit()
+            $holder.Dispose()
+        }
+        Remove-TempRoot -Path $root
+    }
+    return (Write-CaseResult -Case 'OneHarnessRunAtATime' -Failures $failures)
+}
+
 $checksTail = @'
 $ids = 2..__EXPECTED_CHECKS__ | ForEach-Object { "C$_" }
 foreach ($id in $ids) { [Console]::Out.WriteLine("CHECK $id PASS") }
@@ -1369,5 +1470,6 @@ $results = @(
     (Test-ImportRestoresTheCsproj)
     (Test-EngineBuildMatchesTheSdk)
     (Test-StartupCrashIsRerunOnce)
+    (Test-OneHarnessRunAtATime)
 )
 exit $(if ($results -contains $false) { 1 } else { 0 })

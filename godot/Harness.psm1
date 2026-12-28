@@ -29,7 +29,10 @@ exited 0. The bytes wait in <csproj>.engine-build while the build runs, so a run
 next build; checks.ps1, compare.ps1, export.ps1 and editor-checks.ps1 build the addon through it, and
 test-compare-project.ps1 takes its generated project's SDK from Get-EngineSdkVersion.
 Get-EngineErrorKind names the line kinds that fail a run (ERROR, SCRIPT-ERROR, SHADER-ERROR, FATAL), which
-Invoke-GodotStreaming and editor-checks.ps1 share. A run that starts a Godot editor (an import, an export flag, -e or
+Invoke-GodotStreaming and editor-checks.ps1 share. Enter-HarnessTurn and Exit-HarnessTurn let one harness run at a
+time on a machine and user have Godot, which checks.ps1, compare.ps1, export.ps1, editor-checks.ps1 and
+compare-project.ps1's dump hold from after their build to their end.
+A run that starts a Godot editor (an import, an export flag, -e or
 --editor) leaves the project folder as it found it: the editor's C# tools rewrite the project's csproj Sdk to the
 engine's own and keep the old file in the .old family, so Invoke-GodotStreaming writes each csproj and backup back and
 deletes only the backups the run created. A run a gate timeout or stall kill stops skips that restore, so a csproj it
@@ -47,6 +50,64 @@ $PSNativeCommandUseErrorActionPreference = $false
 # Godot 4.7 and 4.8 on Windows can die with 0xC06D007F (-1066598273) in the engine's own start-up: the OS_Windows
 # constructor hooks dinput8's GetProcAddress import before it stores the original address, before any project code runs.
 $StartupCrashExitCode = -1066598273
+
+# The open lock file while this run has the harness turn, else $null.
+$HarnessTurn = $null
+
+# The turn's lock file, making its folder when missing. DoNotVerify gives the local application data path even before
+# the folder exists; an account with no such path at all uses the temp folder.
+function Get-HarnessLockPath {
+    $folder = $env:GX_HARNESS_LOCK_DIR
+    if (-not $folder) {
+        $data = [Environment]::GetFolderPath('LocalApplicationData', 'DoNotVerify')
+        if (-not $data) {
+            $data = [IO.Path]::GetTempPath()
+        }
+        $folder = Join-Path $data 'godot-xaml'
+    }
+    $null = [IO.Directory]::CreateDirectory($folder)
+    return Join-Path $folder 'harness.lock'
+}
+
+# Waits until no other harness run on this machine, under this user, has the turn, and takes it. Runs from any worktree
+# share the addon's temp folder, Godot's user:// folder and the preview server's discovery folder, so one Godot run at a
+# time uses them. The turn is a lock file opened with no sharing, so a killed run frees it with its process. It sits in
+# the user's local application data, which no TEMP setting moves, or in $env:GX_HARNESS_LOCK_DIR. A taken turn is named
+# once, then once a minute so a stall watch sees output. There is no time limit here: the gate's ceiling is the limit.
+function Enter-HarnessTurn {
+    if ($null -ne $script:HarnessTurn) {
+        return
+    }
+    $path = Get-HarnessLockPath
+    $sincePrinted = $null
+    while ($true) {
+        try {
+            $script:HarnessTurn = [IO.File]::Open($path, 'OpenOrCreate', 'ReadWrite', 'None')
+            return
+        } catch [IO.IOException] {
+            # A taken lock is a plain IOException; a bad path and the like are subclasses and are not waited on.
+            if ($_.Exception.GetBaseException().GetType() -ne [IO.IOException]) {
+                throw
+            }
+        }
+        if ($null -eq $sincePrinted) {
+            [Console]::Out.WriteLine('WAIT another godot-xaml harness run has this machine')
+            $sincePrinted = [Diagnostics.Stopwatch]::StartNew()
+        } elseif ($sincePrinted.Elapsed.TotalSeconds -ge 60) {
+            [Console]::Out.WriteLine('WAIT still waiting')
+            $sincePrinted.Restart()
+        }
+        Start-Sleep -Seconds 1
+    }
+}
+
+# Gives the harness turn up; a call without the turn does nothing.
+function Exit-HarnessTurn {
+    if ($null -ne $script:HarnessTurn) {
+        $script:HarnessTurn.Dispose()
+        $script:HarnessTurn = $null
+    }
+}
 
 # Runs one step, printing its name, its output and its exit status; returns whether it exited 0.
 function Invoke-Step {
@@ -336,4 +397,4 @@ function Get-EngineErrorKind {
 }
 
 Export-ModuleMember -Function Get-EngineSdkVersion, Invoke-EngineBuild, Invoke-Step, Invoke-GodotStreaming, Invoke-GodotStep,
-    Invoke-GodotScript, Get-EngineErrorKind, Test-GodotStartupCrash, Write-GodotStartupCrash
+    Invoke-GodotScript, Get-EngineErrorKind, Test-GodotStartupCrash, Write-GodotStartupCrash, Enter-HarnessTurn, Exit-HarnessTurn

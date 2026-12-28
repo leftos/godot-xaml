@@ -5,7 +5,8 @@ Runs the addon's headless checks in Godot 4.7 or 4.8.
 
 .DESCRIPTION
 Builds the godot/ project as a full rebuild (--no-incremental), imports it headless (which registers the addon's global
-classes), then imports it again, then runs res://checks/Checks.tscn headless. The scene prints CHECK <id> PASS or CHECK
+classes), then imports it again, then runs res://checks/Checks.tscn headless. After the build it waits, printing a WAIT line, until
+no other harness run on the machine has Godot, and holds that turn to its end. The scene prints CHECK <id> PASS or CHECK
 <id> FAIL <detail> per check and DONE <passed>/<total>.
 
 The scene's lines are printed as Godot writes them, so the gate's stall watchdog sees the checks progress. The
@@ -41,26 +42,31 @@ if (-not $built) {
     exit 1
 }
 
-$imported = Invoke-GodotStep -Godot $godot -Name import -Arguments @('--headless', '--path', $project, '--import')
-if (-not $imported) {
-    exit 1
+Enter-HarnessTurn
+try {
+    $imported = Invoke-GodotStep -Godot $godot -Name import -Arguments @('--headless', '--path', $project, '--import')
+    if (-not $imported) {
+        exit 1
+    }
+
+    # The first scan of a fresh project runs before the C# global classes register, so .xscn and .xres files get no uid
+    # (docs/DECISIONS.md, "The addon registers from C#, as global classes"); the second scan has the classes.
+    $reimported = Invoke-GodotStep -Godot $godot -Name reimport -Arguments @('--headless', '--path', $project, '--import')
+    if (-not $reimported) {
+        exit 1
+    }
+
+    $run = Invoke-GodotStreaming -Godot $godot -Name checks -Arguments @(
+        '--headless', '--path', $project, '--scene', 'res://checks/Checks.tscn')
+    $lines = $run.Lines
+    $checksExit = $run.Exit
+
+    $passes = @($lines | Where-Object { $_ -match '^CHECK \S+ PASS$' }).Count
+    $fails = @($lines | Where-Object { $_ -match '^CHECK \S+ FAIL' }).Count
+    $done = @($lines | Where-Object { $_ -eq "DONE $expectedChecks/$expectedChecks" }).Count
+    $allPassed = $checksExit -eq 0 -and -not $run.Fatal -and $fails -eq 0 -and $passes -eq $expectedChecks -and $done -eq 1
+    [Console]::Out.WriteLine("CHECKS passed $passes, failed $fails, expected $expectedChecks")
+    exit $(if ($allPassed) { 0 } else { 1 })
+} finally {
+    Exit-HarnessTurn
 }
-
-# The first scan of a fresh project runs before the C# global classes register, so .xscn and .xres files get no uid
-# (docs/DECISIONS.md, "The addon registers from C#, as global classes"); the second scan has the classes.
-$reimported = Invoke-GodotStep -Godot $godot -Name reimport -Arguments @('--headless', '--path', $project, '--import')
-if (-not $reimported) {
-    exit 1
-}
-
-$run = Invoke-GodotStreaming -Godot $godot -Name checks -Arguments @(
-    '--headless', '--path', $project, '--scene', 'res://checks/Checks.tscn')
-$lines = $run.Lines
-$checksExit = $run.Exit
-
-$passes = @($lines | Where-Object { $_ -match '^CHECK \S+ PASS$' }).Count
-$fails = @($lines | Where-Object { $_ -match '^CHECK \S+ FAIL' }).Count
-$done = @($lines | Where-Object { $_ -eq "DONE $expectedChecks/$expectedChecks" }).Count
-$allPassed = $checksExit -eq 0 -and -not $run.Fatal -and $fails -eq 0 -and $passes -eq $expectedChecks -and $done -eq 1
-[Console]::Out.WriteLine("CHECKS passed $passes, failed $fails, expected $expectedChecks")
-exit $(if ($allPassed) { 0 } else { 1 })

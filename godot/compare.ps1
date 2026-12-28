@@ -17,7 +17,8 @@ tests/fixtures/tscn48 folder. It prints COMPARE set 4.7, or COMPARE set 4.7+4.8 
 copies the scripts the fixtures name (holder.gd, quoted.gd and tagged.gd from tools/scene-fixtures/, replacing the
 previous copies) into godot/, where the fixtures' res:// paths point. Then builds the godot/ project as a full rebuild
 (--no-incremental), imports it headless (which registers the addon's loader), then imports it again, and runs
-res://compare/Compare.tscn headless. The expected pair count is the number of source files it copies (the .tscn and
+res://compare/Compare.tscn headless. After the build it waits, printing a WAIT line, until no other harness run on the
+machine has Godot, and holds that turn to its end. The expected pair count is the number of source files it copies (the .tscn and
 .tres files in tests/fixtures/scenes, the .tscn files in tests/fixtures/stored and, under 4.8, the 4.8 set's sources),
 passed to the scene as --expected-pairs=<n>. The scene prints COMPARE <name> PASS or COMPARE <name> FAIL <detail> per
 fixture and DONE <passed>/<total>; each side's dump is left in godot/cases/<name>.tscn.dump and <name>.xscn.dump, or
@@ -155,27 +156,32 @@ if (-not $built) {
     exit 1
 }
 
-$imported = Invoke-GodotStep -Godot $godot -Name import -Arguments @('--headless', '--path', $project, '--import')
-if (-not $imported) {
-    exit 1
+Enter-HarnessTurn
+try {
+    $imported = Invoke-GodotStep -Godot $godot -Name import -Arguments @('--headless', '--path', $project, '--import')
+    if (-not $imported) {
+        exit 1
+    }
+
+    # The first scan of a fresh project runs before the C# global classes register, so .xscn and .xres files get no uid
+    # (docs/DECISIONS.md, "The addon registers from C#, as global classes"); the second scan has the classes.
+    $reimported = Invoke-GodotStep -Godot $godot -Name reimport -Arguments @('--headless', '--path', $project, '--import')
+    if (-not $reimported) {
+        exit 1
+    }
+
+    $run = Invoke-GodotStreaming -Godot $godot -Name compare -Arguments @(
+        '--headless', '--path', $project, '--scene', 'res://compare/Compare.tscn',
+        '--', "--expected-pairs=$expectedFixtures")
+    $lines = $run.Lines
+    $compareExit = $run.Exit
+
+    $passes = @($lines | Where-Object { $_ -match '^COMPARE \S+ PASS$' }).Count
+    $fails = @($lines | Where-Object { $_ -match '^COMPARE \S+ FAIL' }).Count
+    $done = @($lines | Where-Object { $_ -eq "DONE $expectedFixtures/$expectedFixtures" }).Count
+    $allPassed = $compareExit -eq 0 -and -not $run.Fatal -and $fails -eq 0 -and $passes -eq $expectedFixtures -and $done -eq 1
+    [Console]::Out.WriteLine("COMPARE passed $passes, failed $fails, expected $expectedFixtures")
+    exit $(if ($allPassed) { 0 } else { 1 })
+} finally {
+    Exit-HarnessTurn
 }
-
-# The first scan of a fresh project runs before the C# global classes register, so .xscn and .xres files get no uid
-# (docs/DECISIONS.md, "The addon registers from C#, as global classes"); the second scan has the classes.
-$reimported = Invoke-GodotStep -Godot $godot -Name reimport -Arguments @('--headless', '--path', $project, '--import')
-if (-not $reimported) {
-    exit 1
-}
-
-$run = Invoke-GodotStreaming -Godot $godot -Name compare -Arguments @(
-    '--headless', '--path', $project, '--scene', 'res://compare/Compare.tscn',
-    '--', "--expected-pairs=$expectedFixtures")
-$lines = $run.Lines
-$compareExit = $run.Exit
-
-$passes = @($lines | Where-Object { $_ -match '^COMPARE \S+ PASS$' }).Count
-$fails = @($lines | Where-Object { $_ -match '^COMPARE \S+ FAIL' }).Count
-$done = @($lines | Where-Object { $_ -eq "DONE $expectedFixtures/$expectedFixtures" }).Count
-$allPassed = $compareExit -eq 0 -and -not $run.Fatal -and $fails -eq 0 -and $passes -eq $expectedFixtures -and $done -eq 1
-[Console]::Out.WriteLine("COMPARE passed $passes, failed $fails, expected $expectedFixtures")
-exit $(if ($allPassed) { 0 } else { 1 })

@@ -6,7 +6,8 @@ Exports the godot/ project headless and checks that its .xscn and .xres ship as 
 .DESCRIPTION
 Builds the godot/ project as a full rebuild (--no-incremental), imports it headless (which registers the addon's global
 classes and enables its editor plugin), then imports it again, then exports each pack preset of godot/export_presets.cfg
-to .tmp/export/ and checks it:
+to .tmp/export/ and checks it. After the build it waits, printing a WAIT line, until no other harness run on the machine
+has Godot, and holds that turn to its end:
 
   EXPORT all           "Windows Desktop" (all resources): no godot-xaml error. Then PROBE P1..P8 on its pack.
   EXPORT selected      "Windows Selected" (selected scenes, no include filter): the loader-drop error naming the
@@ -228,43 +229,48 @@ if (-not $built) {
     exit 1
 }
 
-$imported = Invoke-GodotStep -Godot $godot -Name import -Arguments @('--headless', '--path', $project, '--import')
-if (-not $imported) {
-    exit 1
-}
+Enter-HarnessTurn
+try {
+    $imported = Invoke-GodotStep -Godot $godot -Name import -Arguments @('--headless', '--path', $project, '--import')
+    if (-not $imported) {
+        exit 1
+    }
 
-# The first scan of a fresh project runs before the C# global classes register, so .xscn and .xres files get no uid
-# (docs/DECISIONS.md, "The addon registers from C#, as global classes"); the second scan has the classes.
-$reimported = Invoke-GodotStep -Godot $godot -Name reimport -Arguments @('--headless', '--path', $project, '--import')
-if (-not $reimported) {
-    exit 1
-}
+    # The first scan of a fresh project runs before the C# global classes register, so .xscn and .xres files get no uid
+    # (docs/DECISIONS.md, "The addon registers from C#, as global classes"); the second scan has the classes.
+    $reimported = Invoke-GodotStep -Godot $godot -Name reimport -Arguments @('--headless', '--path', $project, '--import')
+    if (-not $reimported) {
+        exit 1
+    }
 
-New-Item -ItemType Directory -Force -Path $exportDir | Out-Null
+    New-Item -ItemType Directory -Force -Path $exportDir | Out-Null
 
-if ($Templated) {
-    $game = Invoke-TemplatedExport
-    Test-CleanExport $game
-    Test-Game $game @('P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9')
+    if ($Templated) {
+        $game = Invoke-TemplatedExport
+        Test-CleanExport $game
+        Test-Game $game @('P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9')
+        exit (Complete-Run)
+    }
+
+    $all = Invoke-Export 'all' 'Windows Desktop'
+    Test-CleanExport $all
+    Test-Probe $all 'main' @('P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8')
+
+    Test-FailedExport (Invoke-Export 'selected' 'Windows Selected') @($dropError, $includeAdvice)
+    Test-FailedExport (Invoke-Export 'exclude' 'Windows Exclude') @($dropError, $excludeAdvice, 'XresFormatLoader.cs')
+    Test-CleanExport (Invoke-Export 'resources' 'Windows Resources')
+
+    $broken = Invoke-Export 'broken' 'Windows Broken'
+    Test-FailedExport $broken @("$pluginError res://checks/broken.xscn:", "$pluginError res://checks/cases/notxml.xres:") @($dropError)
+    Test-Probe $broken 'broken' @('B1', 'B2')
+
+    $dependencies = Invoke-Export 'dependencies' 'Windows Dependencies'
+    Test-CleanExport $dependencies
+    Test-Probe $dependencies 'dependencies' @('D1', 'D2')
+
+    Test-FailedExport (Invoke-Export 'customized' 'Windows Customized') @($dropError, $includeAdvice)
+
     exit (Complete-Run)
+} finally {
+    Exit-HarnessTurn
 }
-
-$all = Invoke-Export 'all' 'Windows Desktop'
-Test-CleanExport $all
-Test-Probe $all 'main' @('P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8')
-
-Test-FailedExport (Invoke-Export 'selected' 'Windows Selected') @($dropError, $includeAdvice)
-Test-FailedExport (Invoke-Export 'exclude' 'Windows Exclude') @($dropError, $excludeAdvice, 'XresFormatLoader.cs')
-Test-CleanExport (Invoke-Export 'resources' 'Windows Resources')
-
-$broken = Invoke-Export 'broken' 'Windows Broken'
-Test-FailedExport $broken @("$pluginError res://checks/broken.xscn:", "$pluginError res://checks/cases/notxml.xres:") @($dropError)
-Test-Probe $broken 'broken' @('B1', 'B2')
-
-$dependencies = Invoke-Export 'dependencies' 'Windows Dependencies'
-Test-CleanExport $dependencies
-Test-Probe $dependencies 'dependencies' @('D1', 'D2')
-
-Test-FailedExport (Invoke-Export 'customized' 'Windows Customized') @($dropError, $includeAdvice)
-
-exit (Complete-Run)

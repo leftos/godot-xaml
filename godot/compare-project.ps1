@@ -11,7 +11,8 @@ Compare.tscn naming res://zz_godot_xaml_compare/Compare.cs is written beside it.
 nothing, when <Project>/project.godot is missing, when zz_godot_xaml_compare/ is already there (a previous run's
 leftover to look at), when the project holds more than one *.csproj, when -Out is the project or a folder holding it,
 or when -Out holds anything but *.dump files, folders of them and a stage.status (so -Out . or -Out $HOME is never
-emptied). Then it builds the project's one *.csproj in Debug (a project without one skips the build), imports the
+emptied). Then it builds the project's one *.csproj in Debug (a project without one skips the build), waits, printing
+a WAIT line, until no other harness run on the machine has Godot (a turn it holds to its end), imports the
 project headless twice, and runs the compare scene headless with --dump-tree=<Out>: every .tscn, .xscn, .tres and .xres
 under res:// (but res://addons, dot folders, folders holding a .gdignore or their own project.godot, bin and obj beside
 a .csproj, links and the compare folder) is dumped to <Out>/<relative path without extension>.scene.dump or
@@ -198,6 +199,7 @@ function Invoke-DumpSteps {
     } else {
         [Console]::Out.WriteLine('STEP build skipped (no csproj)')
     }
+    Enter-HarnessTurn
     # The first scan of a fresh project runs before the C# global classes register, so .xscn and .xres files get no uid
     # (docs/DECISIONS.md, "The addon registers from C#, as global classes"); the second scan has the classes.
     foreach ($step in 'import', 'reimport') {
@@ -260,6 +262,7 @@ try {
     Install-CompareScene
     $passed = Invoke-DumpSteps
 } finally {
+    Exit-HarnessTurn
     # The compare folder, with any .uid Godot wrote beside its files, never outlives the run.
     if (Test-Path -LiteralPath $install) {
         Remove-Item -LiteralPath $install -Recurse -Force
