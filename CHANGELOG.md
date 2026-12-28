@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- An `x:` name godot-xaml does not know now says that a newer godot-xaml may have written the file.
+
 ### Fixed
 
 - On macOS and Linux, `convert --project` no longer refuses a project whose scene is a link to a read-only file.

@@ -43,9 +43,13 @@ Error. `The document has no root element.` The file is empty, or holds only comm
 
 Error. `<x:Name> is not an element of the format.` The format's elements are `x:Uids` (and `x:Uid` in it), `x:Resources`, `x:Instance`, `x:Override`, `x:Connect` and `x:Prop`. Check the spelling.
 
+A name the format does not have at all also gets a hint, since a newer godot-xaml may have written the file: `If a newer godot-xaml wrote this file, read it with that version; a repo that pins one runs it as dotnet godot-xaml.` An element that is only in the wrong place, such as `x:Uid` outside `x:Uids`, gets no hint.
+
 ### GX0102 Unknown x: attribute
 
 Error. `<tag> takes no attribute x:Name.` The attribute is not one the format defines, or this element cannot carry it, such as `x:Key` outside `x:Resources`, or an attribute on `x:Uids` or `x:Resources`. The `x:` attributes are listed in [the format reference](README.md#x-attributes-on-a-node).
+
+A name no element takes also gets the hint of `GX0101` about a newer godot-xaml. A known name in the wrong place does not.
 
 ### GX0103 Undeclared prefix
 

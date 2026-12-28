@@ -818,6 +818,38 @@ public sealed class XscnParserErrorTests
         Assert.Empty(positions);
     }
 
+    [Theory]
+    [InlineData(XscnDocumentKind.Scene, "<Control xmlns:x=\"" + Format + "\" Name=\"Root\"><Label Name=\"A\" x:Bogus=\"1\" /></Control>")]
+    [InlineData(XscnDocumentKind.Resource, "<Theme xmlns:x=\"" + Format + "\" x:Bogus=\"1\" />")]
+    [InlineData(XscnDocumentKind.Scene, "<Control xmlns:f=\"" + Format + "\" Name=\"Root\" f:Bogus=\"1\" />")]
+    public void AnUnknownFormatAttributeMayComeFromANewerTool(XscnDocumentKind kind, string text) =>
+        AssertNewerToolHint(text, kind, XscnCodes.UnknownFormatAttribute, hinted: true);
+
+    [Fact]
+    public void AnUnknownFormatElementMayComeFromANewerTool() =>
+        AssertNewerToolHint(
+            $"<Control {X} Name=\"Root\"><x:Bogus /></Control>",
+            XscnDocumentKind.Scene,
+            XscnCodes.UnknownFormatElement,
+            hinted: true
+        );
+
+    [Theory]
+    [InlineData("<Label Name=\"A\" x:Godot=\"4.7\" />", XscnCodes.UnknownFormatAttribute)]
+    [InlineData("<Label Name=\"A\" x:Key=\"K\" />", XscnCodes.UnknownFormatAttribute)]
+    [InlineData("<x:Uid Path=\"res://a.png\" Value=\"uid://a\" />", XscnCodes.UnknownFormatElement)]
+    public void AKnownFormatNameInTheWrongPlaceHasNoNewerToolHint(string content, string code) =>
+        AssertNewerToolHint($"<Control {X} Name=\"Root\">{content}</Control>", XscnDocumentKind.Scene, code, hinted: false);
+
+    private static void AssertNewerToolHint(string text, XscnDocumentKind kind, string code, bool hinted)
+    {
+        (XscnParseResult result, _) = ParseAs(text, kind, Real);
+
+        XscnDiagnostic diagnostic = Assert.Single(result.Diagnostics);
+        Assert.Equal(code, diagnostic.Code);
+        Assert.Equal(hinted, diagnostic.Message.EndsWith(" " + XscnFormatVocabulary.NewerToolHint, StringComparison.Ordinal));
+    }
+
     private static GodotMetadata MetadataOf(string version) => version == "4.8" ? Metadata48.Version48 : Real;
 
     private static (XscnParseResult Result, List<(string Code, int Line, int Column)> Positions) Parse(string text) => Parse(text, Real);

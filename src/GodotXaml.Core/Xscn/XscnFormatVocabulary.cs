@@ -72,6 +72,10 @@ public static class XscnFormatVocabulary
     /// </summary>
     internal const string Godot = "Godot";
 
+    /// <summary>The sentence a diagnostic about an unknown format name ends with, since a newer version may have added the name.</summary>
+    internal const string NewerToolHint =
+        "If a newer godot-xaml wrote this file, read it with that version; a repo that pins one runs it as dotnet godot-xaml.";
+
     private static readonly string[] RootAttributeNames = ["x:" + Godot];
 
     private static readonly string[] ElementNames = ["Uids", "Uid", "Resources", "Instance", "Override", "Connect", "Prop"];
@@ -120,6 +124,11 @@ public static class XscnFormatVocabulary
                 nameof(elementKind)
             );
     }
+
+    /// <summary>Whether any element takes this format attribute, so an element that refuses it has it in the wrong place.</summary>
+    /// <param name="name">The attribute's name, as written with the conventional <c>x</c> prefix, such as <c>x:Key</c>.</param>
+    internal static bool IsKnownAttribute(string name) =>
+        RootAttributeNames.Contains(name) || AttributesByKind.Values.Any(names => names.Contains(name));
 
     private static System.Collections.ObjectModel.ReadOnlyCollection<string> NodeKind(string kind) =>
         Array.AsReadOnly<string>([

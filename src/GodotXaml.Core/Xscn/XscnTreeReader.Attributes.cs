@@ -234,9 +234,15 @@ internal sealed partial class XscnTreeReader
         }
         else
         {
-            Report(XscnCodes.UnknownFormatAttribute, $"<{FullName(element)}> takes no attribute {name}.", attribute.Span);
+            string formatName = attribute.Prefix.Length == 0 ? attribute.LocalName : "x:" + attribute.LocalName;
+            string message = $"<{FullName(element)}> takes no attribute {name}.";
+            bool known = XscnFormatVocabulary.IsKnownAttribute(formatName);
+            Report(XscnCodes.UnknownFormatAttribute, WithNewerToolHint(message, known), attribute.Span);
         }
     }
+
+    private static string WithNewerToolHint(string message, bool knownName) =>
+        knownName ? message : message + " " + XscnFormatVocabulary.NewerToolHint;
 
     private GodotSignalInfo? SignalAttribute(GodotClassInfo cls, string name) => XscnSignalNames.SignalAttribute(metadata, cls, name);
 

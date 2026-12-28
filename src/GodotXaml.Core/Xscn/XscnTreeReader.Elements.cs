@@ -267,7 +267,9 @@ internal sealed partial class XscnTreeReader
         }
         else
         {
-            Report(XscnCodes.UnknownFormatElement, $"<{FullName(element)}> is not an element of the format.", NameSpan(element));
+            string message = $"<{FullName(element)}> is not an element of the format.";
+            bool known = XscnFormatVocabulary.Elements.Contains(LocalName(element));
+            Report(XscnCodes.UnknownFormatElement, WithNewerToolHint(message, known), NameSpan(element));
         }
     }
 
