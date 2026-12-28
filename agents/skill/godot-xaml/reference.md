@@ -17,6 +17,23 @@ The language server (diagnostics, formatting, hover, completions, matching-tag h
 | `<x:Uids><x:Uid Path="res://…" Value="uid://…" /></x:Uids>` | First child of the root | Uids of referenced files, maintained by the tools |
 | `<x:Prop Name="godot/name" Value="value text" />` | Child of a node or resource | A property that cannot be an attribute |
 | `<Owner.Property><Class … /></Owner.Property>` | Child of `Owner` | A sub-resource used once, inline |
+| `<x:ThemeType Name="…" Base="…">` | Child of a `Theme` | The items of one theme type |
+
+## Theme types
+
+A `Theme` holds its items in one `x:ThemeType` per type: `Name`, `Base`, then items as `Colors`, `Constants`, `FontSizes`, `Fonts`, `Icons`, `Styles` or `Sounds` (Godot 4.8), a dot and the item's name. A resource one item uses is written in place as a property element:
+
+```xml xres
+<Theme xmlns:x="https://github.com/leftos/godot-xaml/format/1">
+  <x:ThemeType Name="Card" Base="Button" Colors.font_color="1, 1, 1, 1" Constants.h_separation="4">
+    <x:ThemeType.Styles.normal>
+      <StyleBoxFlat BgColor="0, 0, 0, 1" />
+    </x:ThemeType.Styles.normal>
+  </x:ThemeType>
+</Theme>
+```
+
+An item the element cannot say (a value of another type, a name with a dot, a comment before it) is an `x:Prop` with its Godot name (`Card/constants/h_separation`). Set each item once. godot-xaml 0.7.0 and older cannot read `x:ThemeType`. The rules are in [the format reference](../../../docs/format/README.md#theme-types-xthemetype).
 
 ## `x:` attributes on a node
 
@@ -80,6 +97,10 @@ A line break inside a value is `&#10;`.
 | GX0112 | Bad property element | Name it `<ParentTag.Property>` and give it one resource |
 | GX0122 | The 4.8 betas' scene format: `x:Scene`, or nodes inside a `PackedScene`; reported once per file | Delete `x:Scene`; move the nodes into their own `.xscn` and refer to it with `Resource("res://…")` |
 | GX0124 | A capitalised name that is no property of the class, on an element with no script (warning) | Fix the name, or set `Script` if a script declares it |
+| GX0125 | A theme type with two elements, or an item set twice | Merge them, or remove one value |
+| GX0126 | An `x:ThemeType` with only a `Name` (warning) | Give it an item or a `Base`, or remove it |
+| GX0127 | A `Sounds` item before Godot 4.8 (warning) | Remove it, or use 4.8 |
+| GX0128 | An `x:Key` holding a dot (warning) | Rename it, and each `{Key}` |
 | GXC0102 | `{Key}` names no `x:Resources` entry; shown on a Godot load, not by `check` | Add the entry or fix the key |
 | GXP0006 | A path a script builds was not rewritten | Edit the script by hand |
 | GXT0006 | `upgrade`: a file's `x:Godot` marker names neither `--from`'s version nor `--to`'s | Fix or drop `--from` |

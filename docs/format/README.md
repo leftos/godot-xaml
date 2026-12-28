@@ -128,6 +128,8 @@ Each theme-override family has one fixed type, so its values are compact text:
 - icons are `Texture2D`;
 - styles are `StyleBox`.
 
+A `Theme`'s items are slash-named too, and are written grouped by type ([Theme types](#theme-types-xthemetype)).
+
 `metadata/…` and `shader_parameter/…` have no fixed type, so their values are Godot value text (`Metadata.table='{"a": 1}'`). A key that is not a legal XML name is written with [`x:Prop`](#xprop).
 
 ## Names: from Godot to C#
@@ -170,7 +172,7 @@ A sub-resource used by one property is written inline as a property element. The
 </Control>
 ```
 
-Inside an instance the owner is the instance's tag (`<c:Modal.Theme>`), and inside an override it is `x:Override` (`<x:Override.Theme>`). A resource element holds its properties as attributes and its own sub-resources as property elements, in the same way.
+Inside an instance the owner is the instance's tag (`<c:Modal.Theme>`), and inside an override it is `x:Override` (`<x:Override.Theme>`). A resource element holds its properties as attributes and its own sub-resources as property elements, in the same way. A `Theme`'s items go in place inside their [`x:ThemeType`](#theme-types-xthemetype).
 
 ### Shared: the `x:Resources` table
 
@@ -178,7 +180,7 @@ A sub-resource goes in the root's `<x:Resources>` table, under an `x:Key`, when 
 
 - several properties use it;
 - Godot value text refers to it, as inside an array or a dictionary;
-- the property that uses it has no attribute name.
+- no property element can hold it, as on a property with no attribute name.
 
 Inlining a shared resource twice would make Godot load two separate objects. An attribute refers to an entry as `{Key}`, and Godot value text as `SubResource("Key")`:
 
@@ -202,12 +204,12 @@ Inlining a shared resource twice would make Godot load two separate objects. An 
 The table rules:
 
 - There is one table, on the root only (`GX0115` for a second; `GX0111` elsewhere). It holds only resource elements.
-- Every entry has a non-empty `x:Key` (`GX0108`), unique in the table (`GX0116`). A key is at least one character, with no whitespace, braces, `:`, `,` or `"`.
+- Every entry has a non-empty `x:Key` (`GX0108`), unique in the table (`GX0116`). A key is at least one character, with no whitespace, braces, `:`, `,` or `"`. A key holding a dot resolves, with a warning ([`GX0128`](diagnostics.md#gx0128-dotted-key)).
 - `x:Key` appears nowhere else (`GX0102`).
 
 Entries may refer to each other by key.
 
-A conversion names a new key after its type (`StyleBoxFlat1`, `CanvasItemMaterial1`). A save from the editor keeps every existing key, so references and diffs stay stable.
+A conversion names a new key after the resource's `resource_name` when that is an XML name with no dot that no other entry took, else after its type (`StyleBoxFlat1`, `CanvasItemMaterial1`). A save from the editor keeps every existing key of an entry that stays in the table, a dotted one included, so references and diffs stay stable.
 
 `{x:Null}` sets a resource property to null.
 
@@ -215,18 +217,56 @@ A `PackedScene` resource keeps its scene in `_Bundled`, as value text, and holds
 
 ### Theme types: `x:ThemeType`
 
-Inside a `Theme`, an `<x:ThemeType>` holds the items of one theme type. `Name` is the type and `Base` its base type. Each item is an attribute named by its kind (`Colors`, `Constants`, `FontSizes`, `Fonts`, `Icons`, `Styles` or `Sounds`), a dot and the item's name. A resource can also be written in place, as a property element:
+A `Theme`'s items are slash-named properties in Godot, `type/kind/item` and `type/base_type`. Inside a `Theme`, an `<x:ThemeType>` holds the items of one theme type. `Name` is the type and `Base` its base type:
 
 ```xml xres
-<Theme xmlns:x="https://github.com/leftos/godot-xaml/format/1">
-  <x:ThemeType Name="Lead" Base="Label" Colors.font_color="0.5, 0.25, 0, 1" FontSizes.font_size="20" />
-  <x:ThemeType Name="Card" Base="Button">
+<Theme xmlns:x="https://github.com/leftos/godot-xaml/format/1" DefaultFontSize="16">
+  <x:Resources>
+    <StyleBoxFlat x:Key="Panel" BgColor="0.25, 0.25, 0.25, 1" />
+  </x:Resources>
+  <x:ThemeType Name="Card" Base="Button" Styles.disabled="{Panel}" Styles.focus="{x:Null}">
     <x:ThemeType.Styles.normal>
       <StyleBoxFlat BgColor="0, 0, 0, 1" />
     </x:ThemeType.Styles.normal>
   </x:ThemeType>
+  <x:ThemeType Name="Lead" Base="Label" Colors.font_color="0.5, 0.25, 0, 1" Styles.normal="{Panel}" />
+  <x:Prop Name="Lead/constants/line_spacing" Value="1.5" />
 </Theme>
 ```
+
+Each item is an attribute named by its kind, a dot and the item's name:
+
+| Kind | Godot's | Value |
+|---|---|---|
+| `Colors` | `type/colors/item` | A color, as four numbers |
+| `Constants` | `type/constants/item` | An integer |
+| `FontSizes` | `type/font_sizes/item` | An integer |
+| `Fonts` | `type/fonts/item` | A resource: `res://…`, `{Key}` or `{x:Null}` |
+| `Icons` | `type/icons/item` | A resource |
+| `Styles` | `type/styles/item` | A resource |
+| `Sounds` | `type/sounds/item` | A resource; Godot 4.8 and newer ([`GX0127`](diagnostics.md#gx0127-theme-kind-not-in-this-version)) |
+
+`Base` is the text of `type/base_type`, unquoted. A resource item can also be written in place, as a property element (`<x:ThemeType.Styles.normal>`).
+
+The rules of the element:
+
+- It belongs inside a `Theme`: the root of an `.xres`, a `Theme` in `x:Resources` or one inline on a node (`GX0111`). It holds only its own property elements.
+- `Name` is required, not empty and holds no `/`.
+- A type has one element, and an item an element holds is set nowhere else in the `Theme`, by neither a property element nor an `x:Prop` ([`GX0125`](diagnostics.md#gx0125-repeated-theme-item)).
+- An element with only a `Name` sets nothing, and Godot stores nothing for it ([`GX0126`](diagnostics.md#gx0126-empty-theme-type)). A formatted file keeps it.
+
+**What is written.** A conversion, a save and `godot-xaml format` write one `x:ThemeType` per theme type. A conversion and a save write a resource in place when one item uses it, once; a shared one goes in [`x:Resources`](#shared-the-xresources-table). The `Theme`'s own properties, such as `DefaultFontSize`, stay ordinary attributes and property elements.
+
+A file that sets its items with `x:Prop` alone still reads.
+
+**What stays an `x:Prop`**, after its type's element, under its full Godot name:
+
+- a value that is not its kind's type, such as a number with a fraction for a constant, or a `base_type` that is not a `StringName`;
+- a name the element cannot say: an empty type, a kind not listed above, or an item that is empty, holds a dot or holds a character an XML name cannot;
+- an item with a comment before it, unless it holds its resource in place;
+- an item set more than once.
+
+godot-xaml 0.7.0 and older cannot read a file with `x:ThemeType`, so a project updates all its godot-xaml tools together.
 
 ## Files and uids
 
@@ -404,7 +444,8 @@ Unprefixed attributes the format reserves:
 - a script property whose name matches an engine property's C# name on the class;
 - a value whose compact text would not read back as itself;
 - a string or a file's path holding a character XML 1.0 cannot hold, written with a `\uXXXX` escape (the path only when no `x:Uids` entry names the file, since an entry holds it as plain text and the write fails);
-- a property set twice, or one with a comment before it.
+- a property set twice, or one with a comment before it;
+- a theme item its [`x:ThemeType`](#theme-types-xthemetype) cannot hold.
 
 ```xml xscn
 <Control xmlns:x="https://github.com/leftos/godot-xaml/format/1" Name="Root">
@@ -414,7 +455,9 @@ Unprefixed attributes the format reserves:
 
 ## Comments
 
-XML comments are kept: a comment belongs to the element, property element, connection, uid or table entry that follows it, and a save from the editor carries it over. A comment belongs only between elements; one inside a start tag is `GX0002`.
+XML comments are kept: a comment belongs to the element, property element, connection, uid or table entry that follows it, and a save from the editor carries it over. The comments of an `x:Resources` entry move with its resource when a save writes it in place, on any element. A comment belongs only between elements; one inside a start tag is `GX0002`.
+
+In a `Theme`, a comment before an [`x:ThemeType`](#theme-types-xthemetype), before one of its property elements or after its last child stays there; a type renamed in Godot's theme editor loses its element's comments, with a warning.
 
 ```xml xscn canonical
 <!-- before root -->
@@ -455,7 +498,7 @@ A comment a save cannot place, because what it preceded is gone, is dropped with
 
 ## `.xres` files
 
-The root of an `.xres` is the resource, tagged with its class (`GX0117` if the class is not a Resource). It carries the namespace declaration and no `Name`. Its properties are attributes, its sub-resources property elements or `x:Resources` entries, and it may hold `x:Uids`:
+The root of an `.xres` is the resource, tagged with its class (`GX0117` if the class is not a Resource). It carries the namespace declaration and no `Name`. Its properties are attributes, its sub-resources property elements or `x:Resources` entries, a `Theme`'s items are in [`x:ThemeType`](#theme-types-xthemetype) elements, and it may hold `x:Uids`:
 
 ```xml xres canonical
 <StyleBoxFlat
@@ -483,13 +526,14 @@ Every save, by the editor or by `godot-xaml format`, writes one fixed layout, so
   4. every property and signal attribute, in ordinal order of its name;
   5. the `x:` attributes, in the order of the table above, `x:UniqueId` last.
 
-  On a resource, `x:Key` comes first.
+  On a resource, `x:Key` comes first. On `x:ThemeType`, `Name` comes first and the rest follow in ordinal order.
 - **Content order** inside an element:
   1. `x:Uids`, sorted by path;
   2. `x:Resources`;
   3. property elements and `x:Prop`, sorted by Godot name;
   4. `x:Connect`;
   5. child nodes in scene order.
+- **A `Theme`:** its `x:ThemeType` elements, property elements and `x:Prop` are sorted by the part of the Godot name before the first `/`, which for an item is its type, and each `x:ThemeType` comes before its type's `x:Prop`s. Inside it, property elements are sorted by Godot name.
 - **Defaults:** a property equal to its default is kept, so a `.tscn` that stores a default converts without loss and a hand-written default survives a format. `layout_mode` is omitted only under a Container, which decides it; elsewhere it is always written, since Godot's loader honours a written value.
 - **Signals as attributes:** only the leading run of common-case connections whose names sort in order is written as attributes. The rest are `x:Connect`.
 - **Prefix clashes:** a scene prefix that would clash with the format's is written `x1`, `x2`.
@@ -503,4 +547,4 @@ Hand line breaks and attribute order are not kept: `godot-xaml format` rewrites 
 - **`script_class`** is not stored; it follows from the script.
 - **The file's own uid** is in its `.uid` sidecar.
 
-Converting back to `.tscn` restores Godot's property order, except among a script's exports and inside a dynamic family such as a Theme's or a TileSet's properties, which an alphabetical `.xscn` cannot tell apart.
+Converting back to `.tscn` restores Godot's property order, except among a script's exports and inside some dynamic families, such as a TileSet's properties, which an alphabetical `.xscn` cannot tell apart. A Theme's items come back in code-point order of their Godot names, the order Godot lists them in.

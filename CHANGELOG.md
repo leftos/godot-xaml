@@ -4,10 +4,13 @@
 
 ### Added
 
+- The language server completes and describes a Theme's types (`x:ThemeType`), their items and values.
 - Project Settings lists `godot_xaml/preview_server/allow_scripts`, off by default, under Advanced Settings.
 
 ### Changed
 
+- Themes are written grouped by type in `x:ThemeType` elements, a resource used once in place; godot-xaml 0.7.0 and older cannot read them.
+- A `resource_name` that holds a dot no longer becomes an `x:Key`; the entry is keyed by its type and a number.
 - The preview server compresses a preview's picture off the editor's main thread, so a large preview holds the editor for less time.
 - A preview reply holds at most 16 MiB; a larger picture is left out, with the reason in the reply's new `imageOmitted` field.
 - With scripts off, a preview refuses a visual shader wired in a ring, a shader macro that grows without end and similar files that would hang or crash the editor.
@@ -15,6 +18,7 @@
 
 ### Fixed
 
+- A save keeps the comments of an `x:Resources` entry that moves to the one place that uses it.
 - On Godot 4.8, a scripts-off preview no longer lets a SpinBox's plural format evaluate a translation's plural rule, which could run a script.
 - On macOS and Linux, `convert --project` no longer refuses a project whose scene is a link to a read-only file.
 

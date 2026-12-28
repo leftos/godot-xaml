@@ -18,6 +18,7 @@ Every save writes the [canonical form](../format/README.md#the-canonical-form): 
 
 - **Comments are kept.** An XML comment belongs to the element after it, and a save carries it over, even when the node is renamed or moved. A comment whose element, property, connection or table entry was removed is dropped with a warning in the Output panel naming it (`GXC0117`).
 - **`x:Resources` keys are kept.** A shared resource keeps its key, and every `{Key}` reference with it, after you edit it.
+- **A Theme is grouped by type.** A save writes one [`x:ThemeType`](../format/README.md#theme-types-xthemetype) per theme type, with a resource one item uses written in place; comments on its `x:Resources` entry move with it.
 - **Hand formatting is not kept.** Line breaks and attribute order you wrote by hand are replaced by the canonical layout. `godot-xaml format` applies the same layout outside the editor.
 
 ## Uids and `.uid` sidecars

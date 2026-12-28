@@ -13,9 +13,9 @@ The sections below hold the evidence and the options that were weighed.
 
 The excerpts and figures come from world-of-intrigue's theme on its branch `feat/new-interface`: 314 theme types, 1,589 items, 180 inline resources.
 
-## Today
+## The flat layout
 
-Each item of a theme type is its own `x:Prop`, and each StyleBox sits in `x:Resources` even when one item uses it. Converted today, the theme grows from 3,912 lines of `.tres` to 4,583 lines of `.xres`.
+In the flat layout, each item of a theme type is its own `x:Prop`, and each StyleBox sits in `x:Resources` even when one item uses it. Converted that way, the theme grows from 3,912 lines of `.tres` to 4,583 lines of `.xres`.
 
 ```text
 <x:Prop Name="AcceptBacklashLead/base_type" Value='&amp;"Label"' />
@@ -28,7 +28,7 @@ Each item of a theme type is its own `x:Prop`, and each StyleBox sits in `x:Reso
     Value='Resource("res://Fonts/BarlowSemiCondensed/BarlowSemiCondensed-SemiBold.woff2")' />
 ```
 
-## Proposed layout
+## The grouped layout
 
 One `x:ThemeType` element per type. Its items are dotted attributes, as a control's own overrides already are (`ThemeOverrideColors.font_color`), and a StyleBox used once is written in place.
 
@@ -66,7 +66,7 @@ What follows from it:
 
 - Every Theme is written this way, by a conversion and by a save. The flat form still reads.
 - godot-xaml 0.7.0 and older cannot read a theme written this way, so a project updates all its godot-xaml tools together.
-- The first save after the change drops comments on the `x:Resources` entries that move into their type, with a warning for each.
+- The first save over a flat theme moves the comments of the `x:Resources` entries that go into their type along with them.
 - An item the layout cannot say, such as one whose value is not of its kind's type, stays an `x:Prop`.
 
 ## Hex colors

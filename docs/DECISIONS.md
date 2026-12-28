@@ -100,7 +100,7 @@ Under Godot 4.7.2, a headless run of a project whose addon was built on the 4.8 
 
 ## Format elements and attributes take the `x:` prefix
 
-The default XML namespace is Godot's classes. Everything the format adds rather than Godot's property list takes the reserved `x:` prefix: the tables (`<x:Uids>`, `<x:Resources>`), the elements `<x:Instance>`, `<x:Override>`, `<x:Connect>` and `<x:Prop>`, and the attributes `x:Editable`, `x:Groups`, `x:Index`, `x:InstancePlaceholder`, `x:NodePaths`, `x:Owner`, `x:OwnerUidPath`, `x:ParentIdPath`, `x:UniqueId` and `x:Key`, and on the root alone `x:Godot`.
+The default XML namespace is Godot's classes. Everything the format adds rather than Godot's property list takes the reserved `x:` prefix: the tables (`<x:Uids>`, `<x:Resources>`), the elements `<x:Instance>`, `<x:Override>`, `<x:Connect>`, `<x:Prop>` and `<x:ThemeType>`, and the attributes `x:Editable`, `x:Groups`, `x:Index`, `x:InstancePlaceholder`, `x:NodePaths`, `x:Owner`, `x:OwnerUidPath`, `x:ParentIdPath`, `x:UniqueId` and `x:Key`, and on the root alone `x:Godot`.
 
 A script property named `Index` or `Groups` therefore never clashes with them. `Name` and `Script` stay unprefixed, since they are Godot's own `name` and `script`.
 
@@ -120,6 +120,8 @@ The value follows the typed-values rule. Each theme-override family has one fixe
 
 `metadata/…` and `shader_parameter/…` values have no fixed type, so they are written as Godot value text.
 
+A Theme's own slash-named items are not written this way: they are grouped by type ("Theme types are a view over the Theme's flat properties").
+
 ## Signals are attributes on the emitter
 
 A connection is written on the node that emits the signal, like XAML's `Click="Handler"`. The common case, received by the scene root with default flags, is an attribute named by the signal's C# name whose value is the method (`<Button Name="Update" Pressed="on_update_button_pressed" />`).
@@ -134,7 +136,20 @@ A C# script's signal keeps its PascalCase name in Godot (`Finished`), which that
 
 A sub-resource used once is written inline, as a property element. One used by several properties, or referenced from inside Godot value text (an array or dictionary), sits in an `<x:Resources>` table at the top of the root with an `x:Key`, like XAML's resource dictionaries. An attribute refers to it as `{Key}`; Godot value text refers to it as `SubResource("Key")`.
 
-Inlining a shared resource twice would make Godot load two separate objects. A resource used once on a property that has no attribute name, and so no property element (a Theme's `Button/styles/normal`, a key that is not an XML name), sits in the table too, referenced from `<x:Prop>`.
+Inlining a shared resource twice would make Godot load two separate objects. A resource used once on a property that no property element can hold (a key that is not an XML name, a theme item set twice) sits in the table too, referenced from `<x:Prop>`.
+
+## Theme types are a view over the Theme's flat properties
+
+A Theme is written grouped, one `<x:ThemeType>` per theme type, with a once-used resource in place. The element is a reader and writer view: an item's value stays in `XscnResource.Properties` under its Godot name, so every walker of the properties (the path rewriter, the reference walk, the save route, `upgrade`, the way back, the key and comment keeping) works unchanged. Beside them the Theme holds a record per element with its name, comments and span, and no value. The flat form still reads.
+
+`XscnThemeItemNames` is the one codec between Godot names and the element's attributes, over a closed table of kinds with a fixed type each. `XscnThemeLayout` is the one judge of what is grouped: the writer lays a Theme out by it and the conversion decides by it which sub-resources go in place and which types keep their comments, so the two never disagree. An item is grouped only when its text reads back equal; any other stays an `x:Prop`, since a conversion is lossless.
+
+A type has one element and an item one home, so a breach is a read error rather than last-wins. A sub-resource goes in place only when used once, by a bare reference, on a sayable item of an object kind whose name is not repeated, and on no cycle. No conversion mints a dotted `x:Key`, since the dot inside `{…}` belongs to item references; a dotted one a file holds is kept, with a warning. godot-xaml 0.7.0 and older cannot read the element.
+
+Rejected:
+
+- **Types that hold their items**: a second home for values, which every walker of the properties would compile without learning and fail silently on.
+- **No record at all**: a comment before a type would have to sit on its first item, which forces that item to `x:Prop` and moves when the item is deleted.
 
 ## Canonical attribute order: Name, Script, then alphabetical
 
@@ -150,13 +165,21 @@ A dynamic name, one a class adds in `_get_property_list` and so absent from the 
 
 An instanced node, an inherited root and an `x:Override` take their class from the instanced scene, read through the host's scene lookup (`ConversionOptions.SceneFiles`), and then sort as any node of that class, so a script export stays after `script`. With no lookup, or a scene the lookup cannot read, the section keeps source order, and a scene it cannot read is warning GXC0118, naming the file and why.
 
-A class is never guessed from a section's names: a guess put a script export named like a class property ahead of `script`, where Godot drops it (`SceneState::instantiate` ignores a failed `set`). A placeholder and an unknown type keep source order. Order among script exports and inside a dynamic family that Godot reads in any order (Theme) cannot be restored from the alphabetical `.xscn`, nor can the order of a family Godot lists in the order its entries were added (VisualShader `varyings/` and AnimationNodeBlendTree `nodes/`, which their `_get_property_list` walk in insertion order): `ResourceBackTests` compares such names as a set, from a reviewed list in the test. VisualShader `modes/` and `flags/` come back in the shader mode's render-mode order (`ShaderTypes`, `servers/rendering/shader_types.cpp`); `flags/` follows the section's last integer `mode` (each `VisualShader::set_mode` clears the flags), Spatial's when `mode` is absent or not an integer, and keeps source order for Fog, TextureBlit, an out-of-range or negative mode and a flag the mode does not list.
+A class is never guessed from a section's names: a guess put a script export named like a class property ahead of `script`, where Godot drops it (`SceneState::instantiate` ignores a failed `set`). A placeholder and an unknown type keep source order.
+
+A Theme's items come back in code-point order of their Godot names, as `Theme::_get_property_list` (`scene/resources/theme.cpp`) lists them, whatever the order in the `.xres`.
+
+Order among script exports cannot be restored from the alphabetical `.xscn`, nor can the order of a family Godot lists in the order its entries were added (VisualShader `varyings/` and AnimationNodeBlendTree `nodes/`, which their `_get_property_list` walk in insertion order): `ResourceBackTests` compares such names as a set, from a reviewed list in the test.
+
+VisualShader `modes/` and `flags/` come back in the shader mode's render-mode order (`ShaderTypes`, `servers/rendering/shader_types.cpp`); `flags/` follows the section's last integer `mode` (each `VisualShader::set_mode` clears the flags), Spatial's when `mode` is absent or not an integer, and keeps source order for Fog, TextureBlit, an out-of-range or negative mode and a flag the mode does not list.
 
 Every row of `DynamicPropertyFamilies` states one of these kinds, and a test walks the metadata to check each claim:
 
 `AnyOrder` (each name sets its value on its own, and the family keeps no index or key order), `SizedFirst` (a named count property, ranked before the family, sizes the entries; a row may carry the declaring class's key order and a nested level), `OnKey` (Godot lists entries by number in a fixed key order, creating an entry on its creating key or on any key), `ByMode` (the key order is one of several, chosen by a sibling property's integer value, so a name's rank may read a sibling property and not its pattern alone:
 
-VisualShader `flags/` by `mode`), `Ranked` (a ranker method computes the family's whole rank; the row's listed class is optional: a ranker that reads a class list names it, and a metadata file without that class raises `InvalidDataException`, while one that reads none leaves it null), `ByName` (Godot lists the names in code-point order, as its `AlphCompare` sorts them), `BySource` (the order comes from the contents of a sibling property's resource) and `ByPath`.
+VisualShader `flags/` by `mode`), `Ranked` (a ranker method computes the family's whole rank; the row's listed class is optional: a ranker that reads a class list names it, and a metadata file without that class raises `InvalidDataException`, while one that reads none leaves it null), `ByName` (Godot lists the names in code-point order, as its `AlphCompare` sorts them), `ByMatchedName`, `BySource` (the order comes from the contents of a sibling property's resource) and `ByPath`.
+
+`ByMatchedName` gives the same order as `ByName` to a family no literal prefix starts, which the row's pattern names: a Theme's items.
 
 The `OnKey` families and the sized families whose keys reset one another are the exceptions to source order:
 
@@ -252,7 +275,7 @@ A save keeps an `x:Resources` key: the saver pairs a sub_resource with the previ
 
 Only a sub-resource the saved file owns pairs by id, because Godot's text saver re-mints the second of two repeated ids and a sub-resource from another file can carry the same id.
 
-When an id pairs, the original keeps the key and a value-equal duplicate takes `Type1`; a resource whose type changed under the same id gets a new key; a keyed entry used once goes inline and drops its key, which no duplicate then takes.
+When an id pairs, the original keeps the key and a value-equal duplicate takes `Type1`; a resource whose type changed under the same id gets a new key; a keyed entry used once goes inline and drops its key, which no duplicate then takes, and its comments move to the inline resource.
 
 The first save of a hand-written file writes it in this canonical form, with no attempt to keep the file's own spelling: an instance written `x:Instance` becomes its scene's namespace tag, and a relative reference is written as its `res://` path, since loading resolves it before Godot sees the scene. A scene namespace no tag uses is not written (the owner's ruling). Comments still carry.
 
@@ -290,7 +313,7 @@ Choices the format rulings above leave to the core, made by the orchestrator whi
 - **References.** An explicit null is `{x:Null}`. A file inside Godot value text is `Resource("res://…")`; `ExtResource(…)` is rejected in `.xscn`.
 - **Rect2, Plane, AABB** are Godot value text.
 - **Quoting.** Values use `"`, or `'` when they hold `"` and no `'`. `&`, `<`, the quote character, newline, carriage return and tab are written as references; reading decodes per XML.
-- **Order details.** `xmlns` declarations first on the root; `x:Key` first on a resource; signal attributes join the alphabetical run; `x:` attributes alphabetical with `x:UniqueId` last; property elements and `x:Prop` by name; `x:Connect` in model order (connection order is call order); `<x:Uids>` by path; `<x:Resources>` in model order; no blank lines.
+- **Order details.** `xmlns` declarations first on the root; `x:Key` first on a resource; signal attributes join the alphabetical run; `x:` attributes alphabetical with `x:UniqueId` last; property elements and `x:Prop` by name (a Theme's grouped by type); `x:Connect` in model order (connection order is call order); `<x:Uids>` by path; `<x:Resources>` in model order; no blank lines.
 - **Connection flags.** Persist is implied and never written in `Flags`; a connection without Persist writes the integer.
 - **Property elements** name their own tag as owner (`<c:Modal.Theme>`, `<x:Override.Theme>`).
 - **A value that does not fit its type's compact form** (an int in a float property, a script property on an instance whose stored name matches an engine property of another type) is written as `<x:Prop Name="…" Value="…" />` with Godot value text. The codec decides by reading its own attribute text back and comparing, so every round trip is exact. On an untyped attribute or `x:Prop`, `Resource("res://…")` alone reads as a file and `{Key}` as a resource key.
@@ -307,7 +330,7 @@ Choices the format rulings above leave to the core, made by the orchestrator whi
 - **The `.tscn` reader follows the newer loader.** The reader takes no Godot version, so where 4.7's and 4.8's text loaders differ it takes 4.8's behaviour and error texts (the connection tag's `Missing 'from' field …` and its siblings start with a capital). A `[node]` with no `name` field is refused (`Missing 'name' field from node tag`): 4.7.2 goes on with a name index it never set, and 4.8 calls the file corrupt (`scene/resources/resource_format_text.cpp`, the node tag).
 - **A document with no root** gets a stand-in root and `GX0004`.
 - **Writer entry.** `XscnWriter.Write(document, metadata)` returns the text: LF, a final newline, no XML declaration, 2-space indent. A start tag stays on one line up to 100 columns, else one attribute per line indented 4.
-- **Writer attribute order.** `Name`, `Script`, the rest ordinal, then the `x:` attributes with `x:UniqueId` last. Content order is `x:Uids`, `x:Resources`, property elements and `x:Prop` by name, `x:Connect`, children.
+- **Writer attribute order.** `Name`, `Script`, the rest ordinal, then the `x:` attributes with `x:UniqueId` last. Content order is `x:Uids`, `x:Resources`, property elements and `x:Prop` by name, `x:Connect`, children. A Theme's `x:ThemeType` elements sort by type among its other elements, each before its type's `x:Prop`s.
 - **Omission.** A property is never omitted for equalling its default; only a scalar `layout_mode` under a Container is, since the parent decides it.
 - **Signal attributes on write.** A connection is a signal attribute only in the simple case (scene root receiver, Persist only, no binds) and in a leading run that keeps call order; any other connection is `x:Connect`.
 - **Writer `x:Prop`.** A property whose attribute name would read back as something else, is taken, has comments or repeats a name is written as `x:Prop`; once a name is written as an element, all properties of that name are.

@@ -35,7 +35,7 @@ if (result.HasErrors)
 XscnDocument document = result.Document;
 ```
 
-`XscnDocumentKind.Resource` reads an `.xres`. The document model (`XscnDocument`, `XscnNode`, `XscnResource`, `XscnProperty`, `XscnConnection`) is immutable, and keeps each part's comments. Every code is listed in [the diagnostics reference](https://github.com/leftos/godot-xaml/blob/main/docs/format/diagnostics.md).
+`XscnDocumentKind.Resource` reads an `.xres`. The document model (`XscnDocument`, `XscnNode`, `XscnResource`, `XscnThemeType`, `XscnProperty`, `XscnConnection`) is immutable, and keeps each part's comments. Every code is listed in [the diagnostics reference](https://github.com/leftos/godot-xaml/blob/main/docs/format/diagnostics.md).
 
 ## Write one
 

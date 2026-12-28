@@ -85,6 +85,7 @@ The rule that shapes it: one C# core, with no Godot dependency, owns the format;
 | Add a headless check case | `godot/checks/Checks.cs` (a tuple in the `checks` array, or a call after C70 for a check that mounts a pack) → `$expectedChecks` in `godot/checks.ps1` → the case's files under `godot/checks/cases/` when it needs one; a check of Godot 4.8 content returns without asserting under an older engine and writes its files under `res://checks/out/` at run time, since a committed 4.8 case is refused by the 4.7.2 import | — |
 | Export `.xscn`/`.xres` in a game build | [`DECISIONS.md`](DECISIONS.md) ("Exported games load binary through a remap") → `godot/addons/godot_xaml/` (`plugin.cfg`, `XscnEditorPlugin`, `XscnExportPlugin`) → `godot/export_presets.cfg` and `godot/export.ps1` → `tools/export-probe/` (`probe.gd`) → `godot/checks/exported/` (`game.xscn`, `game.gd`) and `run/main_scene.templated` in `godot/project.godot` | — |
 | Cut a release, or change what one ships | [`.claude/skills/prepare-release/SKILL.md`](../.claude/skills/prepare-release/SKILL.md) → `tools/pack-release.ps1` (the version homes it checks) → `Directory.Build.props` (`VersionPrefix`), `godot/addons/godot_xaml/plugin.cfg`, `README.md` (Install: the package reference and the zip name), `godot/addons/godot_xaml/AGENTS.md` (links at the tag) → `tools/install-skill.ps1` (the skill, installed after the tag is pushed) → `.github/workflows/publish-nuget.yml` (pushes a release's packages to nuget.org by trusted publishing; the nuget.org policy names this file) → `.github/workflows/build-server.yml` (on the published release, builds the language server's six zips and attaches them; wait for it, or dispatch it by hand when the tag predates the workflow; a dispatch with no tag on `main` is a dry run that attaches nothing) | — |
+| Change how a Theme reads or is written | [`DECISIONS.md`](DECISIONS.md) ("Theme types are a view over the Theme's flat properties") → `src/GodotXaml.Core/Xscn/` (`XscnThemeItemNames`, `XscnThemeLayout`, `XscnTreeReader.Theme.cs`, `XscnWriter.Theme.cs`) → `src/GodotXaml.Core/Conversion/` (`TscnReferences`, `PreviousComments`) → `src/GodotXaml.LanguageServer/ThemeTypeRules.cs` → Godot source `F:\Godot\src-4.7.2`: `scene/resources/theme.cpp` | [`plans/theme-format-rules.md`](plans/theme-format-rules.md) |
 | Change the docs for agents (the skill, the addon's AGENTS.md, `llms.txt`) | `agents/skill/godot-xaml/` (`SKILL.md`, `reference.md`; links to the docs are repo-relative, and `tools/install-skill.ps1` rewrites them to the tag) → `godot/addons/godot_xaml/AGENTS.md` (ships in the addon zip, so its links are absolute, at the release tag) → `llms.txt` → the docs tests, which parse their XML examples | — |
 | Write or change the `.xscn`/`.xres` format reference (structure, value text, diagnostics) | [`format/README.md`](format/README.md), [`format/values.md`](format/values.md), [`format/diagnostics.md`](format/diagnostics.md) → [`DECISIONS.md`](DECISIONS.md) (the format headings) → `src/GodotXaml.Core/Xscn/` (`XscnTreeReader*.cs`, `XscnValueText`, `XscnEnumText`, `XscnPropertyNames`, `XscnSignalNames`, `XscnWriter*.cs`) → `src/GodotXaml.Core/Values/` (`GodotValueWriter`, `GodotValueTables`, `GodotFloatFormat`) → the code tables `XscnCodes`, `ConversionCodes`, `CliCodes` → `tests/fixtures/xscn/`, `tests/fixtures/converted/`, `tests/fixtures/values/` → the docs tests (`DocExamplesTests`, `DiagnosticsDocTests`), which parse every `xml xscn`/`xml xres` block and check every code has a heading | — |
 | Document the public C# API | The `///` comments in `src/GodotXaml.Core/`, `src/GodotXaml.Cli/`, `src/GodotXaml.LanguageServer/` and `godot/addons/godot_xaml/`: `GenerateDocumentationFile` is on in their csproj files, so a missing comment fails the build (CS1591), except in `godot/GodotXaml.Addon.csproj` against GodotSharp 4.8.0 or later, which suppresses CS1591 for the undocumented class 4.8's generator emits → `src/GodotXaml.Core/README.md`, the package readme | — |
@@ -244,6 +245,8 @@ Each component gets an entry here in the commit that adds its project.
 
   A hover covers the class tag, property, theme override (a dotted attribute such as `ThemeOverrideStyles.panel`, shown as its type and name, then the class reference's theme item text), signal and enum value.
 
+  On `x:ThemeType` it covers the tag, `Name` and `Base` (a class they name shows as a class tag does) and the items, shown as theme overrides are. `ThemeTypeRules`, which completion shares, finds the class a type stands for (the one its `Name` names, else its `Base`, followed through the Theme's other types) and that class's items.
+
   It also covers a `{Key}` (the reference's text is decoded with `XmlText.DecodeAttribute` before it is matched, and the hover shows the decoded key; a key holding whitespace gets none) or `x:` attribute under the character at the position (`XscnParser.ContextAt`). It answers null for `<`, `=`, quotes, spaces and a document changed while it ran.
 
   `ClassDocs` reads the hover docs file, embedded in the server executable as `docs/godot-<minor>.json`, lazily once per Godot minor; a minor without one gives hovers without descriptions, and a description is found by walking up the parent classes.
@@ -252,17 +255,21 @@ Each component gets an entry here in the commit that adds its project.
 
   By the request's `context`, a typed space gets no list outside a start tag's attributes and a flags value, and a typed `/` none outside a `res://` value.
 
-  `TagCompletions` offers node classes, the `x:` elements the reader accepts there and `<Parent>.<Property>` property elements in a node; in a property element the hint's allowed classes (minus `-` exclusions); Resource classes in `x:Resources` and at a `.xres` root; only `x:Prop` (and the root tables at the root) in a resource.
+  `TagCompletions` offers node classes, the `x:` elements the reader accepts there and `<Parent>.<Property>` property elements in a node; in a property element the hint's allowed classes (minus `-` exclusions); Resource classes in `x:Resources` and at a `.xres` root; only `x:Prop` (and the root tables at the root) in a resource, plus `x:ThemeType` in a Theme.
+
+  In an `x:ThemeType` it offers the property elements of the resource items the type does not set, and in one of those the classes the item takes.
 
   A scene prefix gets the scenes of its folder (`PathCompletions.Scenes`) at a scene's root and in a node, never directly in a `PackedScene`: each `.xscn` whose base name can be a tag, and a `.tscn` only when an `x:Uid` row lists its path, never the document itself.
 
-  `AttributeCompletions` offers stored properties, signals (on nodes), theme overrides, `Name` and the element kind's `x:` attributes, without the names already on the tag.
+  `AttributeCompletions` offers stored properties, signals (on nodes), theme overrides, `Name` and the element kind's `x:` attributes, without the names already on the tag. On `x:ThemeType` it offers `Name`, `Base` and the items of the type's class.
 
   `ValueCompletions` offers, in a class element's property or theme override value (the property or theme item found as hover finds it), the enum members over the whole value.
 
   For flags it offers the members not already written (a zero-valued member only while no member is written), over the space- or comma-separated word the cursor is in or at the end of (or inserted at the cursor as `, <name>,` when it is between two words with no comma).
 
   It offers `True` and `False` for a bool, and for a resource property, or a theme override whose item takes a resource, a `{Key}` for each root `x:Resources` entry whose class the hint takes, or whose class is unknown, except the entry the cursor is in.
+
+  On `x:ThemeType`, `Name` offers the classes with theme items, `Base` those and the Theme's other types, and a resource item its `{Key}` entries and `{x:Null}`.
 
   In an `x:Connect`'s `Signal` it offers the C# signal names of the Godot class of the node the connection sits in, and none under a scene instance. A value starting with `res://`, in any attribute, goes to `PathCompletions.Entries` instead.
 
@@ -313,26 +320,34 @@ Each component gets an entry here in the commit that adds its project.
 - **Scene fixture generator** (`tools/scene-fixtures/`): a headless Godot 4.7.2 project that saves each case with `ResourceSaver.save` and copies the bytes to `tests/fixtures/scenes/`; `generate.ps1 -FourEight` runs its 4.8 cases under a 4.8 engine, into `tests/fixtures/tscn48/`. It shares no files with the C# core.
 - **Xscn model** (`src/GodotXaml.Core/Xscn/`, namespace `GodotXaml.Core.Xscn`): the immutable `.xscn` document model. `XscnDocument` holds namespaces, uids, the root and the resources; elements are `XscnClassType`, `XscnSceneType` or `XscnUnknownType`, with `XscnNode`, `XscnOverride`, `XscnResource`, `XscnProperty` and `XscnConnection`.
 
+  A Theme's `XscnResource.ThemeTypes` holds an `XscnThemeType` per `x:ThemeType`: a name, comments and a span, and no value, since each item is in `Properties`.
+
   Each element, property, connection and uid, and the document's two tables (`UidsLeadingComments`, `ResourcesTrailingComments` and their pairs), holds the text of its comments in `LeadingComments` or `TrailingComments`. A property value is an `XscnScalar`, `XscnFile`, `XscnKeyRef`, `XscnInline` or `XscnInvalid`. Constructors reject uninitialised arrays.
 
   `XscnPropertyNames` maps an attribute name to a Godot property and back (known class, unknown class through the global C# name index, dotted slash-named attributes, script properties verbatim); `AttributeName` returns null when `x:Prop` is needed.
 
   `XscnValueText` (`TypeOf`, `Read`, `Write`) gives each type its compact form and Godot value text otherwise, typing a property by the getter type the metadata dump records where Godot misdeclares it (`GodotPropertyInfo.ValueType`), on a known class or not, and reading a value written in the declared type too; `Write` returns `XscnAttributeText` or `XscnNeedsProp`. `XscnEnumText` names enum members, .NET-style flags text and hint display names as Godot's inspector numbers them.
-- **Xscn parser** (`src/GodotXaml.Core/Xscn/`): `XscnParser.Parse(text, kind, metadata)` always returns an `XscnParseResult`: a document plus its diagnostics and `HasErrors`, never throwing on bad text. `XmlText` (public static, its one public member `DecodeAttribute`, which the language server's `{Key}` hover uses) reads the XML through GuiLabs.Language.Xml, `XmlSyntaxErrors` turns the library's errors into `GX0001`, and `XscnTreeReader` (split into `.Elements`, `.Attributes` and `.Format` partials) builds the model, using `XscnPropertyNames` and `XscnValueText` for attributes. The root's `x:Godot` marker is read into `XscnDocument.Godot` (a malformed value is `GX0121`, `XscnCodes.MalformedGodotMarker`; on any other element `GX0102`).
+- **Xscn parser** (`src/GodotXaml.Core/Xscn/`): `XscnParser.Parse(text, kind, metadata)` always returns an `XscnParseResult`: a document plus its diagnostics and `HasErrors`, never throwing on bad text.
+
+  `XmlText` (public static, its one public member `DecodeAttribute`, which the language server's `{Key}` hover uses) reads the XML through GuiLabs.Language.Xml, `XmlSyntaxErrors` turns the library's errors into `GX0001`, and `XscnTreeReader` (split into `.Elements`, `.Attributes`, `.Format` and `.Theme` partials) builds the model, using `XscnPropertyNames` and `XscnValueText` for attributes.
+
+  The root's `x:Godot` marker is read into `XscnDocument.Godot` (a malformed value is `GX0121`, `XscnCodes.MalformedGodotMarker`; on any other element `GX0102`).
 
   A capitalised name that is no property of a known class is noted as it is read and reported as `GX0124` once the element's content is read (`XscnTreeReader.ReportUnnamed`), since a script declared later silences it, as `x:InstancePlaceholder` does.
 
   The parse also answers what the language server would otherwise re-derive from the raw text: `XscnDocument.FormatPrefix` is the prefix the root's first binding gives the format namespace (null with none), `XscnParser.NamesOf(metadata)` is the one attribute-name index per metadata, `XscnPropertyNames.TypeOf` a property's memoized value type, and `XscnCursorContext.Ancestors` (each an `XscnOpenElement`: prefix, local name, class) the elements open around the cursor's, outermost first, from the syntax tree.
-- **Xscn writer** (`src/GodotXaml.Core/Xscn/`): `XscnWriter.Write(document, metadata)` returns the canonical text of an `XscnDocument` (`XscnWriter.cs`, with `.Elements` and `.Properties` partials): LF, a final newline, no XML declaration, the layout and order of `DECISIONS.md`. It stamps `x:Godot` with the metadata's `Version` on every write; `XscnFormatVocabulary.RootAttributes` lists the root-only attributes.
+- **Xscn writer** (`src/GodotXaml.Core/Xscn/`): `XscnWriter.Write(document, metadata)` returns the canonical text of an `XscnDocument` (`XscnWriter.cs`, with `.Elements`, `.Properties` and `.Theme` partials): LF, a final newline, no XML declaration, the layout and order of `DECISIONS.md`. It stamps `x:Godot` with the metadata's `Version` on every write; `XscnFormatVocabulary.RootAttributes` lists the root-only attributes.
 
   A property is never omitted for equalling its metadata default, except a scalar `layout_mode` under a Container (`Omitted`), and a connection is a signal attribute only in the simple case, else `x:Connect` (`XscnSignalNames`).
 
   A property whose attribute would not read back as itself is written as `x:Prop`; a string XML 1.0 cannot hold is `x:Prop` with `\uXXXX` escapes.
+
+  A Theme's items are grouped by type, whatever layout they were read from: `XscnThemeItemNames` is the codec between Godot names and `x:ThemeType` attributes, and `XscnThemeLayout` judges what is grouped, for the writer and the conversion alike.
 - **Xscn element spans** (`src/GodotXaml.Core/Xscn/XscnElementSpans.cs`): finds elements and their tag names by the tags alone, in text that may be broken, with no metadata. `XscnElementSpans.Read` gives an `XscnElementSpan` per element, and `XscnElementSpans.MissingEndTag` what a just-typed tag still needs to close.
 - **Diagnostics** (`src/GodotXaml.Core/Diagnostics/`): `TextSpan(start, length)`, UTF-16 offsets into a source text, for the language server; `XscnDiagnostic` (code, `XscnSeverity`, message, span) with the stable `GX` codes in `XscnCodes`; `LineMap` turns an offset into a 0-based (language server) or 1-based (loader) `LinePosition`; `WriterRefusal.Is` says whether an exception is a core refusal, which the CLI, the language server, `InstancedClasses` and the addon's `XscnSaveRoute` share.
 - **Conversion** (`src/GodotXaml.Core/Conversion/`, namespace `GodotXaml.Core.Conversion`): model to model between `TscnDocument` and `XscnDocument`, `TscnToXscn.Convert` and `XscnToTscn.Convert`, each returning `ConversionResult<T>` with `ConversionIssue`s (stable `GXC` codes in `ConversionCodes`; an Error means the result must not be written).
 
-  `TscnReferences` and `ValueReferences` count and rewrite references (inline versus `x:Resources`, `ExtResource` to `Resource("res://…")`). The way back makes ids and section order as Godot 4.7.2's text saver does: first-use ext order sorted by natural id order, post-order sub_resources, `GodotNaturalOrder`.
+  `TscnReferences` and `ValueReferences` count and rewrite references (inline versus `x:Resources`, `ExtResource` to `Resource("res://…")`). A Theme's once-used sub-resource goes in place in its type when `XscnThemeLayout` says the writer can hold it there. The way back makes ids and section order as Godot 4.7.2's text saver does: first-use ext order sorted by natural id order, post-order sub_resources, `GodotNaturalOrder`.
 
   A node's ext_resources are numbered in the order its section writes its properties, Godot's property-list order, while sub-resource and `.tres` discovery keeps the sorted-name order of `_find_resources`, and a node of no known class keeps its written order for both. The way back also puts each section's properties in Godot's property order (`PropertyOrder`), because a `.tscn` sets them in file order and some depend on it.
 
@@ -356,7 +371,9 @@ Each component gets an entry here in the commit that adds its project.
 
   A match is first by id, an entry's id being the one `XscnToTscn.Convert(previous, metadata, …)` gives it with the same seed (the conversion the loader ran), and the type must agree; else it is the same type and the same `resource_name` or equal property values. The original keeps its key, so a value-equal duplicate takes `Type1`; a keyed entry now used once goes inline and drops its key.
 
-  It also carries that document's comments onto the matching parts of the new one (`PreviousComments`). The parts it matches are a node or override by its `x:UniqueId`, else by path, a property by name within a matched element, a connection by signal, target and method, a uid by path, an `x:Resources` entry by a kept key, the two tables' own comments, and an inline resource of the same class.
+  It also carries that document's comments onto the matching parts of the new one (`PreviousComments`).
+
+  The parts it matches are a node or override by its `x:UniqueId`, else by path, a property by name within a matched element, a connection by signal, target and method, a uid by path, a theme type by name within a matched Theme, an `x:Resources` entry by a kept key (or, when its resource went in place, by the resource's id, else by the property that named the entry), the two tables' own comments, and an inline resource of the same class.
 
   A part with no match loses its comments, each drop reported as a `GXC0117` warning, and the new document's structure, order and values never change. In a file with no ids a renamed node's comment is matched by path only, so it is dropped.
 
@@ -383,7 +400,7 @@ Each component gets an entry here in the commit that adds its project.
 
   `Values/` also judges NodePaths from their text: `GodotNodePathScope` tells whether a path leaves its scene from a given depth and whether a node name is a name to a path, and `GodotNodePathNames` lists the properties Godot reads as paths, which an xUnit test holds to cover the bundled metadata.
 
-  It never references a Godot assembly, and its internals are visible to `tests/GodotXaml.Core.Tests`.
+  It never references a Godot assembly, and its internals are visible to `tests/GodotXaml.Core.Tests` and to `src/GodotXaml.LanguageServer`.
 
 ## Integration Footguns
 
@@ -459,6 +476,8 @@ Each component gets an entry here in the commit that adds its project.
 
   `Xscn/` also holds the writer (`XscnWriterTests`): the canonical fixtures written back byte for byte, the format pairs, and the layout, omission, `x:Prop` and refusal rules.
 
+  Theme types have `XscnThemeItemNamesTests`, `XscnThemeWriterTests` and `XscnThemeLayoutTests`, the last holding the writer and the conversion to one answer on random Themes.
+
   `Conversion/` holds the resource conversion both ways (`ResourceConversionTests`): every `.tres` fixture back to its bytes with kept ids and after renumbering with fresh ones, Godot's section order, the inline-versus-table rule, and one test per issue code (`ResourceConversionTests.Issues.cs`).
 
   `SceneRoundTripTests` proves the scene round trip: every scene fixture there and back byte for byte with the forward pass's ids kept, and through the `.xscn` text with fresh ids after normalising, plus synthetic cases the fixtures lack (uids, id paths, `format=4`, nested and shared resources, connections and editables inside instances, a Theme's slash-named properties).
@@ -475,7 +494,7 @@ Each component gets an entry here in the commit that adds its project.
 - `godot/GodotXaml.Addon.csproj`: the addon's build, which the solution leaves out. `./run.ps1 godot-build` builds its Debug configuration and `./run.ps1 godot-export-build` its `ExportDebug` and then its `ExportRelease`, stopping at the first failure; code under `#if TOOLS` exists only in Debug, so only the export builds catch a file outside `#if TOOLS` that reaches an editor-only symbol.
 
   The pre-push hooks run both, export first so the restore left in `godot/obj/` is Debug's, and `.github/workflows/build-addon.yml` builds Debug, `ExportDebug` and `ExportRelease` in CI, each on Godot.NET.Sdk 4.7.2 and 4.8.0, as a matrix (it needs the Godot .NET SDK and GodotSharp packages, no Godot binary).
-- `godot/checks/`: headless checks inside Godot 4.7.2 or 4.8 (`Checks.cs` prints `CHECK <id> PASS|FAIL` and `DONE <passed>/<total>`; `Checks.PreviewWorld.cs` is a second part of the same class).
+- `godot/checks/`: headless checks inside Godot 4.7.2 or 4.8 (`Checks.cs` prints `CHECK <id> PASS|FAIL` and `DONE <passed>/<total>`; `Checks.PreviewWorld.cs` is a second part of the same class). `Checks.ThemeTypes.cs` loads and saves a grouped Theme.
 
   They cover the core and its XML library loading, the loader and saver registering and being chosen, a parse error failing a load, an absolute OS path loading, the extension lists of the two loaders, dependencies, renames (uids, relative paths), a threaded load, and the relative-spelling helper.
 

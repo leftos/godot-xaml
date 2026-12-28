@@ -21,7 +21,7 @@ Rejected:
 6. **One text.** A Theme's text is the same under every bundled metadata version, the marker aside.
 7. **In place.** A sub-resource is written in its type only when it is used once, by a bare reference, on a sayable item of an object kind whose name is not repeated, and is on no cycle. Its id is made from the same place as today.
 8. **Comments.** A type's comments live on its record, matched by type name; an item's on its property, matched by Godot name. A dropped one is reported (`GXC0117`).
-9. **No dotted keys.** No writer makes an `x:Key` holding a dot, since the dot inside `{…}` belongs to item references.
+9. **No new dotted keys.** No conversion mints an `x:Key` holding a dot, since the dot inside `{…}` belongs to item references; one a file already has is kept.
 
 The conversion decides that a resource goes in place by predicting what the writer will do. Both ask one shared function, and a property-based test holds them together.
 

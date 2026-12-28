@@ -41,13 +41,13 @@ Error. `The document has no root element.` The file is empty, or holds only comm
 
 ### GX0101 Unknown x: element
 
-Error. `<x:Name> is not an element of the format.` The format's elements are `x:Uids` (and `x:Uid` in it), `x:Resources`, `x:Instance`, `x:Override`, `x:Connect` and `x:Prop`. Check the spelling.
+Error. `<x:Name> is not an element of the format.` The format's elements are `x:Uids` (and `x:Uid` in it), `x:Resources`, `x:Instance`, `x:Override`, `x:Connect`, `x:Prop` and `x:ThemeType`. Check the spelling.
 
 A name the format does not have at all also gets a hint, since a newer godot-xaml may have written the file: `If a newer godot-xaml wrote this file, read it with that version; a repo that pins one runs it as dotnet godot-xaml.` An element that is only in the wrong place, such as `x:Uid` outside `x:Uids`, gets no hint.
 
 ### GX0102 Unknown x: attribute
 
-Error. `<tag> takes no attribute x:Name.` The attribute is not one the format defines, or this element cannot carry it, such as `x:Key` outside `x:Resources`, or an attribute on `x:Uids` or `x:Resources`. The `x:` attributes are listed in [the format reference](README.md#x-attributes-on-a-node).
+Error. `<tag> takes no attribute x:Name.` The attribute is not one the format defines, or this element cannot carry it, such as `x:Key` outside `x:Resources`, or an attribute on `x:Uids` or `x:Resources`. On [`x:ThemeType`](README.md#theme-types-xthemetype), an attribute that is neither `Name`, `Base` nor an item (`Colors.font_color`) is reported too. The `x:` attributes are listed in [the format reference](README.md#x-attributes-on-a-node).
 
 A name no element takes also gets the hint of `GX0101` about a newer godot-xaml. A known name in the wrong place does not.
 
@@ -73,6 +73,7 @@ Error. A value is not text of its property's type. The message says what was exp
 - `Expected Godot value text: …`
 - `Expected names joined with commas, or a Godot array of strings.`
 - `ExtResource(…) is not used in .xscn; refer to a file as Resource("res://…").`
+- `Expected a theme type's name, which holds no '/'.`
 
 A signal-named attribute that is a property, such as `Pressed` on an instance, an override or an unknown class, adds `To connect a signal here, use <x:Connect Signal="Pressed" Method="OnPressed" />.` The attribute is still a property; write the signal as `x:Connect`.
 
@@ -95,6 +96,8 @@ Error. An element lacks an attribute it needs:
 - `<tag> in x:Resources needs x:Key.`
 - `<StyleBoxFlat> in x:Resources has an empty x:Key; every entry needs one.` The message spans the whole `x:Key` attribute. The entry is not read, as with `GX0116`, so two empty keys give two `GX0108` and no `GX0116`.
 - `<x:Connect> needs Signal="…" or GodotSignal="…".`
+- `<x:ThemeType> needs Name="…", the theme type.`
+- `<x:ThemeType> has an empty Name; every theme type needs one.`
 - `<x:Uid>` needs `Path` and `Value`; `<x:Prop>` needs `Name` and `Value`; `<x:Connect>` needs `Method`.
 
 ### GX0109 Misplaced namespace declaration
@@ -118,7 +121,9 @@ Error. An element sits where the format does not allow it. The cases:
 - an element inside `x:Uid`, `x:Prop` or `x:Connect`;
 - something other than `x:Uid` in `x:Uids`;
 - something other than a resource in `x:Resources`;
-- a format element other than `x:Instance` as the root.
+- a format element other than `x:Instance` as the root;
+- `x:ThemeType` outside a `Theme`, or under a class the metadata does not know;
+- something other than its own property element in `x:ThemeType`.
 
 The message names the case.
 
@@ -127,6 +132,8 @@ The message names the case.
 Error. A property element (`<Owner.Property>`) does not begin with its parent's own tag, or does not hold exactly one resource element. Rename it after the parent's tag, as `<Button.Theme>` inside `<Button>`, and give it one resource.
 
 A property element with an empty name or an empty dotted segment (`<Control.>`, `<Control.Theme.>`, `<Control..a>`) reports `<Control.> names no property; write <Control.Property>.` at the tag name, and adds no property.
+
+In a `Theme`, a property element of `x:ThemeType` that names no item holding a resource (only `Fonts`, `Icons`, `Sounds` and `Styles` items do) is reported too, as is an `x:ThemeType` written directly in a property element.
 
 ### GX0113 Repeated attribute
 
@@ -338,6 +345,11 @@ Warning. A placeholder (`x:InstancePlaceholder`) whose tag names a class other t
 ### GXC0117 Comment dropped
 
 Warning. A save could not carry a comment of the file it replaced, because what the comment preceded is gone. The message names it. A node renamed in a file with no `x:UniqueId` is matched by path only, so its comments are dropped.
+
+A Theme's comments drop with these reasons too:
+
+- `the Theme has no item of that type to group`: the type of a commented `x:ThemeType` has no item left for an element to hold, as after a rename of the type;
+- `its inline resource is now the x:Resources entry Key`: the resource is written from a table entry now, which keeps its own comments.
 
 ### GXC0118 Instanced class unreadable
 

@@ -29,6 +29,10 @@ The run reads every `.xscn` and `.xres` under the project with the metadata its 
 
 It skips what `convert --project` skips, including the project's top-level `addons/`. An addon's files keep their marker, and every host still reads them by it.
 
+## Themes grouped by type
+
+A save, a conversion and `godot-xaml format` write a `Theme`'s items in [`x:ThemeType`](../format/README.md#theme-types-xthemetype) elements. godot-xaml 0.7.0 and older cannot read such a file, so update the `GodotXaml.Core` package, the addon, the command-line tool and the language server together, before anyone saves a theme. A file with its items in `x:Prop` elements still reads.
+
 ## What the diagnostics mean
 
 - **`GXT0006`**: a file's marker names neither the `--from` you passed nor the `--to` version. Fix `--from`, or leave it out.
