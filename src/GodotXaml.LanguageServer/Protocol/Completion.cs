@@ -41,6 +41,9 @@ internal enum CompletionItemKind
     /// <summary>A bool value, <c>True</c> or <c>False</c>.</summary>
     Value = 12,
 
+    /// <summary>A theme's named color.</summary>
+    Color = 16,
+
     /// <summary>A name of the format: an <c>x:</c> element or attribute, <c>Name</c>, <c>Script</c>.</summary>
     Keyword = 14,
 

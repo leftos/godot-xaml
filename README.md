@@ -59,7 +59,7 @@ The language server gives an editor diagnostics, formatting, hover, completions,
 
 The macOS executables are signed and notarised; see [the limitations](docs/guide/limitations.md#tooling) for what that does and does not cover.
 
-Completion and hover cover a Theme's types and their items ([`x:ThemeType`](docs/format/README.md#theme-types-xthemetype)).
+Completion and hover cover a Theme's types and their items ([`x:ThemeType`](docs/format/README.md#theme-types-xthemetype)) and its [theme names](docs/format/README.md#theme-names).
 
 No editor extension that launches it exists yet; point an editor's LSP client at the executable. See [Getting started](docs/guide/getting-started.md#editor-support).
 

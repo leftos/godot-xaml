@@ -16,7 +16,8 @@ internal sealed record ValueCandidates(TextSpan Replace, IEnumerable<CompletionC
 /// over the whole value; a flags member over the space- or comma-separated word at the cursor, less the members the other
 /// parts hold; <c>True</c> and <c>False</c> for a bool; and, for a resource property or a theme override whose hint takes
 /// a resource, a <c>{Key}</c> for each root <c>x:Resources</c> entry whose class the hint takes (an entry of unknown class
-/// included). A <c>res://</c> path in any attribute takes the entries of its folder. An <c>x:Connect</c>'s
+/// included); for a color or a whole number in a Theme, a <c>{Type.item}</c> for each item it may name. A <c>res://</c>
+/// path in any attribute takes the entries of its folder. An <c>x:Connect</c>'s
 /// <c>Signal</c> takes the signals of the node it sits in. Otherwise an unknown class or attribute, an <c>x:</c>
 /// attribute, a signal and every other type get none.
 /// </summary>
@@ -45,7 +46,27 @@ internal sealed class ValueCompletions(CompletionScope scope, XscnCursorContext 
             return Signals();
         }
 
-        return IsThemeType() ? ThemeTypeValues() : PropertyValues();
+        // A slot that takes a theme item's name offers nothing of its own.
+        return (IsThemeType() ? ThemeTypeValues() : PropertyValues()) ?? ThemeNames();
+    }
+
+    // The items the value may name, less those that would make a ring.
+    private ValueCandidates? ThemeNames()
+    {
+        if (scope.SpaceTyped || ThemeNameRules.At(scope.Metadata, scope.Text, scope.Parse.Document, context) is not { } slot)
+        {
+            return null;
+        }
+
+        CompletionItemKind kind = slot.IsColor ? CompletionItemKind.Color : CompletionItemKind.Value;
+        List<CompletionCandidate> names = [.. slot.Items.Values.Where(item => !slot.MakesRing(item)).Select(item => ThemeName(item, kind))];
+        return names.Count == 0 ? null : Values(names);
+    }
+
+    private static CompletionCandidate ThemeName(ThemeNameItem item, CompletionItemKind kind)
+    {
+        string label = "{" + item.Name + "}";
+        return new CompletionCandidate(label, kind, item.Value, Escaped(label));
     }
 
     // The attribute's name is read first: the format's prefix needs the document's parse.

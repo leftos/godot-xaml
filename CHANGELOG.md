@@ -8,7 +8,7 @@
 - A theme's colors and sizes can name another item of the theme, as `Colors.font_color="{Palette.blood}"`, and take its value.
 - `godot-xaml snap-colors` moves colors saved with rounded decimals onto their hex value, once; `--check` only lists them.
 - `check` warns about a `ThemeTypeVariation` no theme of the project has and theme types nothing uses; `--warnings-as-errors` makes warnings fail.
-- The language server completes and describes a Theme's types (`x:ThemeType`), their items and values.
+- The language server completes and describes a Theme's types (`x:ThemeType`), their items, values and named colors and sizes.
 - Project Settings lists `godot_xaml/preview_server/allow_scripts`, off by default, under Advanced Settings.
 
 ### Changed

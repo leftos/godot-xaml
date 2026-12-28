@@ -12,9 +12,10 @@ namespace GodotXaml.LanguageServer;
 
 /// <summary>
 /// Answers a hover with a fenced signature line and, where the class reference has one, the description: on a class tag, a
-/// property, theme override or signal attribute, an enum member in a value, a <c>{Key}</c> reference and an <c>x:</c>
-/// attribute. Anything else (whitespace, content, a comment, an unknown prefix or class, a name the metadata lacks) has no
-/// hover. The class reference of each Godot minor version is read on the first hover that needs it, and kept.
+/// property, theme override or signal attribute, an enum member in a value, a <c>{Key}</c> reference, a theme item's
+/// <c>{Type.item}</c> name and an <c>x:</c> attribute. Anything else (whitespace, content, a comment, an unknown prefix or
+/// class, a name the metadata lacks) has no hover. The class reference of each Godot minor version is read on the first
+/// hover that needs it, and kept.
 /// </summary>
 internal sealed partial class HoverHandler(DocumentStore store, ProjectCache projects, ParseCache cache, DocsLoader loadDocs)
 {
@@ -308,7 +309,7 @@ internal sealed partial class HoverHandler(DocumentStore store, ProjectCache pro
             Match key = KeyReference().Match(value);
             if (key.Success)
             {
-                return Reference(key.Groups[1].Value, context.Replace);
+                return Braced(context, key.Groups[1].Value);
             }
 
             if (IsThemeType(context))
@@ -317,6 +318,26 @@ internal sealed partial class HoverHandler(DocumentStore store, ProjectCache pro
             }
 
             return NameRules.PropertyOf(metadata, context) is { } property ? EnumValue(property, context.Replace) : null;
+        }
+
+        // A name in braces is a theme item's where the value takes one, else an x:Resources key.
+        private Found? Braced(XscnCursorContext context, string name)
+        {
+            XscnDocument parsed = cache.Get(document, metadata).Document;
+            return ThemeNameRules.At(metadata, text, parsed, context) is { } slot
+                ? ThemeName(slot, name, context.Replace)
+                : Reference(name, context.Replace);
+        }
+
+        private static Found? ThemeName(ThemeNameSlot slot, string name, TextSpan span)
+        {
+            if (slot.Items.GetValueOrDefault(name) is not { } item)
+            {
+                return null;
+            }
+
+            string value = item.Reference is { } next ? $"{{{next}}}, {item.Value}" : item.Value;
+            return new Found($"{{{name}}}: {(slot.IsColor ? "Color" : "int")}", [value], span);
         }
 
         private Found? Reference(string key, TextSpan span)
