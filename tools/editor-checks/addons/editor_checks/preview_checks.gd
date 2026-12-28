@@ -86,8 +86,10 @@ const ALLOW_SCRIPTS_SETTING := "godot_xaml/preview_server/allow_scripts"
 const DISCOVERY_FRAMES := 120
 const COLOR_TOLERANCE := 0.02
 const PreviewClient := preload("res://addons/editor_checks/preview_client.gd")
+const GuardChecks := preload("res://addons/editor_checks/guard_checks.gd")
 
 # The editor checks plugin, untyped so its own helpers can be called on it.
+var guard: GuardChecks
 var _checks
 var _tree: SceneTree
 var _window_baseline := PackedInt32Array()
@@ -99,6 +101,7 @@ var _leaves_unreadable: Array[String] = []
 func _init(checks: EditorPlugin) -> void:
 	_checks = checks
 	_tree = checks.get_tree()
+	guard = GuardChecks.new(checks, self)
 
 
 func _join(first: String, second: String) -> String:
@@ -175,7 +178,10 @@ func _reload_session(held: PreviewClient) -> String:
 	var failure: String = connected["failure"]
 	if not failure.is_empty():
 		return "before the reload: %s" % failure
-	failure = await _checks._rebuild_on_run()
+	failure = await guard.guarded_render_failure(held, 2, "before the reload")
+	failure = _join(failure, guard.guard_failure(true, "before the reload"))
+	if failure.is_empty():
+		failure = await _checks._rebuild_on_run()
 	if not failure.is_empty():
 		return failure
 	var old_name := old_file.get_file()
@@ -185,7 +191,11 @@ func _reload_session(held: PreviewClient) -> String:
 	if not failure.is_empty():
 		return failure
 	var new_file := _discovery_file_except(old_name)
-	failure = await _renewed_server_failure(held, old_file, connected["info"], new_file)
+	# The state after a reload, however it came about; the render on the new server then shows the
+	# loader added.
+	failure = guard.guard_failure(false, "after the reload, before any render on the new server")
+	var renewal := await _renewed_server_failure(held, old_file, connected["info"], new_file)
+	failure = _join(failure, renewal)
 	return _join(failure, await _setting_followed_failure())
 
 
@@ -209,10 +219,13 @@ func _renewed_server_failure(
 		failure = _join(failure, "the held connection got %s, not closed" % _describe_reply(after))
 	var fresh := PreviewClient.new(_tree)
 	var connected := await _preview_connect(fresh, new_file)
-	fresh.close()
 	var new_failure: String = connected["failure"]
 	if not new_failure.is_empty():
 		failure = _join(failure, "the new server: %s" % new_failure)
+	else:
+		failure = _join(failure, await guard.guarded_render_failure(fresh, 2, "on the new server"))
+		failure = _join(failure, guard.guard_failure(true, "after a render on the new server"))
+	fresh.close()
 	return _join(failure, await _old_port_failure(int(old_info["port"]), int(info["port"])))
 
 
@@ -827,8 +840,13 @@ func _preview_session(client: PreviewClient, discovery: String) -> String:
 		return failure
 	var text := FileAccess.get_file_as_string(E13_PATH)
 	var params := {"document": E13_PATH, "text": text, "width": 320, "height": 240, "scale": 2}
+	# The first render of this editor, which is what registers the guard's loader.
+	failure = guard.guard_failure(false, "before this editor's first render")
 	var fresh: Dictionary = await client.request(2, "render", params)
-	failure = _fresh_image_failure(fresh)
+	failure = _join(failure, _fresh_image_failure(fresh))
+	failure = _join(failure, guard.guard_failure(true, "after this editor's first render"))
+	# Asking must not itself drop the loader asked about.
+	failure = _join(failure, guard.guard_failure(true, "asked again after that render"))
 	if not failure.is_empty():
 		return failure
 	params["text"] = text.replace("</Control>", "")

@@ -12,7 +12,7 @@ Also built: the judge's proof against the paths Godot asks its loaders for (GXAM
 
 Built: the load guard (`XscnPreviewGuard`, `XscnPreviewGuardLoader`) with its canary and its stand-ins, and the report that feeds it the paths the judge accepts (`XscnPreviewReferences.ReportAccepted`, `XscnPreviewInstances.Accepts`). The guard is armed around the scripts-off build (`XscnPreviewScene.LoadStripped`).
 
-Open: the editor checks (GXAML-378). [The guard](#the-guard) and [Invariants and sites](#invariants-and-sites) say how the guard works.
+Also built: the guard's editor checks, which drive the preview server in a real editor (E13, E16, E23 and E24 in `tools/editor-checks/addons/editor_checks/`). [The guard](#the-guard) and [Invariants and sites](#invariants-and-sites) say how the guard works.
 
 The engine behaviour is read from source, and [Probes](#probes) records what runs on 4.7.2 and 4.8 showed.
 
@@ -30,8 +30,6 @@ Owner ruling on the parsers: the ports of Godot's comment stripper, tokenizer an
 Owner ruling on the release: the judge ships alone in this release (GXAML-331 to GXAML-333), and the guard in the one after it (GXAML-334).
 
 Owner ruling on the order: GXAML-306 and GXAML-307 come first in the next release, right after GXAML-294.
-
-Order of work: the editor checks (GXAML-378).
 
 ## Why translation is contained
 
@@ -103,6 +101,8 @@ A load is recorded by `_Load`, not by `_RecognizePath`, which existence tests as
 
 The plugin calls `Remove` before an assembly reload and when it leaves the tree (`XscnEditorPlugin.OnBeforeSerialize`, `_ExitTree`): a guard left in place would come back alive after the reload, unknown to the new assembly. Turning the preview server's setting off leaves it. It is never a `[GlobalClass]`: the engine would add a second one at the back.
 
+The editor checks do not show that the call before a reload is needed: E16 passes without it, since Godot drops scripted loaders around a reload by itself.
+
 Unarmed or off the arming thread, `_RecognizePath` returns false without judging the path. `_Exists` always returns false. `_GetResourceUid` always returns -1, or the engine tries to open a `.uid` file for the guard on each uid query.
 
 ## Invariants and sites
@@ -162,7 +162,9 @@ What the proof does not show:
 
 ## Case rows that must become tests
 
-All the map's case-table rows, plus one per gap. The rows on what the guard answers, its canary, another thread and a held resource are checks in `Checks.PreviewGuard.cs` (C380 to C389, and C395 for a preview's own build), and C334 previews the proof's honest documents with it armed. The rows for a first scan, a `class_name` script and an assembly reload are GXAML-378.
+All the map's case-table rows, plus one per gap. The rows on what the guard answers, its canary, another thread and a held resource are checks in `Checks.PreviewGuard.cs` (C380 to C389, and C395 for a preview's own build), and C334 previews the proof's honest documents with it armed.
+
+In a real editor, E23 holds a `@tool` texture in the cache and names it by `[img]`, E24 covers the `class_name` script row and E16 the assembly reload row. The first scan row has no check: a render waits while the editor scans and only a render adds the loader, so a first scan finds none to drop; E13 shows an editor's first render adding it.
 
 | Case | Expect |
 |---|---|

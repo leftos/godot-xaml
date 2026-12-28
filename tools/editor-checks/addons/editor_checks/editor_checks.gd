@@ -32,6 +32,9 @@ const E12_XRES_TEXT := (
 	'<Resource xmlns:x="https://github.com/leftos/godot-xaml/format/1"'
 	+ ' Script="res://fixtures/E12Named.gd" count="3" />\n'
 )
+const E24_SCRIPT_PATH := "res://fixtures/E24Named.gd"
+const E24_CLASS := "E24NamedResource"
+const E24_SCRIPT_TEXT := "class_name E24NamedResource\nextends Resource\n"
 const PreviewChecks := preload("res://addons/editor_checks/preview_checks.gd")
 
 var _mode := ""
@@ -74,10 +77,12 @@ func _run() -> void:
 			await _report("E13", await _preview.check_preview_image())
 			await _report("E14", await _preview.check_preview_placeholder_strip())
 			await _report("E15", await _preview.check_preview_placeholder_script())
+			await _report("E23", await _preview.guard.check_preview_held_texture())
 			await _report("E17", await _preview.check_preview_class_refusals())
 			await _report("E18", await _preview.check_preview_particles_3d())
 			await _report("E22", await _preview.check_preview_camera())
 			await _report("E19", await _preview.check_preview_leaves_project())
+			await _report("E24", await _preview.guard.check_preview_new_class())
 			await _report("E16", await _preview.check_preview_reload())
 		_:
 			await _report("MODE", "unknown mode '%s'; expected run or reopen" % _mode)
@@ -574,10 +579,7 @@ func _check_class_removed() -> String:
 	failure = await _wait_for(known_and_listed, listed)
 	if not failure.is_empty():
 		return "%s (%s)" % [failure, _describe_dock(E12_SCRIPT_PATH)]
-	failure = await _press_in_dock(E12_SCRIPT_PATH, KEY_DELETE)
-	if failure.is_empty():
-		var shown := "the dock's Remove dialog for %s" % E12_SCRIPT_PATH
-		failure = await _wait_for(func(): return _remove_dialog() != null, shown)
+	failure = await _ask_to_remove(E12_SCRIPT_PATH)
 	if not failure.is_empty():
 		return failure
 	failure = _remove_through_dialog()
@@ -588,6 +590,53 @@ func _check_class_removed() -> String:
 		"%s to be gone and %s no longer found as its class" % [E12_SCRIPT_PATH, E12_XRES_PATH]
 	)
 	return await _wait_for(_class_removed_landed, what)
+
+
+# Writes a script with a class_name of its own and waits for the class list update, which drops
+# every scripted loader before it emits (editor/file_system/editor_file_system.cpp,
+# _update_script_classes).
+func _add_listed_class() -> String:
+	var fs := EditorInterface.get_resource_filesystem()
+	var updated := [false]
+	var on_updated := func() -> void: updated[0] = true
+	fs.script_classes_updated.connect(on_updated)
+	var failure := _write_project_file(E24_SCRIPT_PATH, E24_SCRIPT_TEXT)
+	if failure.is_empty():
+		var landed := func() -> bool:
+			var known := _known_to_filesystem(E24_SCRIPT_PATH)
+			return known and updated[0] and _class_registered(E24_SCRIPT_PATH, E24_CLASS)
+		var what := "%s to register the global class %s" % [E24_SCRIPT_PATH, E24_CLASS]
+		failure = await _wait_for(landed, what)
+	fs.script_classes_updated.disconnect(on_updated)
+	return failure
+
+
+# Removes that script through the dock, as E12 removes its own; "" also when it was never written.
+func _delete_listed_class() -> String:
+	if not FileAccess.file_exists(E24_SCRIPT_PATH):
+		return ""
+	var listed := "the FileSystem dock to list %s" % E24_SCRIPT_PATH
+	var failure := await _wait_for(_dock_lists.bind(E24_SCRIPT_PATH), listed)
+	if failure.is_empty():
+		failure = await _ask_to_remove(E24_SCRIPT_PATH)
+	if not failure.is_empty():
+		return failure
+	_remove_dialog().get_ok_button().pressed.emit()
+	var gone := func() -> bool:
+		return (
+			not FileAccess.file_exists(E24_SCRIPT_PATH)
+			and _scan_done()
+			and not _class_registered(E24_SCRIPT_PATH, E24_CLASS)
+		)
+	return await _wait_for(gone, "%s and its class to be gone" % E24_SCRIPT_PATH)
+
+
+func _ask_to_remove(path: String) -> String:
+	var failure := await _press_in_dock(path, KEY_DELETE)
+	if not failure.is_empty():
+		return failure
+	var shown := "the dock's Remove dialog for %s" % path
+	return await _wait_for(func(): return _remove_dialog() != null, shown)
 
 
 func _check_plugin_toggle() -> String:
@@ -628,7 +677,7 @@ func _add_class_and_xres() -> String:
 	var what := "%s to register the global class %s" % [E12_SCRIPT_PATH, E12_CLASS]
 	failure = await _wait_for(_known_to_filesystem.bind(E12_SCRIPT_PATH), what)
 	if failure.is_empty():
-		failure = await _wait_for(_class_registered, what)
+		failure = await _wait_for(_class_registered.bind(E12_SCRIPT_PATH, E12_CLASS), what)
 	if not failure.is_empty():
 		return failure
 	failure = _write_project_file(E12_XRES_PATH, E12_XRES_TEXT)
@@ -700,11 +749,11 @@ func _remove_dialog() -> ConfirmationDialog:
 	return null
 
 
-func _class_registered() -> bool:
+func _class_registered(path: String, named: String) -> bool:
 	if not _scan_done():
 		return false
 	for entry in ProjectSettings.get_global_class_list():
-		if entry["path"] == E12_SCRIPT_PATH and entry["class"] == E12_CLASS:
+		if entry["path"] == path and entry["class"] == named:
 			return true
 	return false
 
