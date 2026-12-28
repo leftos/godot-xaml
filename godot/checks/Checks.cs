@@ -664,6 +664,14 @@ public partial class Checks : Node
             ("C141", PreviewServerRefusesMalformedFrames),
             ("C142", PreviewServerRendersRects),
             ("C143", PreviewServerKeepsTheLatestRender),
+            // A render's image is encoded off the main thread, and its reply and the images kept are bounded.
+            ("C346", async () => Failures(await PreviewEncodesOffTheMainThread(), await PreviewSurvivesAThrowingEncode())),
+            (
+                "C347",
+                async () => Failures(await PreviewHoldsTheNextRender(), await PreviewStopsDuringAnEncode(), await PreviewClosesDuringAnEncode())
+            ),
+            ("C348", PreviewBoundsAReply),
+            ("C349", PreviewBoundsTheStoredBytes),
             // With scripts off, no translated text of a shown preview is looked up in the project's translations.
             ("C241", ATranslatedTextRunsNoScriptWhileAPreviewIsShown),
             ("C251", APreviewRendersInAWorldOfItsOwn),
@@ -7708,6 +7716,24 @@ public partial class Checks : Node
 
         internal List<string> Inspected { get; } = [];
 
+        private volatile Action? pumped;
+
+        // Called by the frame loop on the main thread each time a pump has returned.
+        internal Action? Pumped
+        {
+            get => pumped;
+            set => pumped = value;
+        }
+
+        private volatile Action? stopped;
+
+        // Called by the frame loop on the main thread each time a stop it was asked for has returned.
+        internal Action? Stopped
+        {
+            get => stopped;
+            set => stopped = value;
+        }
+
         // Holds the pump; the task completes once the frame loop has seen the hold, so nothing the client sends after it
         // can begin a render.
         internal Task PauseAsync()
@@ -7911,12 +7937,14 @@ public partial class Checks : Node
             if (driver.StopAsked)
             {
                 server.Stop();
+                driver.Stopped?.Invoke();
             }
 
             driver.AcknowledgePause();
             if (!driver.Paused)
             {
                 server.Pump();
+                driver.Pumped?.Invoke();
             }
 
             driver.ViewportSizes.AddRange(GetChildren().OfType<SubViewport>().Select(viewport => viewport.Size));

@@ -59,17 +59,19 @@ internal sealed record PreviewIssueInfo(string Code, string Severity, string Mes
 /// <param name="Issues">The conversion's issues.</param>
 /// <param name="Loaded">Whether the scene was instantiated; false when the preview has no root.</param>
 /// <param name="Image">
-/// The rendering as a base64 PNG, of the clamped image size; null, and left out of the JSON, when there is none (headless,
-/// nothing drew in time, or a text that does not parse or convert with no good image kept).
+/// The rendering as a PNG, base64 in the JSON, of the clamped image size; null, and left out of the JSON, when there is none
+/// (headless, nothing drew in time, a text that does not parse or convert with no good image kept, or one that does not fit).
 /// </param>
 /// <param name="Stale">Whether <paramref name="Image"/> is the last good image, kept from an earlier render of the document.</param>
+/// <param name="ImageOmitted">Why an image there is was left out; null, and left out of the JSON, when none was.</param>
 internal sealed record PreviewRenderResult(
     IReadOnlyList<PreviewRectInfo> Rects,
     IReadOnlyList<PreviewDiagnosticInfo> Diagnostics,
     IReadOnlyList<PreviewIssueInfo> Issues,
     bool Loaded,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Image,
-    bool Stale
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] byte[]? Image,
+    bool Stale,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ImageOmitted
 );
 
 /// <summary>The discovery file's content: what a client needs to reach this editor's server.</summary>
@@ -146,6 +148,9 @@ internal static class XscnPreviewProtocol
     /// <summary>The server is stopping.</summary>
     internal const int Stopping = -32004;
 
+    /// <summary>The render's reply is over the size a reply can hold, its image left out.</summary>
+    internal const int ReplyTooLarge = -32005;
+
     /// <summary>The request was cancelled, superseded by a newer one for its document, or over the queue's cap.</summary>
     internal const int Cancelled = -32800;
 
@@ -159,6 +164,7 @@ internal static class XscnPreviewProtocol
         [NotAuthenticated] = "Not authenticated: a connection opens with a ping that carries the discovery file's token.",
         [InvalidDocument] = "Invalid document path: a res:// .xscn path without .., \\ or NUL is expected.",
         [Stopping] = "The preview server is stopping.",
+        [ReplyTooLarge] = "the reply is over the size a reply can hold",
         [Cancelled] = "Request cancelled or superseded.",
     };
 

@@ -5,7 +5,6 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Sockets;
-using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Channels;
@@ -23,16 +22,18 @@ namespace GodotXaml.Addon;
 /// <remarks>
 /// <para>
 /// The accept loop, each connection's reader and each connection's writer run on the thread pool, never on Godot's
-/// main-thread context, and never call Godot. Every Godot call runs on the main thread, in <see cref="Pump"/>, which the
-/// host calls each frame, and in <see cref="Start"/> and <see cref="Stop"/>. The main thread hands a reply to the
-/// connection's outbox, whose writer sends it, so it never writes to a socket. One lock covers the stopping flag, the
-/// pending renders and the connections.
+/// main-thread context, and never call Godot. Godot is called on the main thread, in <see cref="Pump"/>, which the host
+/// calls each frame, and in <see cref="Start"/> and <see cref="Stop"/>, but for one thing: a render's reply is built by a
+/// worker on the thread pool, which encodes the image the main thread read back and disposes it. A reply goes to the
+/// connection's outbox, whose writer sends it, so neither ever writes to a socket. One lock covers the stopping flag, the
+/// pending renders, the connections and their last good images.
 /// </para>
 /// <para>
 /// A connection opens with <c>ping {token, project}</c> within <see cref="XscnPreviewFraming.MaxUnauthenticatedBody"/>
 /// and ten seconds; any other first request is refused and the connection closed. At most one render runs at a time, and
 /// at most one waits per connection and document: a newer one supersedes it, which answers
-/// <see cref="XscnPreviewProtocol.Cancelled"/>.
+/// <see cref="XscnPreviewProtocol.Cancelled"/>. A render runs until its worker has ended, so replies to one document leave in
+/// order and none reads an older image than the last one made.
 /// </para>
 /// </remarks>
 /// <param name="discoveryFolder">The folder the discovery file goes in, a full path.</param>
@@ -45,6 +46,12 @@ internal sealed class XscnPreviewServer(string discoveryFolder, string project, 
 
     /// <summary>The largest SubViewport side; a larger request is clamped before the size is set, which allocates.</summary>
     internal const int MaxSide = 4096;
+
+    /// <summary>The largest body of a render reply: the largest a reader with the framing's own cap accepts.</summary>
+    internal const int MaxReplyBody = XscnPreviewFraming.MaxAuthenticatedBody;
+
+    /// <summary>The most bytes of PNG the last good images of one connection take.</summary>
+    internal const int MaxStoredBytes = 64 * 1024 * 1024;
 
     private const int MaxAuthenticated = 8;
 
@@ -63,8 +70,13 @@ internal sealed class XscnPreviewServer(string discoveryFolder, string project, 
     // A render whose SubViewport has not drawn this many frames after its start answers with no image.
     private const ulong MaxImageFrames = 30;
 
-    // The last good images kept per connection, one per document; the oldest goes first.
+    // The last good images kept per connection, one per document; the oldest goes first, here and over the byte limit.
     private const int MaxStoredImages = 16;
+
+    private const int Mebibyte = 1024 * 1024;
+
+    // What an image adds to a reply's body beside its base64 text: "image":"",
+    private const int ImageFieldOverhead = 11;
 
     private static readonly TimeSpan AuthenticationDeadline = TimeSpan.FromSeconds(10);
 
@@ -72,7 +84,7 @@ internal sealed class XscnPreviewServer(string discoveryFolder, string project, 
 
     private static readonly TimeSpan FlushBound = TimeSpan.FromSeconds(2);
 
-    private static readonly TimeSpan JoinBound = TimeSpan.FromSeconds(5);
+    private const int DefaultJoinSeconds = 5;
 
     private static readonly TimeSpan FirstBackoff = TimeSpan.FromMilliseconds(100);
 
@@ -84,14 +96,23 @@ internal sealed class XscnPreviewServer(string discoveryFolder, string project, 
 
     private readonly HashSet<Connection> connections = [];
 
-    // Each connection's last good images, oldest first, under the lock; dropped when the connection leaves and at the stop.
-    private readonly Dictionary<Connection, List<(string Document, string Image)>> lastImages = [];
+    // Each connection's last good images as PNG, oldest first, under the lock; dropped when the connection leaves and at the
+    // stop.
+    private readonly Dictionary<Connection, List<(string Document, byte[] Image)>> lastImages = [];
 
     private readonly CancellationTokenSource stopSource = new();
 
     private volatile Func<SubViewport, Image?>? imageSource;
 
     private volatile Func<ulong>? framesDrawnSource;
+
+    private volatile Action? encoding;
+
+    private volatile int replyLimit = MaxReplyBody;
+
+    private volatile int joinSeconds = DefaultJoinSeconds;
+
+    private volatile int storedLimit = MaxStoredBytes;
 
     private TcpListener? listener;
 
@@ -109,6 +130,9 @@ internal sealed class XscnPreviewServer(string discoveryFolder, string project, 
 
     private ActiveRender? active;
 
+    // The render whose reply a worker is building, set once its image is read; no other starts until the worker has ended.
+    private Answering? answering;
+
     private bool pumping;
 
     /// <summary>The loopback port the server listens on; 0 before it started.</summary>
@@ -122,7 +146,7 @@ internal sealed class XscnPreviewServer(string discoveryFolder, string project, 
 
     /// <summary>
     /// A test seam: when set, the render's image comes from it instead of the SubViewport's texture, headless included, and
-    /// no draw is asked for. The server calls it on the main thread and frees the image it returns; null or an empty image
+    /// no draw is asked for. The server calls it on the main thread and disposes the image it returns; null or an empty image
     /// is "not drawn yet". Null, the default, reads the texture, which headless has none of.
     /// </summary>
     internal Func<SubViewport, Image?>? ImageSource
@@ -141,6 +165,37 @@ internal sealed class XscnPreviewServer(string discoveryFolder, string project, 
         set => framesDrawnSource = value;
     }
 
+    /// <summary>
+    /// A test seam: when set, the worker calls it before it encodes an image. A call that throws fails the render as an
+    /// encode that throws does.
+    /// </summary>
+    internal Action? Encoding
+    {
+        get => encoding;
+        set => encoding = value;
+    }
+
+    /// <summary>The most bytes a render reply's body may take; <see cref="MaxReplyBody"/> unless a check sets it.</summary>
+    internal int ReplyLimit
+    {
+        get => replyLimit;
+        set => replyLimit = value;
+    }
+
+    /// <summary>The most seconds a stop waits for the server's tasks to end; five unless a check sets it.</summary>
+    internal int JoinSeconds
+    {
+        get => joinSeconds;
+        set => joinSeconds = value;
+    }
+
+    /// <summary>The most bytes of PNG kept per connection; <see cref="MaxStoredBytes"/> unless a check sets it.</summary>
+    internal int StoredLimit
+    {
+        get => storedLimit;
+        set => storedLimit = value;
+    }
+
     /// <summary>The number of last good images kept for the connection whose client port is given; 0 when it has none.</summary>
     /// <param name="clientPort">The client's own port: the server's remote port for the connection.</param>
     /// <returns>The count, read under the server's lock.</returns>
@@ -149,6 +204,17 @@ internal sealed class XscnPreviewServer(string discoveryFolder, string project, 
         lock (gate)
         {
             return lastImages.Where(entry => entry.Key.RemotePort == clientPort).Sum(entry => entry.Value.Count);
+        }
+    }
+
+    /// <summary>The bytes of PNG kept for the connection whose client port is given; 0 when it has none.</summary>
+    /// <param name="clientPort">The client's own port: the server's remote port for the connection.</param>
+    /// <returns>The total, read under the server's lock.</returns>
+    internal long StoredBytes(int clientPort)
+    {
+        lock (gate)
+        {
+            return lastImages.Where(entry => entry.Key.RemotePort == clientPort).Sum(entry => BytesOf(entry.Value));
         }
     }
 
@@ -215,8 +281,9 @@ internal sealed class XscnPreviewServer(string discoveryFolder, string project, 
     }
 
     /// <summary>
-    /// Runs the render state machine one step: finishes the render in flight once its layout has settled, else starts the
-    /// newest pending render unless the editor is scanning or importing. Main thread only; the host calls it each frame.
+    /// Runs the render state machine one step: hands the render in flight to a worker once its layout has settled, else starts
+    /// the newest pending render unless a worker is still answering one or the editor is scanning or importing. It never
+    /// waits for the worker. Main thread only; the host calls it each frame.
     /// </summary>
     /// <exception cref="InvalidOperationException">Called off the main thread.</exception>
     internal void Pump()
@@ -251,6 +318,16 @@ internal sealed class XscnPreviewServer(string discoveryFolder, string project, 
             return;
         }
 
+        if (answering is { } current)
+        {
+            if (!current.Work.IsCompleted)
+            {
+                return;
+            }
+
+            answering = null;
+        }
+
         if (!Held() && TakeNewest() is { } next)
         {
             Begin(next);
@@ -258,9 +335,9 @@ internal sealed class XscnPreviewServer(string discoveryFolder, string project, 
     }
 
     /// <summary>
-    /// Stops the server: removes the discovery file, answers every queued render <see cref="XscnPreviewProtocol.Stopping"/>,
-    /// frees a half-done render, closes the listener and every connection, and joins its tasks within a bound, warning on
-    /// an overrun. Main thread only; synchronous and idempotent.
+    /// Stops the server: removes the discovery file, answers every queued render and the one in flight
+    /// <see cref="XscnPreviewProtocol.Stopping"/>, frees a half-done render, closes the listener and every connection, and
+    /// joins its tasks, the worker included, within a bound, warning on an overrun. Main thread only; synchronous and idempotent.
     /// </summary>
     internal void Stop()
     {
@@ -288,13 +365,21 @@ internal sealed class XscnPreviewServer(string discoveryFolder, string project, 
             active = null;
         }
 
+        Task work = Task.CompletedTask;
+        if (answering is { } current)
+        {
+            failed.Add(current.Render);
+            work = current.Work;
+            answering = null;
+        }
+
         foreach (PendingRender render in failed)
         {
             render.Complete(XscnPreviewProtocol.Error(render.Id, XscnPreviewProtocol.Stopping));
         }
 
         Flush(open);
-        Close(open);
+        Close(open, work);
     }
 
     /// <summary>Stops the server (<see cref="Stop"/>).</summary>
@@ -367,7 +452,8 @@ internal sealed class XscnPreviewServer(string discoveryFolder, string project, 
             [.. scene.Issues.Select(issue => new PreviewIssueInfo(issue.Code, issue.Severity.ToString(), issue.Message, issue.Location))],
             outcome.Loaded,
             outcome.Image,
-            outcome.Stale
+            outcome.Stale,
+            null
         );
 
     private static byte[] RenderReply(JsonElement id, PreviewRenderResult result) =>
@@ -396,7 +482,7 @@ internal sealed class XscnPreviewServer(string discoveryFolder, string project, 
         listener.Start();
         Port = ((IPEndPoint)listener.LocalEndpoint).Port;
         Token = System.Security.Cryptography.RandomNumberGenerator.GetHexString(64, lowercase: true);
-        tokenBytes = Encoding.UTF8.GetBytes(Token);
+        tokenBytes = System.Text.Encoding.UTF8.GetBytes(Token);
     }
 
     // A failed accept other than the stop's own backs off and goes on; nothing a peer does ends the loop.
@@ -541,7 +627,7 @@ internal sealed class XscnPreviewServer(string discoveryFolder, string project, 
             return XscnPreviewProtocol.Error(id, XscnPreviewProtocol.InvalidParams);
         }
 
-        if (!System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(token), tokenBytes))
+        if (!System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(System.Text.Encoding.UTF8.GetBytes(token), tokenBytes))
         {
             return XscnPreviewProtocol.Error(id, XscnPreviewProtocol.NotAuthenticated);
         }
@@ -766,7 +852,7 @@ internal sealed class XscnPreviewServer(string discoveryFolder, string project, 
         if (scene.Root is null || scene.Document is null)
         {
             scene.Root?.Free();
-            render.Complete(UnloadedReply(render, scene));
+            Answer(render, null, _ => UnloadedReply(render, scene));
             return;
         }
 
@@ -808,47 +894,139 @@ internal sealed class XscnPreviewServer(string discoveryFolder, string project, 
             return;
         }
 
-        if (frame < current.StartFrame + FramesToSettle || frame <= drawFrame || ReplyOrWait(current, frame) is not { } reply)
+        if (frame < current.StartFrame + FramesToSettle || frame <= drawFrame || ReadOrWait(current, frame) is not { } read)
         {
             return;
         }
 
         active = null;
         FreeIfValid(current.Viewport);
-        current.Render.Complete(reply);
+        if (read.Failed)
+        {
+            current.Render.Complete(XscnPreviewProtocol.Error(current.Render.Id, XscnPreviewProtocol.InternalError));
+            return;
+        }
+
+        Answer(current.Render, read.Image, png => LoadedReply(current, png));
     }
 
-    // The reply once the image is drawn, or once there is none to wait for; null while the image is still to come.
-    private byte[]? ReplyOrWait(ActiveRender current, ulong frame)
+    // The rects collected and the image read, once it is drawn or there is none to wait for; null while it is still to come.
+    private RenderRead? ReadOrWait(ActiveRender current, ulong frame)
     {
         try
         {
             current.Rects ??= XscnPreviewRects.Collect(current.Root, current.Document);
-            if ((DrawnSinceAsked(current) ? ReadImage(current.Viewport) : null) is not { } image)
-            {
-                return current.Drawn && frame < current.StartFrame + MaxImageFrames ? null : LoadedReply(current, null);
-            }
-
-            Store(current.Render, image);
-            return LoadedReply(current, image);
+            Image? image = DrawnSinceAsked(current) ? ReadImage(current.Viewport) : null;
+            return image is null && current.Drawn && frame < current.StartFrame + MaxImageFrames ? null : new RenderRead(image, false);
         }
 #pragma warning disable CA1031 // A collect or a read that throws answers an internal error; the server keeps serving.
         catch (Exception)
 #pragma warning restore CA1031
         {
-            return XscnPreviewProtocol.Error(current.Render.Id, XscnPreviewProtocol.InternalError);
+            return new RenderRead(null, true);
         }
     }
 
-    private static byte[] LoadedReply(ActiveRender current, string? image) =>
-        RenderReply(current.Render.Id, ResultOf(current.Scene, current.Rects ?? [], current.Ratio, new RenderOutcome(true, image, false)));
+    // Hands a render to a worker, which owns the image from here on. A stop while the scene was freed (a script of it can turn
+    // the server off) has joined its tasks already, so no worker starts after it.
+    private void Answer(PendingRender render, Image? image, Func<byte[]?, byte[]> reply)
+    {
+        if (IsStopping())
+        {
+            image?.Dispose();
+            render.Complete(XscnPreviewProtocol.Error(render.Id, XscnPreviewProtocol.Stopping));
+            return;
+        }
+
+        answering = new Answering(render, Task.Run(() => Work(render, image, reply)));
+    }
+
+    // Runs on the worker: encodes the image, builds the reply, which stores the image, and only then completes the render, so
+    // a client that has its reply can rely on the store.
+    private void Work(PendingRender render, Image? image, Func<byte[]?, byte[]> reply)
+    {
+        byte[] body;
+        try
+        {
+            body = reply(Encoded(image));
+        }
+#pragma warning disable CA1031 // An encode or a reply that throws answers an internal error; the server keeps serving.
+        catch (Exception)
+#pragma warning restore CA1031
+        {
+            body = XscnPreviewProtocol.Error(render.Id, XscnPreviewProtocol.InternalError);
+        }
+
+        render.Complete(body);
+    }
+
+    // The image as a PNG, disposed whether or not the encode throws; null for none.
+    private byte[]? Encoded(Image? image)
+    {
+        if (image is null)
+        {
+            return null;
+        }
+
+        using (image)
+        {
+            encoding?.Invoke();
+            return image.SavePngToBuffer();
+        }
+    }
+
+    // Stores the image as the document's last good one; an image left out of its reply takes the older one with it.
+    private byte[] LoadedReply(ActiveRender current, byte[]? png)
+    {
+        PreviewRenderResult result = ResultOf(current.Scene, current.Rects ?? [], current.Ratio, new RenderOutcome(true, png, false));
+        byte[] reply = BoundedReply(current.Render.Id, result, out bool omitted);
+        if (png is not null)
+        {
+            Store(current.Render, omitted ? null : png);
+        }
+
+        return reply;
+    }
 
     // A preview with no root: when the text did not parse or convert, the document's last good image, stale, if one is kept.
     private byte[] UnloadedReply(PendingRender render, PreviewScene scene)
     {
-        string? last = scene.Diagnostics.Length > 0 || scene.Issues.Length > 0 ? LastImage(render) : null;
-        return RenderReply(render.Id, ResultOf(scene, [], Vector2.One, new RenderOutcome(false, last, last is not null)));
+        byte[]? last = scene.Diagnostics.Length > 0 || scene.Issues.Length > 0 ? LastImage(render) : null;
+        return BoundedReply(render.Id, ResultOf(scene, [], Vector2.One, new RenderOutcome(false, last, last is not null)), out _);
     }
+
+    // The reply within the limit: whole, else without its image and saying so, else an error. Whether the image fits is worked
+    // out from the body without it, so an image that does not fit is never written.
+    private byte[] BoundedReply(JsonElement id, PreviewRenderResult result, out bool omitted)
+    {
+        int limit = replyLimit;
+        byte[] reply = RenderReply(id, result with { Image = null });
+        omitted = false;
+        if (result.Image is { } png)
+        {
+            long text = Base64Length(png);
+            if (reply.Length + ImageFieldOverhead + text <= limit)
+            {
+                return RenderReply(id, result);
+            }
+
+            omitted = true;
+            reply = RenderReply(id, result with { Image = null, Stale = false, ImageOmitted = OmittedReason(text, limit) });
+        }
+
+        return reply.Length <= limit ? reply : XscnPreviewProtocol.Error(id, XscnPreviewProtocol.ReplyTooLarge);
+    }
+
+    private static long Base64Length(byte[] bytes) => (bytes.LongLength + 2) / 3 * 4;
+
+    private static string OmittedReason(long text, long limit) =>
+        string.Create(
+            System.Globalization.CultureInfo.InvariantCulture,
+            $"the image is {MebibytesOf(text)} MiB as text, over the {MebibytesOf(limit)} MiB a reply can hold; ask for a smaller size or scale"
+        );
+
+    // Rounded up to whole MiB.
+    private static long MebibytesOf(long bytes) => (bytes + Mebibyte - 1) / Mebibyte;
 
     // Asks for one draw and records the drawn-frame count it is asked at; headless with no image seam asks for none. With
     // scripts off it poses the scene's skeletons first, so a headless render poses too.
@@ -881,11 +1059,17 @@ internal sealed class XscnPreviewServer(string discoveryFolder, string project, 
 
     private ulong FramesDrawn() => framesDrawnSource is { } source ? source() : (ulong)Engine.GetFramesDrawn();
 
-    // The drawn image as a base64 PNG, or null when there is none: the seam's image, else the SubViewport's texture's.
-    private string? ReadImage(SubViewport viewport)
+    // The drawn image, the caller's to dispose, or null when there is none: the seam's image, else the SubViewport's texture's.
+    private Image? ReadImage(SubViewport viewport)
     {
-        using Image? image = imageSource is { } source ? source(viewport) : TextureImage(viewport);
-        return image is null || image.IsEmpty() ? null : Convert.ToBase64String(image.SavePngToBuffer());
+        Image? image = imageSource is { } source ? source(viewport) : TextureImage(viewport);
+        if (image is null || !image.IsEmpty())
+        {
+            return image;
+        }
+
+        image.Dispose();
+        return null;
     }
 
     private static Image? TextureImage(SubViewport viewport)
@@ -894,9 +1078,9 @@ internal sealed class XscnPreviewServer(string discoveryFolder, string project, 
         return texture.GetImage();
     }
 
-    // Keeps the image as the document's last good one on its connection, replacing the older; a connection that left, or
-    // a server that is stopping, keeps none.
-    private void Store(PendingRender render, string image)
+    // Keeps the PNG as the document's last good one on its connection, replacing the older, and drops the oldest until both
+    // limits hold; null only drops the older. A connection that left, or a server that is stopping, keeps none.
+    private void Store(PendingRender render, byte[]? png)
     {
         string document = render.Parameters.Document;
         lock (gate)
@@ -906,27 +1090,33 @@ internal sealed class XscnPreviewServer(string discoveryFolder, string project, 
                 return;
             }
 
-            if (!lastImages.TryGetValue(render.Connection, out List<(string Document, string Image)>? kept))
+            if (!lastImages.TryGetValue(render.Connection, out List<(string Document, byte[] Image)>? kept))
             {
                 kept = [];
                 lastImages[render.Connection] = kept;
             }
 
             kept.RemoveAll(entry => entry.Document == document);
-            kept.Add((document, image));
-            if (kept.Count > MaxStoredImages)
+            if (png is not null)
+            {
+                kept.Add((document, png));
+            }
+
+            while (kept.Count > MaxStoredImages || BytesOf(kept) > storedLimit)
             {
                 kept.RemoveAt(0);
             }
         }
     }
 
-    private string? LastImage(PendingRender render)
+    private static long BytesOf(List<(string Document, byte[] Image)> kept) => kept.Sum(entry => entry.Image.LongLength);
+
+    private byte[]? LastImage(PendingRender render)
     {
         string document = render.Parameters.Document;
         lock (gate)
         {
-            return lastImages.TryGetValue(render.Connection, out List<(string Document, string Image)>? kept)
+            return lastImages.TryGetValue(render.Connection, out List<(string Document, byte[] Image)>? kept)
                 ? kept.FindLast(entry => entry.Document == document).Image
                 : null;
         }
@@ -958,7 +1148,7 @@ internal sealed class XscnPreviewServer(string discoveryFolder, string project, 
         _ = WaitBounded(open.Select(connection => connection.Writing), FlushBound);
     }
 
-    private void Close(Connection[] open)
+    private void Close(Connection[] open, Task work)
     {
         try
         {
@@ -978,13 +1168,14 @@ internal sealed class XscnPreviewServer(string discoveryFolder, string project, 
             catch (AggregateException) { }
         }
 
-        if (WaitBounded([acceptLoop, .. open.Select(connection => connection.Serving)], JoinBound))
+        int bound = joinSeconds;
+        if (WaitBounded([acceptLoop, work, .. open.Select(connection => connection.Serving)], TimeSpan.FromSeconds(bound)))
         {
             stopSource.Dispose();
             return;
         }
 
-        GD.PushWarning($"godot-xaml: the preview server's connections did not end within {JoinBound.TotalSeconds} seconds of its stop.");
+        GD.PushWarning($"godot-xaml: the preview server's connections and its last render did not all end within {bound} seconds of its stop.");
     }
 
     // The render in flight: its nodes, freed on every path, the frame it began on, the image's size over the layout's, and
@@ -1008,14 +1199,21 @@ internal sealed class XscnPreviewServer(string discoveryFolder, string project, 
         internal ImmutableArray<PreviewRect>? Rects { get; set; }
     }
 
-    // What a render result says of its scene and its image: loaded or not, the base64 PNG if any, and whether it is the
-    // last good one.
-    private sealed record RenderOutcome(bool Loaded, string? Image, bool Stale);
+    // What the main thread read of a render: the image, if any, or that the collect or the read threw.
+    private sealed record RenderRead(Image? Image, bool Failed);
+
+    // The render a worker is answering, and the worker.
+    private sealed record Answering(PendingRender Render, Task Work);
+
+    // What a render result says of its scene and its image: loaded or not, the PNG if any, and whether it is the last good one.
+    private sealed record RenderOutcome(bool Loaded, byte[]? Image, bool Stale);
 
     // A queued render; its reply goes to its connection's outbox exactly once.
     private sealed class PendingRender(Connection connection, JsonElement id, PreviewRenderParams parameters)
     {
-        private int completed;
+        private readonly System.Threading.Lock sync = new();
+
+        private bool completed;
 
         internal Connection Connection => connection;
 
@@ -1025,11 +1223,16 @@ internal sealed class XscnPreviewServer(string discoveryFolder, string project, 
 
         internal long Sequence { get; set; }
 
+        // A stop's own call returns only once the worker's reply, if that came first, is in the outbox the stop then closes.
         internal void Complete(byte[] reply)
         {
-            if (Interlocked.Exchange(ref completed, 1) == 0)
+            lock (sync)
             {
-                connection.Post(reply);
+                if (!completed)
+                {
+                    completed = true;
+                    connection.Post(reply);
+                }
             }
         }
     }
@@ -1064,7 +1267,7 @@ internal sealed class XscnPreviewServer(string discoveryFolder, string project, 
         // The reader waits for room in the outbox.
         internal async Task SendAsync(byte[] reply) => await outbox.Writer.WriteAsync(reply, Token).ConfigureAwait(false);
 
-        // The main thread never waits: a full or closed outbox closes the connection instead.
+        // The caller never waits: a full or closed outbox closes the connection instead.
         internal void Post(byte[] reply)
         {
             if (!outbox.Writer.TryWrite(reply))
