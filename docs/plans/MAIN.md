@@ -7,10 +7,12 @@
 - [ ] GXAML-271 Map the conversion tests and shared test helpers in the Task Index
 - [ ] GXAML-355 Tests no longer pin the exact wording of messages
 - [ ] GXAML-357 Themes as easy to read as scenes · release vNext
-  - [!] GXAML-359 Theme: named colors and sizes, and hex where it is exact · release vNext
-  - [ ] GXAML-360 check: compare scenes with the project's theme types · release vNext
-  - [ ] GXAML-361 Theme: split one theme over several files · release vNext
+  - [ ] GXAML-359 Theme: named colors and sizes, and hex where it is exact · release vNext
+    - [ ] GXAML-372 Name a theme's colors and sizes and refer to them · release vNext
+    - [ ] GXAML-373 Language server: a theme's named colors and sizes · release vNext
+  - [ ] GXAML-361 Theme: split one theme over several files
 - [ ] GXAML-363 A short form for a StyleBox's equal sides and corners
+- [ ] GXAML-375 check: no false theme type warnings for built-in scripts, extension classes and unread scenes
 
 ## Godot addon
 
@@ -25,13 +27,13 @@
 - [ ] GXAML-284 Split XscnSaveRoute.Save under the complexity limit
 - [ ] GXAML-334 Preview: watch what Godot loads while a scripts-off preview is built · release vNext
 - [ ] GXAML-310 export.ps1: fail an export or probe run whose Godot crashed after its lines
-- [/] GXAML-327 Preview: add a camera to a 3D scene that has none · release vNext
 - [ ] GXAML-340 Preview: translation remaps are read without feature overrides · release vNext+1
 - [ ] GXAML-344 Preview: a deleted resource still in Godot's cache can reach a scripts-off preview · release vNext+1
 - [ ] GXAML-345 Preview: bound the paths simplified before their length is checked · release vNext+1
-- [ ] GXAML-351 Preview: an edited shader include may keep its old text until garbage collection · release vNext
+- [/] GXAML-351 Preview: an edited shader include may keep its old text until garbage collection · release vNext
 - [ ] GXAML-368 A built-in scene a node instances may keep a temp file path after loading
 - [ ] GXAML-369 Preview: objects with a visibility range can vanish from the added camera
+- [ ] GXAML-374 Preview: a shader edited on disk stays old while its scene is open in the editor
 
 ## Agent tooling
 
