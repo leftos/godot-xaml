@@ -2,8 +2,14 @@
 
 ## Unreleased
 
+### Added
+
+- Project Settings lists `godot_xaml/preview_server/allow_scripts`, off by default, under Advanced Settings.
+
 ### Changed
 
+- The preview server compresses a preview's picture off the editor's main thread, so a large preview holds the editor for less time.
+- A preview reply holds at most 16 MiB; a larger picture is left out, with the reason in the reply's new `imageOmitted` field.
 - An `x:` name godot-xaml does not know now says that a newer godot-xaml may have written the file.
 
 ### Fixed

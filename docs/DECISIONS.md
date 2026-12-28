@@ -457,7 +457,7 @@ A reload that fails leaves the plugin without `OnAfterDeserialize`, so the serve
 
 **Transport.** Loopback TCP. Each editor binds `127.0.0.1` on a free port, never all interfaces (`TCPServer.listen` in `doc/classes/TCPServer.xml` defaults to `*`), and writes `{port, token, pid, project}` to a discovery file under `%LOCALAPPDATA%\godot-xaml\editors\` (the platform's per-user local data folder elsewhere). The client picks the file for its project and sends the token; a connection without the token is refused. A stale file (pid gone, connect refused) means no editor is open. The file is removed when the server stops.
 
-The listener uses the .NET runtime (`System.Net.Sockets`) on its own thread, since Godot has no named-pipe or Unix-socket class; every Godot call (scene, `SubViewport`, `ResourceLoader`) runs on the main thread.
+The listener uses the .NET runtime (`System.Net.Sockets`), since Godot has no named-pipe or Unix-socket class. The accept loop and each connection's reader and writer run on the thread pool and never call Godot; every call on a scene, a `SubViewport` or the `ResourceLoader` runs on the main thread. The one Godot work off it is the encode of a render's image (Server rulings, below).
 
 **One server per editor.** Every request names its project, and a request for another project than the editor's is refused with a named error, so a second editor never answers for the first one's project.
 
@@ -465,7 +465,7 @@ The listener uses the .NET runtime (`System.Net.Sockets`) on its own thread, sin
 
 **Dependencies.** The addon takes no new NuGet dependency (no StreamJsonRpc): the codec and the server use only the .NET runtime (`System.Net.Sockets`, `System.Text.Json`), because the addon is copied beside one `PackageReference` and a new package would land in every user's game project.
 
-**Image.** PNG, a base64 string in the result's `image`, omitted when there is none: headless, no draw within 30 frames of the start, or broken text with no good image kept. The request carries `width`, `height` and an optional `scale`, a number defaulting to 1; a `scale` below 1, not finite or not a number is `-32602`.
+**Image.** PNG, a base64 string in the result's `image`, omitted when there is none: headless, no draw within 30 frames of the start, broken text with no good image kept, or an image that does not fit the reply (Reply size, below). The request carries `width`, `height` and an optional `scale`, a number defaulting to 1; a `scale` below 1, not finite or not a number is `-32602`.
 
 The owner's ruling (GXAML-168): scale is pixel density. The scene lays out at `width` x `height` and is drawn at `scale` times as many pixels, so the image is round(`width` x `scale`) x round(`height` x `scale`), each side clamped to 1..4096 so a client cannot ask for unbounded memory in the editor.
 
@@ -474,6 +474,10 @@ The layout size is the image size over `scale` (at least 1), so the clamp shrink
 Godot facts (4.7.2): a `SubViewport` that is not on screen is not visible, so its `render_target_update_mode` is set to once rather than the default when visible; the server does not await a signal for the texture: it sets the mode on the frame after the start and reads the image on a later frame, once a frame has been drawn since that ask (`Engine.get_frames_drawn`), up to 30 frames, and `Image.save_png_to_buffer` encodes without a file.
 
 Headless Godot cannot produce an image: the dummy renderer's `render_target_get_texture` returns an empty RID (`servers/rendering/dummy/storage/texture_storage.h`), so only a windowed editor renders pixels.
+
+**Reply size.** A render reply's body is at most 16 MiB, the most a frame after the ping can hold. An image that does not fit is left out: `image` is absent, `stale` is false and the optional field `imageOmitted` gives the reason. It is not stored, and the document's older stored image is dropped too.
+
+A reply over the bound without its image is instead the error `-32005`, "the reply is over the size a reply can hold". A stale image that does not fit is left out the same way but stays stored.
 
 **Its own world.** A preview's `SubViewport` has a `World3D` of its own (`own_world_3d`) and embeds sub-windows (`gui_embed_subwindows`), so a 3D document never appears in the editor's 3D view and a visible `Window` is drawn inside the picture instead of opening an OS window. A `Window` that is the root is drawn at its `Position`, so its Controls' rectangles are moved by it.
 
@@ -666,7 +670,9 @@ Orchestrator decisions, open to the owner:
 
 The guard is not built (GXAML-334; [`plans/preview-scripts-off-guard.md`](plans/preview-scripts-off-guard.md)).
 
-The allowing setting is `godot_xaml/preview_server/allow_scripts`. With scripts off, the strip covers the text's own scripts, every scene and text resource file the text or its files reference at any depth, and the script types of typed containers, and leaves no connection, no animation that plays, no translating RichTextLabel and no NodePath that leaves its scene. A file a text names is judged, not stripped (Text that names a file, above).
+The allowing setting is `godot_xaml/preview_server/allow_scripts`. The plugin registers it and `godot_xaml/preview_server/enabled` as bools that are off, and a project that sets neither saves neither. `enabled` shows in Project Settings without Advanced Settings; `allow_scripts`, which lets a preview run project code, shows only under Advanced Settings or a search.
+
+With scripts off, the strip covers the text's own scripts, every scene and text resource file the text or its files reference at any depth, and the script types of typed containers, and leaves no connection, no animation that plays, no translating RichTextLabel and no NodePath that leaves its scene. A file a text names is judged, not stripped (Text that names a file, above).
 
 A socket that hands text to an in-editor instantiate would otherwise run any `[Tool]` script class of the project, with the text choosing which and with which properties (a C# class without `[Tool]` is a placeholder in the editor; `modules/mono/csharp_script.h`, `is_tool`).
 
@@ -781,10 +787,9 @@ The stripped `_bundled` carries an empty `node_ids`, so Godot's recovery of a no
 For the same reason only text that is itself a `uid://` is asked about in the uid registry.
 A typed array or dictionary whose element, key or value type is a removed script is typed `Object` instead, its values kept, since the text loader loads every script a type names and a GDScript runs its static initializer as it loads.
 
-**Errors.** When the text does not parse or convert, the server returns the last good image for that document, with `stale` true, and the new diagnostics and issues. A fresh render, including one that loads with issues, has `stale` false. The last good image is kept per connection and document, at most 16 per connection, and dropped when the connection closes or the server stops.
+**Errors.** When the text does not parse or convert, the server returns the last good image for that document, with `stale` true, and the new diagnostics and issues. A fresh render, including one that loads with issues, has `stale` false. The last good image is kept per connection and document as its PNG, at most 16 documents and 64 MiB of PNG per connection, the oldest first out, and dropped when the connection closes or the server stops.
 
-Diagnostics go in the response rather than to Godot's log, which a keystroke stream would flood. A document with no good image yet returns the diagnostics and no image. Booked, not done: a reply over the 16 MiB frame cap and a byte cap on the store (GXAML-208), and encoding the PNG off the main thread (GXAML-209).
-
+Diagnostics go in the response rather than to Godot's log, which a keystroke stream would flood. A document with no good image yet returns the diagnostics and no image.
 **Rectangles and spans.** Rectangles are for Controls in the first version (`Control.get_global_rect`), each entry carrying a `kind` field (`control`), so 2D and 3D entries can follow without a protocol break. The server parses the received text with the core, tags each instantiated node with its element's `XscnElement.Span` (UTF-16 offsets), and returns `{path, class, kind, rect, spanStart, spanLength}` per node, back to front, so the client picks the topmost hit. `path` is relative to the scene root.
 
 Back to front is the tree's pre-order (`XscnPreviewRects.Collect`); `z_index`, `top_level`, `show_behind_parent`, `y_sort_enabled` and CanvasLayers are not modelled. A node maps to its element by the longest mapped path prefix: an `x:Instance` element is a target, an `x:Override` never is, and the nodes an override adds map to their own elements. A hidden CanvasItem and its descendants get no entry, since Godot does not draw them, and the walk does not enter a Viewport below the root, whose rectangles are in another viewport's space. Internal children are left out. Collecting needs the root inside a tree, because a Container lays out only in a tree (`Container::queue_sort`); a root outside one throws `InvalidOperationException`.
@@ -799,7 +804,9 @@ The preview refuses such text when it names the script plainly (Text that names 
 
 E19 marks the open scene unsaved and saves it right after the documents that name a project file, and never asks for a garbage collection in between. A resource a preview registered under a project path is written at that save (`EditorNode::_save_external_resources`, `editor/editor_node.cpp`), and a C# garbage collection first can drop it from the resource cache, so a check with no save, or with a collection before it, could pass with the protection gone.
 
-The server itself (`XscnPreviewServer`, with `XscnPreviewFraming`, `XscnPreviewProtocol` and `XscnPreviewDiscovery`) is checked headless by a same-process client (C139 to C143): the discovery file, the first ping and the connection caps, malformed frames, renders and the path rule, latest-wins, cancel, the queue cap and the stop. The plugin's wiring (the setting, the start, the stop and the restart after a reload) has no headless check; the editor checks E13 to E16 cover it.
+The server itself (`XscnPreviewServer`, with `XscnPreviewFraming`, `XscnPreviewProtocol` and `XscnPreviewDiscovery`) is checked headless by a same-process client (C139 to C143 and C346 to C349): the discovery file, the first ping and the connection caps, malformed frames, renders and the path rule, latest-wins, cancel, the queue cap and the stop, the encode off the main thread, and the bounds on a reply and on the stored images.
+
+The plugin's wiring (the setting, the start, the stop and the restart after a reload) has no headless check; the editor checks E13 to E16 cover it, and E21 the registration of both preview settings.
 
 **Server rulings.** The plugin starts the server when `godot_xaml/preview_server/enabled` is on, follows the setting live on `settings_changed`, and stops it in `_ExitTree` and before an assembly reload (`OnBeforeSerialize`, which also disconnects the setting hook). After a reload (`OnAfterDeserialize`) it reconnects the hook and starts a new server when the setting is on; the server is one-shot, so the new one has a new port, token and discovery file, and the old port and file are gone.
 
@@ -809,7 +816,11 @@ Every connection opens with `ping {token, project}`, answered within 10 seconds 
 
 `render {document, text, width, height, scripts?}` returns the rectangles, the diagnostics, the issues and `loaded`. Latest-wins is per connection and document, a queue holds a bounded number of documents per connection, and `$/cancelRequest` answers a queued render with the cancelled error. The error codes and messages are the server's own (`XscnPreviewProtocol`).
 
-Godot is called only on the main thread, from a pump the host node calls each frame; renders run one at a time and are held while the editor scans or imports. Each viewport side is clamped to 4096.
+The main thread drives renders from a pump the host node calls each frame; renders run one at a time and are held while the editor scans or imports. Each viewport side is clamped to 4096.
+
+The main thread reads the image back and frees the viewport, then hands the `Image` to a worker on the thread pool, one per render, so the encode does not stall the editor. The worker encodes, disposes the image, stores the PNG, builds the reply and posts it, and calls nothing of Godot but `SavePngToBuffer` and `Dispose`.
+
+A render is in flight until its reply is posted, and the store comes before the reply, so a client that has its reply can rely on the store. A stop answers the render in flight with the stopping error, after which nothing is stored or posted, and joins the worker within its join bound.
 
 The server does not prove itself to the client: the ping's token is the client's proof to the server only. The Visual Studio client (GXAML-17) checks the owning process of the discovery file's port against its pid before it sends any text.
 
