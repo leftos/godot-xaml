@@ -21,8 +21,6 @@
 - [ ] GXAML-211 Preview server: a text file remapped to another text file previews the original's content · release vNext+1
 - [ ] GXAML-267 Find the 5 RefCounted objects the headless checks leak at exit
 - [ ] GXAML-284 Split XscnSaveRoute.Save under the complexity limit
-- [ ] GXAML-334 Preview: watch what Godot loads while a scripts-off preview is built · release vNext
-  - [ ] GXAML-384 Merge feat/preview-load-guard to main (#5) · release vNext
 - [ ] GXAML-310 export.ps1: fail an export or probe run whose Godot crashed after its lines
 - [ ] GXAML-340 Preview: translation remaps are read without feature overrides · release vNext+1
 - [ ] GXAML-344 Preview: a deleted resource still in Godot's cache can reach a scripts-off preview · release vNext+1
@@ -72,5 +70,5 @@
 - [editor-extensions.md](editor-extensions.md) — GXAML-15, GXAML-16, GXAML-225, GXAML-226, GXAML-227, GXAML-230, GXAML-231, Editor support
 - [godot-proposal-scene-groups.md](godot-proposal-scene-groups.md) — GXAML-159
 - [language-server.md](language-server.md) — GXAML-276, GXAML-383
-- [preview-scripts-off-guard.md](preview-scripts-off-guard.md) — GXAML-334, Godot addon
+- [preview-scripts-off-guard.md](preview-scripts-off-guard.md) — Godot addon
 - [v1-design.md](v1-design.md) — GXAML-18, GXAML-19, Agent tooling, Core format, Editor support, Godot addon
