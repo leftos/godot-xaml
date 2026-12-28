@@ -14,17 +14,17 @@
 
 - [ ] GXAML-206 Preview server: a check proves the pre-authentication deadline
 - [ ] GXAML-204 Preview server: preview a scene that uses a compressed imported font
-- [ ] GXAML-203 Preview server: a failed importer or built-in load falls through to project loaders · release vNext+1
+- [ ] GXAML-203 Preview server: a failed importer or built-in load falls through to project loaders · release vNext
 - [ ] GXAML-196 Preview server: one GXC0121 issue per refused path, not per occurrence
 - [ ] GXAML-190 Preview server: preview imported models whose import attaches no script
 - [ ] GXAML-179 Preview server: the previewed root names the document as its scene file
-- [ ] GXAML-211 Preview server: a text file remapped to another text file previews the original's content · release vNext+1
+- [ ] GXAML-211 Preview server: a text file remapped to another text file previews the original's content · release vNext
 - [ ] GXAML-267 Find the 5 RefCounted objects the headless checks leak at exit
 - [ ] GXAML-284 Split XscnSaveRoute.Save under the complexity limit
 - [ ] GXAML-310 export.ps1: fail an export or probe run whose Godot crashed after its lines
-- [ ] GXAML-340 Preview: translation remaps are read without feature overrides · release vNext+1
-- [ ] GXAML-344 Preview: a deleted resource still in Godot's cache can reach a scripts-off preview · release vNext+1
-- [ ] GXAML-345 Preview: bound the paths simplified before their length is checked · release vNext+1
+- [ ] GXAML-340 Preview: translation remaps are read without feature overrides · release vNext
+- [ ] GXAML-344 Preview: a deleted resource still in Godot's cache can reach a scripts-off preview · release vNext
+- [ ] GXAML-345 Preview: bound the paths simplified before their length is checked · release vNext
 - [ ] GXAML-368 A built-in scene a node instances may keep a temp file path after loading
 - [ ] GXAML-369 Preview: objects with a visibility range can vanish from the added camera
 - [ ] GXAML-374 Preview: a shader edited on disk stays old while its scene is open in the editor
@@ -38,11 +38,11 @@
 
 ## Editor support
 
-- [ ] GXAML-15 VS Code extension over the language server · release vNext+1
-  - [ ] GXAML-225 VS Code extension: the language client launches the server · release vNext+1
-  - [ ] GXAML-226 VS Code extension: one VSIX per platform with the server embedded · release vNext+1
-  - [ ] GXAML-227 VS Code extension: publish to the Marketplace and Open VSX, and the docs · release vNext+1
-  - [ ] GXAML-229 Merge feat/vscode-extension to main (#4) · release vNext+1
+- [ ] GXAML-15 VS Code extension over the language server · release vNext
+  - [ ] GXAML-225 VS Code extension: the language client launches the server · release vNext
+  - [ ] GXAML-226 VS Code extension: one VSIX per platform with the server embedded · release vNext
+  - [ ] GXAML-227 VS Code extension: publish to the Marketplace and Open VSX, and the docs · release vNext
+  - [ ] GXAML-229 Merge feat/vscode-extension to main (#4) · release vNext
 - [ ] GXAML-16 Visual Studio extension over the language server
   - [ ] GXAML-230 Visual Studio extension: skeleton, document type and the language server launch
   - [ ] GXAML-231 Visual Studio extension: colour through a pkgdef TextMate grammar
