@@ -1092,6 +1092,11 @@ internal static class ConvertCommand
     private static bool IsReadOnlyEntry(string path)
     {
         var info = new FileInfo(path);
+        // Outside Windows a link has no read-only attribute of its own, and .NET reports its target's as the link's.
+        if (!OperatingSystem.IsWindows() && info.LinkTarget is not null)
+        {
+            return false;
+        }
         return info.Exists && info.Attributes.HasFlag(FileAttributes.ReadOnly);
     }
 

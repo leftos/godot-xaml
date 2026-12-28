@@ -144,7 +144,7 @@ The run is all or nothing, in this order:
 
 The plan refuses, with nothing changed:
 
-- a read-only source, `.uid` or overwritten output, judged by a link's own attribute, since the move and delete act on the link;
+- a read-only source, `.uid` or overwritten output, judged by a link's own attribute, since the move and delete act on the link (outside Windows a link has none, so it is never read-only);
 - a read-only script, judged by a link's target, since the edit writes through it;
 - a link that cannot be followed (`{source}: {path} cannot be resolved`);
 - a folder at an output path, even with `--force`;

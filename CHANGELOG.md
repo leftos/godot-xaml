@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- On macOS and Linux, `convert --project` no longer refuses a project whose scene is a link to a read-only file.
+
 ## 0.7.0 - 2026-12-23
 
 ### Added
