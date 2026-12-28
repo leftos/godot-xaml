@@ -516,7 +516,29 @@ The owner's ruling: a document holding any `Node3D` gets the editor's default su
 
 Godot facts (4.7.2): the values are those `Node3DEditor` starts with, from its constructor, `_load_default_preview_settings` and `_preview_settings_changed` (`editor/scene/3d/node_3d_editor_plugin.cpp`), and a light or environment counts wherever it sits under the edited scene, as `Node3DEditor::_node_added` counts it.
 
-A viewport draws 3D only when it has a camera (`servers/rendering/renderer_viewport.cpp`), and the preview adds none, so a 3D scene without a `Camera3D` is a flat grey picture. The owner's ruling, not built yet (GXAML-327): the preview adds a camera of its own that fits the whole scene in the picture, and a scene with a camera keeps its own view.
+A viewport draws 3D only when it has a camera (`servers/rendering/renderer_viewport.cpp`). The owner's rulings: a preview with no camera and visible 3D geometry gets a `Camera3D` of its own beside the document's root (`XscnPreviewWorld.AddCamera`, `XscnPreviewBoxes`, `XscnPreviewCamera`), and a scene with a camera keeps its own view, current or not. The added camera looks from 22.5 degrees above and 22.5 degrees to the side, with a field of view of 50.
+
+It fits the whole scene, as far as its objects count (below), except that with one very distant object it fits the main group, the distant one may fall out of the picture, and the reply says so.
+
+What counts is each visible `GeometryInstance3D` of the preview's own viewport and each `GridMap` (one object), with nothing below a nested viewport or window, and no box that is not finite or has no size (`XscnPreviewBoxes.Of`). The main group is the boxes whose nearest point is within max(10 m, 10 times the median distance) of the component-wise median centre, so a wide ground under a few props belongs to it.
+
+Which box an object counts by, and what is a backdrop, are the orchestrator's rulings; the angle, the field of view and the main group are the owner's. Each object counts by where it is drawn, which its own stored box does not always tell. An object counts by its own box, with these exceptions.
+
+Of a CSG tree only the root counts, whose box is the combined result. An `ArrayMesh` with a `CustomAabb` counts by that. A mesh drawn by bones counts where its bones draw it: each used bone box of its surfaces, moved by the pose the renderer holds (so `SkeletonModifier3D` changes count) and by the mesh's own transform, the skin Godot makes itself included.
+
+Under the dummy renderer, or before the renderer has the skeleton, the computed pose stands in. A surface no bone moves counts by its own box. Each mesh's surfaces are read once per walk, since the read brings the whole surface back from the GPU.
+
+Particles count only when nothing else in the scene does, since they spread wide and thin around what they decorate: a torch is framed as the torch, not as its flame's 8 m box. They count only while emitting with a mesh to draw, by their `VisibilityAabb`.
+
+CPU particles without one count by the emission shape grown by how far the fastest flies (its speed times its lifetime, or where damping with no curve stops it), at least the 8 m box GPU particles start with; gravity is left out, since over a long lifetime it alone would reach far below what the scene shows.
+
+A backdrop, such as a terrain or a sky dome, is a box whose longest side is over 500 m and over 20 times the longest side of the rest, and which covers the rest's middle seen from above, however far below the objects it lies. It is neither fitted to nor counted in `outsideView`, since fitting it would make a prop on a 4 km terrain a dot; the far plane reaches past it. A smaller ground is fitted whole.
+
+The camera's distance is the smallest at which all eight corners of the group's box are inside the view for the picture's own size, times 1.1, and its near and far planes follow that distance, the far plane also reaching past every backdrop.
+
+The reply's `outsideView` is the number of counted objects left out of the main group, backdrops excepted, though one may still be visible; it is absent when 0 and when the scene has its own camera. A camera decision that fails logs a warning and the render goes on.
+
+Godot facts (4.7.2): the first camera to enter a viewport becomes its current one (`Camera3D::_notification`, `scene/3d/camera_3d.cpp`), so a viewport with no current camera has none. CSG, `GridMap`, `Label3D` and `Sprite3D` settle their boxes in deferred calls, so the camera is added a frame after the scene enters the tree (`XscnPreviewServer.AskDraw`).
 
 Godot simulates a `GPUParticles3D` only once something has asked for it, before the viewports draw, and its fallback for new particles runs only on the frame's first 3D draw, which the editor's own 3D view can take. So the preview asks for each one's simulation before its single draw (`XscnPreviewWorld.RequestParticles`); without that, 3D particles are missing while the editor shows its 3D screen.
 

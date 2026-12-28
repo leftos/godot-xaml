@@ -4,6 +4,7 @@
 
 ### Added
 
+- A preview of a 3D scene without a camera shows the scene through a camera of its own, where it was flat grey.
 - The language server completes and describes a Theme's types (`x:ThemeType`), their items and values.
 - Project Settings lists `godot_xaml/preview_server/allow_scripts`, off by default, under Advanced Settings.
 

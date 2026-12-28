@@ -76,6 +76,7 @@ func _run() -> void:
 			await _report("E15", await _preview.check_preview_placeholder_script())
 			await _report("E17", await _preview.check_preview_class_refusals())
 			await _report("E18", await _preview.check_preview_particles_3d())
+			await _report("E22", await _preview.check_preview_camera())
 			await _report("E19", await _preview.check_preview_leaves_project())
 			await _report("E16", await _preview.check_preview_reload())
 		_:

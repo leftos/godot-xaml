@@ -60,7 +60,9 @@ A client such as the coming Visual Studio preview pane can send the text of an `
   Also by default, a file that cannot be proven free of scripts, that uses a class outside Godot's own runtime or that holds an `Object(...)` value is refused with `GXC0121` (the cases are in [the diagnostics reference](../format/diagnostics.md)). To preview with scripts, turn on the project setting `godot_xaml/preview_server/allow_scripts`. It is off by default, and Project Settings shows it only with Advanced Settings on or in a search.
 - **3D scenes and windows:** a preview has a 3D world of its own, so a 3D scene does not appear in the editor's 3D view. A scene with any `Node3D` gets the editor's default sun if it has no `DirectionalLight3D` and the default sky if it has no `WorldEnvironment`, with scripts on or off, at Godot's own default values, not ones you changed in the editor.
 
-  The preview adds no camera, so 3D content shows only through a camera in the scene. A visible `Window` is drawn inside the picture and does not open a window on your desktop.
+  A scene with a camera keeps its own view. One with 3D geometry and no camera is seen through a camera the preview adds, fitted to the scene from a little above and to one side.
+
+  A terrain or sky dome far larger than everything else is drawn but not fitted to, and particles are fitted to only when the scene shows nothing else. An object very far from the rest may be left out of the picture, and the reply then says how many were left out of the fit (`outsideView`). A visible `Window` is drawn inside the picture and does not open a window on your desktop.
 - **The editor around the picture:** also by default, what a previewed scene would do to the editor itself is left out. Audio and video players do not start, no tray icon shows, popups, file dialogs and menu bars are never native or global, and a window does not block its parent's input.
 
   A `resource_path` in the text is ignored, so no save writes a previewed resource over a project file, and the XR world scale, camera and shader global settings have no effect.

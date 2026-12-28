@@ -35,7 +35,7 @@ $godot = if ($env:GODOT_PATH) { $env:GODOT_PATH } elseif ($env:GODOT_BIN) { $env
 }
 
 $project = $PSScriptRoot
-$expectedChecks = 340
+$expectedChecks = 358
 
 $built = Invoke-EngineBuild -Godot $godot -Csproj (Join-Path $project 'GodotXaml.Addon.csproj')
 if (-not $built) {

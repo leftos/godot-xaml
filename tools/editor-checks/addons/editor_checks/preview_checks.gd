@@ -73,6 +73,14 @@ const E19_EVIL_PATH := "res://fixtures/E19Evil.gd"
 const E19_ESCAPED_PATH := "res://fixtures/E19\\\\u0045vil.gd"
 const E19_MARKER := "gx_e19_static_init"
 const E19_NS := 'xmlns:x="https://github.com/leftos/godot-xaml/format/1"'
+const E22_PATH := "res://fixtures/E22.xscn"
+const E22_COLOR := Color(1, 0.2, 0.2, 1)
+const E22_TEXT := (
+	'<Node3D xmlns:x="https://github.com/leftos/godot-xaml/format/1" Name="E22">'
+	+ '<MeshInstance3D Name="Box"><MeshInstance3D.Mesh><BoxMesh Size="1, 1, 1"><BoxMesh.Material>'
+	+ '<StandardMaterial3D AlbedoColor="1, 0.2, 0.2, 1" ShadingMode="Unshaded" />'
+	+ "</BoxMesh.Material></BoxMesh></MeshInstance3D.Mesh></MeshInstance3D></Node3D>"
+)
 const PREVIEW_SETTING := "godot_xaml/preview_server/enabled"
 const ALLOW_SCRIPTS_SETTING := "godot_xaml/preview_server/allow_scripts"
 const DISCOVERY_FRAMES := 120
@@ -338,6 +346,35 @@ func _particle_image_failure(client: PreviewClient, id: int, scene: String, text
 	if image.load_png_from_buffer(Marshalls.base64_to_raw(result["image"])) != OK:
 		return "the %s image is no PNG" % scene
 	return "the %s shows no particle" % scene if _one_colour(image) else ""
+
+
+# A 3D scene with no camera shows its box in the middle of the picture.
+func check_preview_camera() -> String:
+	return await _with_preview(_camera_session)
+
+
+func _camera_session(client: PreviewClient, discovery: String) -> String:
+	var connected := await _preview_connect(client, discovery)
+	var failure: String = connected["failure"]
+	if not failure.is_empty():
+		return failure
+	var params := {"document": E22_PATH, "text": E22_TEXT, "width": 480, "height": 320}
+	var reply := await client.request(2, "render", params)
+	var result = reply.get("result")
+	if not result is Dictionary or not result.has("image"):
+		return "the scene with no camera got %s, not an image" % _describe_reply(reply)
+	var image := Image.new()
+	if image.load_png_from_buffer(Marshalls.base64_to_raw(result["image"])) != OK:
+		return "the image of the scene with no camera is no PNG"
+	var center := image.get_size() / 2
+	for y in range(center.y - 10, center.y + 10):
+		for x in range(center.x - 10, center.x + 10):
+			if _same_colour(image.get_pixel(x, y), E22_COLOR):
+				return ""
+	return (
+		"no pixel within 10 of the picture's centre is the box's %s; the centre is %s"
+		% [E22_COLOR, image.get_pixelv(center)]
+	)
 
 
 # With the editor on its 3D screen, previews hostile documents, then marks the open scene unsaved

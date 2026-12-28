@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Godot;
 
 namespace GodotXaml.Addon;
@@ -51,7 +52,7 @@ internal static class XscnPreviewWorld
 
     private const string CompatibilityRenderer = "gl_compatibility";
 
-    private const string DummyRenderer = "dummy";
+    internal const string DummyRenderer = "dummy";
 
     /// <summary>
     /// Adds the editor's default sun and sky to <paramref name="viewport"/> for the scene under <paramref name="root"/>: a
@@ -170,6 +171,54 @@ internal static class XscnPreviewWorld
         for (int index = 0; index < count; index++)
         {
             PoseSkeletonsIn(node.GetChild(index, includeInternal: true));
+        }
+    }
+
+    /// <summary>
+    /// Adds a camera to <paramref name="viewport"/> when it has none and draws 3D geometry, as a direct child beside the
+    /// document's root, fitted to the main group of that geometry (<see cref="XscnPreviewCamera"/>). Call it on a frame after
+    /// the root entered the tree, since CSG, GridMap, Label3D and Sprite3D settle their boxes in deferred calls. A failure
+    /// leaves the preview without a camera and pushes a warning; it never throws.
+    /// </summary>
+    /// <param name="viewport">The preview's SubViewport, inside the tree, its size the picture's.</param>
+    /// <param name="root">The preview's root, a child of the viewport.</param>
+    /// <returns>How many objects the camera's main group leaves out; 0 when no camera was added.</returns>
+    internal static int AddCamera(SubViewport viewport, Node root)
+    {
+        ArgumentNullException.ThrowIfNull(viewport);
+        ArgumentNullException.ThrowIfNull(root);
+        try
+        {
+            // Camera3D::_notification: the first camera to enter a viewport becomes its current one, so none means no camera.
+            if (viewport.GetCamera3D() is not null)
+            {
+                return 0;
+            }
+
+            List<Aabb> boxes = XscnPreviewBoxes.Of(root);
+            if (XscnPreviewCamera.Frame(boxes, viewport.Size.X, viewport.Size.Y) is not { } framing)
+            {
+                return 0;
+            }
+
+            viewport.AddChild(
+                new Camera3D
+                {
+                    Fov = XscnPreviewCamera.FieldOfView,
+                    Near = framing.Near,
+                    Far = framing.Far,
+                    Transform = framing.Transform,
+                    Current = true,
+                }
+            );
+            return framing.LeftOut;
+        }
+#pragma warning disable CA1031 // The scene still renders without a camera, as it would with no geometry.
+        catch (Exception exception)
+#pragma warning restore CA1031
+        {
+            GD.PushWarning($"godot-xaml: the preview added no camera: {exception.Message}");
+            return 0;
         }
     }
 

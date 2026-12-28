@@ -445,7 +445,8 @@ internal sealed class XscnPreviewServer(string discoveryFolder, string project, 
             outcome.Loaded,
             outcome.Image,
             outcome.Stale,
-            null
+            null,
+            outcome.OutsideView
         );
 
     private static byte[] RenderReply(JsonElement id, PreviewRenderResult result) =>
@@ -970,7 +971,12 @@ internal sealed class XscnPreviewServer(string discoveryFolder, string project, 
     // Stores the image as the document's last good one; an image left out of its reply takes the older one with it.
     private byte[] LoadedReply(ActiveRender current, byte[]? png)
     {
-        PreviewRenderResult result = ResultOf(current.Scene, current.Rects ?? [], current.Ratio, new RenderOutcome(true, png, false));
+        PreviewRenderResult result = ResultOf(
+            current.Scene,
+            current.Rects ?? [],
+            current.Ratio,
+            new RenderOutcome(true, png, false, current.OutsideView)
+        );
         byte[] reply = BoundedReply(current.Render.Id, result, out bool omitted);
         if (png is not null)
         {
@@ -984,7 +990,7 @@ internal sealed class XscnPreviewServer(string discoveryFolder, string project, 
     private byte[] UnloadedReply(PendingRender render, PreviewScene scene)
     {
         byte[]? last = scene.Diagnostics.Length > 0 || scene.Issues.Length > 0 ? LastImage(render) : null;
-        return BoundedReply(render.Id, ResultOf(scene, [], Vector2.One, new RenderOutcome(false, last, last is not null)), out _);
+        return BoundedReply(render.Id, ResultOf(scene, [], Vector2.One, new RenderOutcome(false, last, last is not null, 0)), out _);
     }
 
     // The reply within the limit: whole, else without its image and saying so, else an error. Whether the image fits is worked
@@ -1021,13 +1027,16 @@ internal sealed class XscnPreviewServer(string discoveryFolder, string project, 
     private static long MebibytesOf(long bytes) => (bytes + Mebibyte - 1) / Mebibyte;
 
     // Asks for one draw and records the drawn-frame count it is asked at; headless with no image seam asks for none. With
-    // scripts off it poses the scene's skeletons first, so a headless render poses too.
+    // scripts off it poses the scene's skeletons first, so a headless render poses too; the camera of a 3D scene that has
+    // none is added here, a frame after the scene entered the tree, headless as well.
     private void AskDraw(ActiveRender current, ulong frame)
     {
         if (!current.Scene.ScriptsRan)
         {
             XscnPreviewWorld.PoseSkeletons(current.Viewport);
         }
+
+        current.OutsideView = XscnPreviewWorld.AddCamera(current.Viewport, current.Root);
 
         bool seam = imageSource is not null;
         current.Drawn = seam || !Headless();
@@ -1171,7 +1180,8 @@ internal sealed class XscnPreviewServer(string discoveryFolder, string project, 
     }
 
     // The render in flight: its nodes, freed on every path, the frame it began on, the image's size over the layout's, and
-    // its progress: the frame the draw was asked on, whether an image is read, and the rects once collected.
+    // its progress: the frame the draw was asked on, whether an image is read, the rects once collected, and how many objects
+    // the preview's own camera left out.
     private sealed record ActiveRender(
         PendingRender Render,
         SubViewport Viewport,
@@ -1189,6 +1199,8 @@ internal sealed class XscnPreviewServer(string discoveryFolder, string project, 
         internal ulong DrawnAtAsk { get; set; }
 
         internal ImmutableArray<PreviewRect>? Rects { get; set; }
+
+        internal int OutsideView { get; set; }
     }
 
     // What the main thread read of a render: the image, if any, or that the collect or the read threw.
@@ -1197,8 +1209,9 @@ internal sealed class XscnPreviewServer(string discoveryFolder, string project, 
     // The render a worker is answering, and the worker.
     private sealed record Answering(PendingRender Render, Task Work);
 
-    // What a render result says of its scene and its image: loaded or not, the PNG if any, and whether it is the last good one.
-    private sealed record RenderOutcome(bool Loaded, byte[]? Image, bool Stale);
+    // What a render result says of its scene and its image: loaded or not, the PNG if any, whether it is the last good one,
+    // and how many objects the preview's own camera left out.
+    private sealed record RenderOutcome(bool Loaded, byte[]? Image, bool Stale, int OutsideView);
 
     // A queued render; its reply goes to its connection's outbox exactly once.
     private sealed class PendingRender(Connection connection, JsonElement id, PreviewRenderParams parameters)

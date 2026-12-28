@@ -64,6 +64,10 @@ internal sealed record PreviewIssueInfo(string Code, string Severity, string Mes
 /// </param>
 /// <param name="Stale">Whether <paramref name="Image"/> is the last good image, kept from an earlier render of the document.</param>
 /// <param name="ImageOmitted">Why an image there is was left out; null, and left out of the JSON, when none was.</param>
+/// <param name="OutsideView">
+/// How many objects the camera the preview added left out of the group it fits, so they may lie outside the picture; 0, and
+/// left out of the JSON, when there are none or the scene has a camera of its own.
+/// </param>
 internal sealed record PreviewRenderResult(
     IReadOnlyList<PreviewRectInfo> Rects,
     IReadOnlyList<PreviewDiagnosticInfo> Diagnostics,
@@ -71,7 +75,8 @@ internal sealed record PreviewRenderResult(
     bool Loaded,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] byte[]? Image,
     bool Stale,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ImageOmitted
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ImageOmitted,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int OutsideView
 );
 
 /// <summary>The discovery file's content: what a client needs to reach this editor's server.</summary>

@@ -637,6 +637,12 @@ public partial class Checks : Node
             ("C138", PreviewStripsAnInstancePlaceholdersScene),
             // The preview server's discovery file (GXAML-167).
             ("C139", PreviewServerWritesAndRemovesItsDiscoveryFile),
+            // The view of the camera a preview adds to a 3D scene that has none.
+            ("C358", ThePreviewCameraFitsTheBoxes),
+            ("C359", ThePreviewCameraGrowsAPointLikeBox),
+            ("C360", ThePreviewCameraFitsTheMainGroup),
+            ("C367", ThePreviewCameraKeepsTheGround),
+            ("C375", ThePreviewCameraFitsWhatStandsBeforeABackdrop),
         ];
         (string Id, Func<Task<string>> Run)[] frameChecks =
         [
@@ -689,6 +695,20 @@ public partial class Checks : Node
             ("C253", AnAddedSunAndSkyHoldTheEditorsDefaults),
             ("C265", APreviewWithScriptsOffPausesEveryNode),
             ("C266", AScriptsOffPreviewPosesASkeleton),
+            // A 3D scene with no camera is seen through one the preview adds.
+            ("C361", APreviewAddsACameraToASceneWithNone),
+            ("C362", APreviewSaysHowManyObjectsItsCameraLeavesOut),
+            ("C363", APreviewKeepsTheCameraOfAScene),
+            ("C364", APreviewWithNo3DGeometryGetsNoCamera),
+            ("C365", ASecondPreviewIsFramedAnew),
+            ("C368", APreviewShowsAParticlesOnlyScene),
+            ("C369", APreviewFramesACsgTreeByItsRoot),
+            ("C370", APreviewFramesASkinnedMeshByItsBones),
+            ("C371", APreviewFramesATorchByItsMesh),
+            ("C372", APreviewOfParticlesThatDrawNothingGetsNoCamera),
+            ("C373", APreviewLeavesOutASkinnedNodeWithNoMesh),
+            ("C374", APreviewFramesWideRainByItsEmissionShape),
+            ("C376", APreviewFramesADampedExplosionByItsReach),
             ("C271", AScriptsOffPreviewMovesNoNodeAroundIt),
             // With scripts off, every path Godot asks its loaders for while a document previews is one the judge answered for.
             ("C331", () => Task.FromResult(TheRecorderNotesWhatGodotAsksFor())),

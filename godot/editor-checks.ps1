@@ -60,7 +60,7 @@ $resultsFile = Join-Path $results 'results.txt'
 $runProject = Join-Path $run 'godot'
 $outArg = '--out=' + $results.Replace('\', '/') + '/'
 $sources = Join-Path $repo 'tools/editor-checks'
-$expectedChecks = 21
+$expectedChecks = 22
 $editorCeilingSeconds = @{ run = 600; reopen = 420 }
 
 function Copy-Tree {
