@@ -71,6 +71,8 @@ dotnet godot-xaml format <files or folder>
 
 `check` reports every parse problem as `path(line,col): error GXnnnn: message`. Fix each one; [reference.md](reference.md#codes-you-will-meet) lists the common codes. `format` rewrites files into the canonical layout the editor writes, so a later editor save does not produce a noisy diff. Commit only files that `check` passes.
 
+`check` also reads the whole Godot project and warns about a `ThemeTypeVariation` or a base type no theme has (`GXT0010`); given the project's folder, it lists theme types nothing names (`GXT0011`). `--warnings-as-errors` exits 1 on any warning.
+
 `check` does not run the conversion a load runs. A few problems show only when Godot loads the file, as `GXC` codes in the Output panel; an unknown `{Key}` (`GXC0102`) is the common one. When a Godot run is available, load the scene once, for example with godot-mcp, to catch them.
 
 Use the CLI at the project's godot-xaml version: the project's `addons/godot_xaml/AGENTS.md` names that version and how to install it, as a local tool run with `dotnet godot-xaml`. That file also wins over this skill for the version of every doc link, since a project may pin an older release than the one this skill was installed from.

@@ -90,15 +90,16 @@ internal sealed class TscnScanner(string text)
             return;
         }
 
+        if (c > ' ')
+        {
+            MarkKeyStart();
+            _key.Append(c);
+        }
+
         _position++;
         if (c == '\n')
         {
             BreakLine();
-        }
-        else if (c > ' ')
-        {
-            MarkKeyStart();
-            _key.Append(c);
         }
     }
 

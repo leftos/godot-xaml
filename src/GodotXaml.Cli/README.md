@@ -18,12 +18,20 @@ Dotnet writes `.config/dotnet-tools.json` with CRLF line endings and no final ne
 ## Check
 
 ```sh
-godot-xaml check <path>...
+godot-xaml check <path>... [--warnings-as-errors] [--metadata <file>]
 ```
 
 Each path is a `.xscn` or `.xres` file, or a folder searched recursively for both. `--metadata <file>` selects the Godot metadata file, which reads every file; the default is the bundled metadata a file's `x:Godot` marker names, else the version its project's `project.godot` names in `config/features`, else the newest bundled version. A project naming a version the tool does not carry warns `GXT0009` once and reads with the newest.
 
 A file whose text is not UTF-8 is refused, so it is never misread: a file holding a NUL byte, BOM-less UTF-16 text included, prints `<path>: not UTF-8 text.` and exits 2. A folder given as `--metadata` prints `<path>: is a folder, not a metadata file.` and exits 2, for `check`, `format`, `snap-colors` and `convert`.
+
+`check` also reads the whole Godot project each path is in or holds, and compares its theme type names.
+
+It warns about a `theme_type_variation` or a base type that no theme of the project and Godot itself do not have ([`GXT0010`](../../docs/format/diagnostics.md#gxt0010-unknown-theme-type)), a theme type nothing names ([`GXT0011`](../../docs/format/diagnostics.md#gxt0011-unused-theme-type)), and a file that keeps the comparison from being made ([`GXT0012`](../../docs/format/diagnostics.md#gxt0012-theme-types-not-compared)).
+
+Any theme of the project counts: `check` does not follow which theme reaches a scene. Types under `addons/` count as known and are never listed as unused. A file in no project gets no theme warnings. [Limitations](../../docs/guide/limitations.md#projects) lists what the comparison cannot see.
+
+The theme warnings are about the given files only, the `.tscn` and `.tres` files of a given folder included. Unused types are listed only when a given path is the project's folder or one above it.
 
 A path whose file name starts with `-` would read as an option (`check -x.xscn` prints `Unrecognized command or argument '-x.xscn'.` and exits 2); write it with a leading `./`, as in `godot-xaml check ./-name.xscn`, or after `--`: every token after the first `--` is a path, for `check`, `format`, `snap-colors` and `convert`, so `godot-xaml check -- -x.xscn` checks that file.
 
@@ -41,7 +49,7 @@ The last line is the summary:
 1 file(s) checked, 1 error(s), 0 warning(s)
 ```
 
-The exit code is 0 when no file has an error, 1 when one does, and 2 for a usage error, a path that cannot be read, or a file that is not UTF-8 text.
+The exit code is 0 when no file has an error, 1 when one does, and 2 for a usage error, a path that cannot be read, or a file that is not UTF-8 text. `--warnings-as-errors` also exits 1 when there is any warning.
 
 ## Convert
 

@@ -23,7 +23,7 @@ internal sealed class MetadataChoice
     private readonly MetadataVersions versions;
     private readonly GodotMetadata? given;
     private readonly TextWriter output;
-    private readonly Dictionary<string, GodotMetadata> loaded = new(StringComparer.Ordinal);
+    private Dictionary<string, GodotMetadata> loaded = new(StringComparer.Ordinal);
     private readonly HashSet<string> warned = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string?> projectRoots = new(InputFiles.PathComparer);
     private readonly Dictionary<string, ProjectVersion> projectVersions = new(InputFiles.PathComparer);
@@ -53,6 +53,15 @@ internal sealed class MetadataChoice
         GodotMetadata? given = ReadFile(FilePath.Resolve(givenPath, workingDirectory), error);
         return given is null ? null : new MetadataChoice(versions, given, output);
     }
+
+    /// <summary>The same choice printing nothing, for files the run reads without having been asked about them.</summary>
+    /// <returns>A choice that shares the metadata already loaded.</returns>
+    internal MetadataChoice Quiet() => new(versions, given, TextWriter.Null) { loaded = loaded };
+
+    /// <summary>Whether this choice printed a warning about a project's Godot version.</summary>
+    /// <param name="root">The project's root.</param>
+    /// <returns>Whether it did.</returns>
+    internal bool HasWarnedOf(string root) => warnedProjects.Contains(root);
 
     /// <summary>The newest version a set of carried versions names, by <see cref="System.Version"/>.</summary>
     /// <param name="carriedVersions">The versions a run carries.</param>

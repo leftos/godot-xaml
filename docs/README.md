@@ -104,6 +104,7 @@
 - **Theme type**: a name under which a Godot `Theme` holds items (colors, constants, font sizes, fonts, icons, StyleBoxes, sounds) and a base type: a class, such as `Button`, or a variation of one. In `.xres`, one `x:ThemeType` element holds a type's items.
 - **Tolerant parse**: a parse that always returns a document with its diagnostics and never throws on bad text (`XscnParser.Parse`).
 - **Translation domain**: a named set of translations in Godot, which a node looks its text up in; a scripts-off preview turns the main one off while it builds a scene, and every preview viewport has an empty one of its own.
+- **Type variation**: a theme type with a base type, which a Godot `Control` or `Window` takes its items from when its `theme_type_variation` names it; Godot ignores a name with no base.
 - **Typing**: how the metadata types an attribute's value: its type, enum, hint, and whether its C# name is unambiguous across classes.
 - **Typing diff**: the list of properties whose typing differs between two Godot versions' metadata (`TypingDiff.Between`), the base for telling whether a release needs an upgrade step.
 - **Upgrade**: `godot-xaml upgrade`, the one way a project's files move to another Godot version's metadata: it reads each file by its marker (or `--from`), writes it with `--to`'s and stamps the new marker, all or nothing, with a backup; a file already marked `--to`'s is left as it is.

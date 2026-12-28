@@ -550,6 +550,16 @@ public sealed class TscnReaderTests
         Assert.Equal("A", Assert.Single(document.Editables).Path);
     }
 
+    [Theory]
+    [InlineData("  a = 1\n")]
+    [InlineData("  \"a\" = 1\n")]
+    public void APropertyOutsideAnyTagIsRefusedAtTheColumnItsNameStartsAt(string text)
+    {
+        TscnParseException error = Assert.Throws<TscnParseException>(() => TscnReader.Read(text));
+
+        Assert.Equal((1, 3), (error.Line, error.Column));
+    }
+
     // The reader refuses the text with the reason, at the tag that opens the given line.
     private static void AssertRefused(string text, string reason, int line)
     {

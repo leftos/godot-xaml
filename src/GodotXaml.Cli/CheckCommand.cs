@@ -20,10 +20,14 @@ internal static class CheckCommand
     {
         Argument<string[]> paths = PathsArgument("A .xscn or .xres file, or a folder searched recursively for both.");
         Option<string> metadata = MetadataOption();
+        Option<bool> warningsAsErrors = new("--warnings-as-errors") { Description = "Exits 1 when there is any warning." };
         var command = new Command("check", "Parses .xscn and .xres files and reports every problem found.");
         command.Arguments.Add(paths);
         command.Options.Add(metadata);
-        command.SetAction(parseResult => Run(parseResult, paths, metadata, enumerate, workingDirectory, versions));
+        command.Options.Add(warningsAsErrors);
+        var symbols = new CheckSymbols(paths, metadata, warningsAsErrors);
+        var host = new CheckHost(enumerate, workingDirectory, versions);
+        command.SetAction(parseResult => Run(parseResult, symbols, host));
         return command;
     }
 
@@ -73,39 +77,49 @@ internal static class CheckCommand
 
     // Exit 2 is everything that stops the check before a file is judged: a path that does not exist, a folder or file
     // that cannot be read, a file that is not UTF-8 text, or an unreadable metadata file.
-    private static int Run(
-        ParseResult parseResult,
-        Argument<string[]> paths,
-        Option<string> metadata,
-        Func<string, IEnumerable<string>> enumerate,
-        string workingDirectory,
-        MetadataVersions versions
-    )
+    private static int Run(ParseResult parseResult, CheckSymbols symbols, CheckHost host)
     {
         InvocationConfiguration invocation = parseResult.InvocationConfiguration;
+        string[] given = parseResult.GetValue(symbols.Paths) ?? [];
+        List<string> projectFiles = [];
         List<InputFile<XscnDocumentKind>>? files = InputFiles.Collect(
-            parseResult.GetValue(paths) ?? [],
+            given,
             Accepted,
             invocation.Error,
-            enumerate,
-            workingDirectory
+            folder => NotingProjects(host.Enumerate(folder), projectFiles),
+            host.WorkingDirectory
         );
         if (files is null)
         {
             return 2;
         }
-        var choice = MetadataChoice.For(parseResult.GetValue(metadata), versions, workingDirectory, invocation.Error, invocation.Output);
+        string? metadata = parseResult.GetValue(symbols.Metadata);
+        var choice = MetadataChoice.For(metadata, host.Versions, host.WorkingDirectory, invocation.Error, invocation.Output);
         if (choice is null)
         {
             return 2;
         }
-        return Check(files, choice, invocation);
+        var themes = new ThemeRun(given, projectFiles, host.WorkingDirectory, choice, invocation.Output, invocation.Error);
+        return Check(files, themes, parseResult.GetValue(symbols.WarningsAsErrors));
+    }
+
+    // The files of one folder as they are, noting each project.godot among them.
+    private static IEnumerable<string> NotingProjects(IEnumerable<string> files, List<string> projectFiles)
+    {
+        foreach (string file in files)
+        {
+            if (InputFiles.PathComparer.Equals(Path.GetFileName(file), "project.godot"))
+            {
+                projectFiles.Add(Path.GetFullPath(file));
+            }
+            yield return file;
+        }
     }
 
     // Every file is read before any of them is judged, so a failure part way through leaves no half-reported run.
-    private static int Check(List<InputFile<XscnDocumentKind>> files, MetadataChoice choice, InvocationConfiguration invocation)
+    private static int Check(List<InputFile<XscnDocumentKind>> files, ThemeRun themes, bool warningsAsErrors)
     {
-        List<(InputFile<XscnDocumentKind> File, string Text)>? read = InputFiles.ReadAll(files, invocation.Error);
+        List<(InputFile<XscnDocumentKind> File, string Text)>? read = InputFiles.ReadAll(files, themes.Error);
         if (read is null)
         {
             return 2;
@@ -114,19 +128,24 @@ internal static class CheckCommand
         int warnings = 0;
         foreach ((InputFile<XscnDocumentKind> file, string text) in read)
         {
-            (GodotMetadata Metadata, int Warnings) chosen = choice.Of(file.Location, text);
+            (GodotMetadata Metadata, int Warnings) chosen = themes.Choice.Of(file.Location, text);
             warnings += chosen.Warnings;
             XscnParseResult result = XscnParser.Parse(text, file.Kind, chosen.Metadata);
             LineMap map = new(text);
             foreach (XscnDiagnostic diagnostic in result.Diagnostics)
             {
-                invocation.Output.WriteLine(Format(file.Path, map, diagnostic));
+                themes.Output.WriteLine(Format(file.Path, map, diagnostic));
             }
             int fileErrors = result.Diagnostics.Count(diagnostic => diagnostic.Severity == XscnSeverity.Error);
             errors += fileErrors;
             warnings += result.Diagnostics.Length - fileErrors;
         }
-        invocation.Output.WriteLine($"{files.Count} file(s) checked, {errors} error(s), {warnings} warning(s)");
-        return errors > 0 ? 1 : 0;
+        warnings += ThemeScan.Report(themes);
+        themes.Output.WriteLine($"{files.Count} file(s) checked, {errors} error(s), {warnings} warning(s)");
+        return errors > 0 || (warningsAsErrors && warnings > 0) ? 1 : 0;
     }
+
+    private sealed record CheckSymbols(Argument<string[]> Paths, Option<string> Metadata, Option<bool> WarningsAsErrors);
+
+    private sealed record CheckHost(Func<string, IEnumerable<string>> Enumerate, string WorkingDirectory, MetadataVersions Versions);
 }

@@ -6,6 +6,7 @@
 
 - A preview of a 3D scene without a camera shows the scene through a camera of its own, where it was flat grey.
 - `godot-xaml snap-colors` moves colors saved with rounded decimals onto their hex value, once; `--check` only lists them.
+- `check` warns about a `ThemeTypeVariation` no theme of the project has and theme types nothing uses; `--warnings-as-errors` makes warnings fail.
 - The language server completes and describes a Theme's types (`x:ThemeType`), their items and values.
 - Project Settings lists `godot_xaml/preview_server/allow_scripts`, off by default, under Advanced Settings.
 

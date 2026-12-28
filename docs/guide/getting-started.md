@@ -107,11 +107,13 @@ It is as editable by hand as by the editor:
 
 Edit the file in any text editor, and Godot picks up the change as it does for a `.tscn`. Edit it in Godot and the file is rewritten in one fixed layout, so a diff shows only what changed.
 
-To check the files for parse problems from the command line:
+To check the files for parse problems and theme type names from the command line:
 
 ```sh
 godot-xaml check ui/
 ```
+
+It reads the whole project to find a `theme_type_variation` that no theme has; give it the project's folder to have unused theme types listed too ([the CLI reference](../../src/GodotXaml.Cli/README.md#check)).
 
 A resource is the same, with `.xres` for the extension: save a Theme, a StyleBox or a Material as `ui/panel.xres`.
 

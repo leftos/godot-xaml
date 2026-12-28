@@ -32,7 +32,11 @@ What godot-xaml does not do, or does differently from a `.tscn`.
   A project with `application/config/use_hidden_project_data_directory=false` keeps the cache in `godot/`, and the CLI reads it there.
 - **A path a script builds at runtime is not rewritten** by `convert --project`; it warns about them (`GXP0006`).
 - **Files outside the project, code that tests a `.tscn` extension, and code that reads scene files as text are not rewritten** by `convert --project`, which edits only the project's scripts and `project.godot` where a string is exactly a converted path. A project's tests and tools beside the game are the usual case ([Converting a project](converting.md#what-it-does-not-rewrite)).
-- **`godot-xaml check` reports parse problems only.** Problems found while converting a file for a load (`GXC` codes) show in the editor's Output panel.
+- **`godot-xaml check` does not run the conversion a load runs.** It reports parse problems and theme type warnings; problems found while converting a file for a load (`GXC` codes) show in the editor's Output panel.
+- **`check` does not follow which theme reaches a scene.** A `theme_type_variation` passes when any theme of the project has the type, even one the scene never gets.
+- **`check` does not see every theme type, or every use of one.** It does not read a binary `.res` theme that only a script loads, or a theme in a folder Godot ignores, and it does not see a type a script adds to a theme, so a variation naming one warns [`GXT0010`](../format/diagnostics.md#gxt0010-unknown-theme-type). A base type that is an extension class no scene has a node of, as one only code creates, warns too.
+
+  A type named only by joining strings, or only in a script built into a scene, is listed as unused ([`GXT0011`](../format/diagnostics.md#gxt0011-unused-theme-type)).
 - **The first open after installing** does not list `.xscn` and `.xres` files; the second does ([Working in the editor](editor.md#the-first-open)).
 - **The editor loads each changed `.xscn` in full to read its node groups** (for Project Settings > Global Groups), where Godot reads a `.tscn` as text. It does this on the first open of a project without `.godot/scene_groups_cache.cfg` (on a fresh clone that is the second open, since the first lists no `.xscn`), after a file scan for each new or changed scene, and on each save or update of a scene for that one file.
 

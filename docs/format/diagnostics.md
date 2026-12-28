@@ -7,7 +7,7 @@ Every error and warning godot-xaml reports, by code. A code never changes meanin
 | `GX` | The parser, on reading an `.xscn` or `.xres`: `godot-xaml check`, the Godot loader, and every other tool. |
 | `GXC` | The conversion between `.xscn`/`.xres` and `.tscn`/`.tres`: `godot-xaml convert`, the editor's loader and saver. |
 | `GXP` | `godot-xaml convert`, about the project around the files it converts. |
-| `GXT` | `godot-xaml`, about one file it cannot read or write. |
+| `GXT` | `godot-xaml`, about a file it cannot read or write; `godot-xaml check`, about the project's theme types (GXT0010 to GXT0012). |
 
 Severities:
 
@@ -572,3 +572,23 @@ A property the `--to` version's class, or an ancestor, lists dynamically instead
 ### GXT0009 Project version not carried
 
 Warning. `Godot 4.9 has no bundled metadata; reading its unmarked files with 4.8` A file with no `x:Godot` marker is read with the Godot version its project's `project.godot` names in `config/features`. When the tool does not carry that version, or the `project.godot` cannot be read, the project's unmarked files are read with the newest version the tool carries. One line is printed per project in a run, naming its `project.godot`. A project that names no version reads with the newest version with no warning.
+
+### GXT0010 Unknown theme type
+
+Warning. `no theme of the project has a type 'Heder', so Godot ignores this theme type variation` `check` reads every theme of the Godot project (theme files, and those inside scenes, those under `addons/` included) and Godot's own default variations.
+
+It prints this for a node whose `theme_type_variation` names a type none of them has, for a variation whose type has no base type (a node naming its own class is left alone), and for a type whose base is neither a Godot class nor a theme type. Fix the name, or give the type a `base_type`.
+
+### GXT0011 Unused theme type
+
+Warning. `no scene, theme or script names the theme type 'Spare'` A theme outside `addons/` declares a type that no node names, no other type is based on, and no string literal of a `.cs` or `.gd` file is.
+
+A name held by any property of a node or resource, or by a connection's bound argument, counts, a theme item's own value left out; a type named after a Godot class, an extension's class or one of Godot's default variations is never listed. It is listed only when a path given to `check` is the project's folder or one above it. Remove the type, or name it where it is meant to apply.
+
+### GXT0012 Theme types not compared
+
+Warning. `this theme cannot be read, so the project's theme types are not compared` A binary theme (a `.theme` file, or a `.res` that a scene, a resource or `gui/theme/custom` names as a theme), a `.tres` or `.xres` that cannot be read or parsed or is empty or headerless, or a `gui/theme/custom` that names a binary file or a `uid://` no `.tres` or `.xres` of the project carries, means no theme type name of the project is reported.
+
+A `project.godot` that cannot be read means the same, and prints `this file cannot be read, so the project's theme types are not compared` unless a `GXT0009` of the run already named it. A folder of the project that cannot be read prints `a folder of this project cannot be read, so its theme types are not compared`, and the run's exit code stays what its own files give.
+
+When the project is checked as a whole, a scene outside `addons/` that cannot be read (a binary `.scn` included) prints `this scene cannot be read, so unused theme types are not listed`, and a `.cs` or `.gd` file there that cannot be read or is not UTF-8 text prints `this script cannot be read, so unused theme types are not listed`; only the first of them is named. Save the theme as `.tres` or `.xres`, or fix the file.

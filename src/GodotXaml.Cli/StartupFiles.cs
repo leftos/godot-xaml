@@ -17,6 +17,7 @@ internal static class StartupFiles
     private const string SettingsFile = "project.godot";
     private const string ResPrefix = "res://";
     private const string UidPrefix = "uid://";
+    private const string ThemeSetting = "gui/theme/custom";
     private const string BusLayoutSetting = "audio/buses/default_bus_layout";
     private const string BusLayoutDefault = "res://default_bus_layout.tres";
     private static readonly string[] StartupExtensions = [".tscn", ".tres"];
@@ -32,7 +33,7 @@ internal static class StartupFiles
     // key names the setting (audio_server.cpp:1642-1650).
     private static readonly string[] Settings =
     [
-        "gui/theme/custom",
+        ThemeSetting,
         "gui/theme/custom_font",
         BusLayoutSetting,
         "rendering/environment/defaults/default_environment",
@@ -64,6 +65,12 @@ internal static class StartupFiles
         }
         return Reach(root, walk, sourcePaths);
     }
+
+    /// <summary>The values <c>gui/theme/custom</c> names, a feature-tagged key's included.</summary>
+    /// <param name="settingsFile">The full path of the project's project.godot.</param>
+    /// <returns>The values, in file order.</returns>
+    internal static IEnumerable<string> CustomThemes(string settingsFile) =>
+        NamedValues(settingsFile).Where(named => named.Setting == ThemeSetting).Select(named => named.Value);
 
     // Every file a setting names and every file those reach, breadth first and once: a left theme whose reference was
     // converted fails whole at startup (resource_format_text.cpp:147-160). A file is listed, so printed and left out of

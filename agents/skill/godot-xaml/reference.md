@@ -110,3 +110,6 @@ A line break inside a value is `&#10;`.
 | GXT0006 | `upgrade`: a file's `x:Godot` marker names neither `--from`'s version nor `--to`'s | Fix or drop `--from` |
 | GXT0007 | `upgrade`: a file has no marker and no `--from` was given | Pass `--from` with the version it was written with |
 | GXT0008 | `upgrade` (warning): a property the `--to` version lacks, kept as a script property with its value text; none for one that version still lists dynamically | Review or replace it by hand |
+| GXT0010 | `check` (warning): a theme type variation or base type that no theme of the project and Godot do not have, so Godot ignores it | Fix the name, or give the type a `base_type` |
+| GXT0011 | `check` (warning), on the whole project: a theme type nothing names | Remove it, or name it where it is meant to apply |
+| GXT0012 | `check` (warning): a file cannot be read, so theme types are not compared or unused ones not listed | Save a binary theme as `.tres` or `.xres`, or fix the file |

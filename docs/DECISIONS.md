@@ -917,6 +917,16 @@ A container set on a property Godot reads as BBCode or shader code is refused ra
 
 The preview's judge calls the two finders and the `VisualShader` rule ("The preview server": Text that names a file, Visual shaders).
 
+## `check` compares theme type names
+
+The owner's rulings: any theme of the project counts, and `check` does not follow which theme reaches a scene; unused types are listed only when the whole project is given; `--warnings-as-errors` makes warnings fail the run.
+
+A scene's own theme chain cannot be known from its files, since C# code places scenes under other nodes and sets themes. Godot says nothing about a variation it ignores, so a misspelt name is otherwise found only by looking at the screen.
+
+A type is known when a theme of the project (those under `addons/` included) or Godot's default theme has it. A type is used when a node, a base type, any string of a scene or resource (a theme item's own value left out), or a string literal of a `.cs` or `.gd` file names it. A string marks a type as used and never makes a name known, so a doubtful use errs towards no warning about unused types without hiding a misspelt variation.
+
+A file that cannot be read is never taken as empty: `check` warns `GXT0012` and leaves out the comparison, or the unused list, rather than report names the file may hold or use.
+
 ## Name
 
 The repo is `godot-xaml`, public at `github.com/leftos/godot-xaml`, MIT. Scenes are `.xscn`, resources `.xres`.

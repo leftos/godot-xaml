@@ -1,6 +1,6 @@
 namespace GodotXaml.Cli;
 
-/// <summary>The codes a <c>convert</c> run prints for the project-wide work around the files it converts.</summary>
+/// <summary>The codes the tool prints of its own: about a file it cannot read or write, or about the project around the files.</summary>
 internal static class CliCodes
 {
     /// <summary>A source with no <c>project.godot</c> above it, so its <c>res://</c> references are not rewritten.</summary>
@@ -62,4 +62,13 @@ internal static class CliCodes
     /// read with the newest it carries.
     /// </summary>
     internal const string ProjectVersionNotCarried = "GXT0009";
+
+    /// <summary>A theme type name Godot ignores: unknown, without a base type, or with an unknown base.</summary>
+    internal const string UnknownThemeType = "GXT0010";
+
+    /// <summary>A theme type that no scene, theme or script names.</summary>
+    internal const string UnusedThemeType = "GXT0011";
+
+    /// <summary>A theme, scene, script or folder that cannot be read, so theme types are not all compared.</summary>
+    internal const string UnreadableTheme = "GXT0012";
 }

@@ -60,7 +60,8 @@ public static partial class TscnReader
     // resource_format_text.cpp:1127-1136: the loader skips a leading UTF-8 BOM.
     private static string WithoutBom(string text) => text.Length > 0 && text[0] == (char)0xFEFF ? text[1..] : text;
 
-    private static (TscnKind Kind, TscnHeader Header) ReadHeader(TscnScanner scanner)
+    // The first tag, which names the kind of file: a text without it is not one Godot loads.
+    internal static (TscnKind Kind, TscnHeader Header) ReadHeader(TscnScanner scanner)
     {
         TscnTag tag = scanner.Next() switch
         {
