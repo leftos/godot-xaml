@@ -372,6 +372,10 @@ public partial class Checks : Node
             ("C299", APreviewRefusesAnExtensionGodotFolds),
             ("C300", APreviewJudgesAnUnregisteredUidByTheProjectsRemap),
             ("C301", APreviewKeepsALongTextOfAnyShape),
+            ("C377", AFreedPreviewLetsGoOfItsShaderFiles),
+            ("C378", APreviewSaysWhetherItMayHoldFiles),
+            ("C379", APreviewWithScriptsKeptLetsGoOfAnInstancedScenesShader),
+            ("C390", ARefusedPreviewLetsGoOfAnInstancedScenesShader),
             // With scripts off, the strings a visual shader joins into its code are judged by the rule for them.
             ("C302", APreviewKeepsAVisualShaderGodotWrites),
             ("C303", APreviewJudgesTheIncludesOfAGlobalExpression),

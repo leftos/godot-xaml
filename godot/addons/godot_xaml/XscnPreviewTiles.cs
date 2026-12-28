@@ -48,7 +48,7 @@ internal static class XscnPreviewTiles
 
     /// <summary>
     /// Lets go of the resources a build read, so their files leave Godot's cache and an edited tile scene is read anew. Called
-    /// after a refusal, and when a preview that read the project's own files is freed (<see cref="PreviewScene.FreeWith"/>), once
+    /// after a refusal, and when a preview that may hold the project's files is freed (<see cref="PreviewScene.FreeWith"/>), once
     /// the root is freed and every method that held a wrapper has returned.
     /// </summary>
     /// <remarks>
@@ -58,6 +58,7 @@ internal static class XscnPreviewTiles
     /// </remarks>
     internal static void Release()
     {
+        XscnLoading.LetGo();
         double before;
         double count = Performance.GetMonitor(Performance.Monitor.ObjectCount);
         do

@@ -67,3 +67,4 @@ A client such as the coming Visual Studio preview pane can send the text of an `
 
   A `resource_path` in the text is ignored, so no save writes a previewed resource over a project file, and the XR world scale, camera and shader global settings have no effect.
 - **Waiting:** a render waits while the editor scans or imports files.
+- **Edits on disk:** the next preview shows an edit made on disk to a shader, a shader include, a `.tres` or an instanced `.xscn`. A shader or include whose scene is open in the editor stays old until the editor has the focus, and an imported file stays old until Godot imports it again.

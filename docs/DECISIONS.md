@@ -576,7 +576,17 @@ An accepted case: a TextMesh, being a resource, still has its text looked up in 
 
 **Scene tiles.** A TileSet keeps a scene whose first node has a CanvasItem class even when Godot builds nothing from it, and a tile map in a tree then reads the node it did not get, which ends the process (`TileMapLayer::_scenes_update_cell`). No text rule covers every such scene, so before a preview's root enters a tree the scene of each scene tile that a cell uses is instantiated once and freed (`XscnPreviewTiles`), with scripts off or on. A broken tile that no cell uses refuses nothing, as Godot does not build it; a script that places one at run time still ends a preview with scripts allowed.
 
-One that builds nothing refuses the preview. After a refusal, and when a scripts-allowed preview that read a tile map's TileSet is freed, the addon collects garbage until Godot's object count stops falling, so a tile scene changed on disk is not read from Godot's cache. It does not dispose the resources' C# wrappers, since a project's own code can hold the same ones. An ordinary open is left to Godot, which ends on the same scene without the addon.
+One that builds nothing refuses the preview. After a refusal, and when a preview that may hold the project's files is freed (Freed previews, below), the addon lets go of the values its own loader returned (`XscnLoading.LetGo`) and collects garbage until Godot's object count stops falling, so a tile scene changed on disk is not read from Godot's cache.
+
+It does not dispose the resources' C# wrappers, since a project's own code can hold the same ones. An ordinary open is left to Godot, which ends on the same scene without the addon.
+
+**Freed previews.** When the server frees a preview, the addon lets go of the project files Godot still has cached because of it, so the next preview shows an edit made on disk to a shader, a shader include, a `.tres` or an instanced `.xscn` (`PreviewScene.HoldsFiles`, `XscnPreviewTiles.Release`). Two cases stay old: a shader or include whose scene is open in the editor, until Godot has the focus (GXAML-374), and an imported file, until Godot imports it again.
+
+Orchestrator decisions, open to the owner:
+
+- A release costs about 20 ms, more in an editor with many live C# objects, so only a preview that may hold such a file pays it: one whose build read a TileSet, or whose document refers to a file that is no scene, no script and has no `.import` file beside it, has a Shader sub-resource, or refers to a scene while scripts are kept or with the scene used as a value.
+- A plain scene, one that only instances scenes with scripts off, and one whose only files are imported ones other than scenes pay nothing.
+- The values the addon's loader returned are disposed before the collection (`XscnLoading.LetGo`). Left to the deferred call, a frame later, they kept the instanced `.xscn` of a refused preview.
 
 **First node's owner.** Godot looks up an owner on a scene's first node through a root that does not exist yet and ends the process, so no text the core writes gives that node one (`TscnNodeHeader`). A `.tscn` that Godot reads from disk itself, with scripts allowed or on an ordinary open, is outside this.
 

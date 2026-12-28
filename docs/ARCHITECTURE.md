@@ -113,7 +113,9 @@ Each component gets an entry here in the commit that adds its project.
 
   Replace and ReplaceDeep reuse a live same-class sub-resource in place, Reuse hands back a live one as it is (as Godot's text loader does), ReplaceDeep reloads external dependencies in replace mode, and a failed replace puts every moved object back at its path.
 
-  `_Load` returns a Variant that Godot's generated C# dispatch copies and never disposes, so the loader disposes it, on a loader worker thread right after `_load` returns; a dropped scene then leaves the cache a frame later. The loader also releases its own C# wrapper of the resource it returns (only for a resource with no script, since a script may have handed that wrapper out while the file loaded), so this holds for an engine caller (the editor, GDScript) as for a C# one.
+  `_Load` returns a Variant that Godot's generated C# dispatch copies and never disposes, so the loader disposes it, on a loader worker thread right after `_load` returns; a dropped scene then leaves the cache a frame later, or at once after `XscnLoading.LetGo`.
+
+  The loader also releases its own C# wrapper of the resource it returns (only for a resource with no script, since a script may have handed that wrapper out while the file loaded), so this holds for an engine caller (the editor, GDScript) as for a C# one.
 
   The walks over the loaded resource (and the saver's) read only properties with the storage flag, so a non-exported script variable's resource is never taken over, and they dispose the Variants and containers they make but never a Godot object's C# wrapper; a sub-resource a walk read stays cached until the .NET GC collects its wrapper.
 
@@ -192,6 +194,8 @@ Each component gets an entry here in the commit that adds its project.
   Every preview viewport has a private, empty translation domain, with scripts on or off (`XscnPreviewServer.Begin`).
 
   `XscnPreviewTiles` tries the scene of every scene tile a cell uses before the built root enters a tree, with scripts off or on, and refuses the preview when one builds nothing (`DECISIONS.md`, "The preview server": Scene tiles).
+
+  Freeing a preview that may hold the project's files (`PreviewScene.HoldsFiles`) calls `XscnPreviewTiles.Release`, so those files leave Godot's cache and the next preview reads them anew (`DECISIONS.md`, "The preview server": Freed previews).
 
   Every preview viewport also has a `World3D` of its own and embeds sub-windows (`Begin`), and `XscnPreviewWorld.AddDefaults` adds the editor's default sun and sky beside the root of a document that holds a `Node3D` and lacks its own (`DECISIONS.md`, "The preview server": Its own world).
 

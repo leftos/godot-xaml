@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using Godot;
@@ -30,10 +31,11 @@ namespace GodotXaml.Addon;
 /// Whether the scene was built with its own scripts, which a request asks for and the project setting allows; false when
 /// there is no root.
 /// </param>
-/// <param name="TileSetRead">
-/// Whether the build read a tile map's TileSet from the project's own files (<see cref="XscnPreviewTiles"/>): scripts were kept
-/// and at least one layer has a TileSet. The C# wrappers of what it read then keep those files in Godot's cache until they are
-/// let go.
+/// <param name="HoldsFiles">
+/// Whether the preview may keep files of the project in Godot's cache through C# wrappers until they are let go: the build read a
+/// tile map's TileSet (<see cref="XscnPreviewTiles"/>), or the document refers to a file that is no scene and no script and has
+/// no .import file beside it, or it has a sub-resource that is a Shader, or it refers to a scene and scripts were kept or the
+/// scene is used as a value. False when no build ran.
 /// </param>
 internal sealed record PreviewScene(
     Node? Root,
@@ -41,14 +43,14 @@ internal sealed record PreviewScene(
     ImmutableArray<ConversionIssue> Issues,
     XscnDocument? Document,
     bool ScriptsRan,
-    bool TileSetRead
+    bool HoldsFiles
 )
 {
-    /// <summary>Frees the root, when there is one, and lets go of what its tiles' trial read. Main thread only.</summary>
+    /// <summary>Frees the root, when there is one, and lets go of the files it may hold. Main thread only.</summary>
     internal void Free() => FreeWith(Root);
 
     /// <summary>
-    /// Frees the node, which holds the root by now, unless it is freed already, and lets go of what the trial of its tiles read.
+    /// Frees the node, which holds the root by now, unless it is freed already, and lets go of the files the preview may hold.
     /// Main thread only.
     /// </summary>
     /// <param name="holder">The root, or the ancestor it was added under; null for a preview with no root.</param>
@@ -59,7 +61,7 @@ internal sealed record PreviewScene(
             holder.Free();
         }
 
-        if (TileSetRead)
+        if (HoldsFiles)
         {
             XscnPreviewTiles.Release();
         }
@@ -99,6 +101,11 @@ internal static class XscnPreviewScene
     // The base of every script class; outside the editor the conversion types a script's ext_resource with it.
     private const string ScriptClass = "Script";
 
+    // The class whose built-in sources can include files.
+    private const string ShaderClass = "Shader";
+
+    private const string SceneClass = "PackedScene";
+
     private static readonly GodotTypeRef ObjectType = new("Object");
 
     // Made once, since a StringName made per call from a literal is left to its finalizer, which can run after the engine
@@ -118,13 +125,13 @@ internal static class XscnPreviewScene
         XscnParseResult parsed = XscnParser.Parse(text, XscnDocumentKind.Scene, XscnMetadata.For(XscnMarker.Read(text), resPath));
         if (parsed.HasErrors)
         {
-            return new PreviewScene(null, parsed.Diagnostics, [], null, ScriptsRan: false, TileSetRead: false);
+            return new PreviewScene(null, parsed.Diagnostics, [], null, ScriptsRan: false, HoldsFiles: false);
         }
 
         ConversionResult<TscnDocument> result = XscnLoading.ToTscn(parsed.Document, resPath);
         if (result.Issues.Any(issue => issue.Severity == ConversionSeverity.Error))
         {
-            return new PreviewScene(null, parsed.Diagnostics, result.Issues, parsed.Document, ScriptsRan: false, TileSetRead: false);
+            return new PreviewScene(null, parsed.Diagnostics, result.Issues, parsed.Document, ScriptsRan: false, HoldsFiles: false);
         }
 
         // The text loader reads the temp file, so each path is made a resource path against the document's, as a load does.
@@ -134,7 +141,7 @@ internal static class XscnPreviewScene
         };
         if (scriptsRequested && ScriptsAllowed())
         {
-            return Previewed(Build(resPath, converted), parsed, result.Issues, scripts: true);
+            return Previewed(Build(resPath, converted), parsed, result.Issues, converted, scripts: true);
         }
 
         // Each scene the text instances, at any depth, is loaded from a stripped copy, deleted once the load is done.
@@ -147,20 +154,51 @@ internal static class XscnPreviewScene
                 [.. result.Issues, .. instances.Issues],
                 parsed.Document,
                 ScriptsRan: false,
-                TileSetRead: false
+                HoldsFiles: false
             )
-            : Previewed(LoadStripped(resPath, stripped), parsed, result.Issues, scripts: false);
+            : Previewed(LoadStripped(resPath, stripped), parsed, result.Issues, converted, scripts: false);
     }
 
-    private static PreviewScene Previewed(BuiltScene built, XscnParseResult parsed, ImmutableArray<ConversionIssue> issues, bool scripts) =>
+    // The converted document is the one before stripping, which says what the preview may hold.
+    private static PreviewScene Previewed(
+        BuiltScene built,
+        XscnParseResult parsed,
+        ImmutableArray<ConversionIssue> issues,
+        TscnDocument converted,
+        bool scripts
+    ) =>
         new(
             built.Root,
             parsed.Diagnostics,
             built.Refusal is { } refusal ? [.. issues, refusal] : issues,
             parsed.Document,
             ScriptsRan: scripts && built.Root is not null,
-            TileSetRead: scripts && built.TileSetRead
+            HoldsFiles: built.TileSetRead || HoldsFiles(converted, scripts)
         );
+
+    // Whether the document may make a build keep files of the project in Godot's cache that letting go of them helps with. An
+    // imported file is stale because of its import, which letting go does not change.
+    private static bool HoldsFiles(TscnDocument converted, bool scripts)
+    {
+        if (converted.SubResources.Any(sub => XscnPreviewReferences.Inherits(sub.Type, ShaderClass) == true))
+        {
+            return true;
+        }
+
+        HashSet<string> values = ExtValueIds(converted);
+        return converted.ExtResources.Any(ext =>
+            ext.Type == SceneClass
+                ? scripts || values.Contains(ext.Id)
+                : !IsScriptClass(ext.Type) && !File.Exists(ProjectSettings.GlobalizePath(ext.Path) + ".import")
+        );
+    }
+
+    // The ids of the ext_resources used as a value, at any depth: a node's instance is none. Godot's loader of a .xscn, which
+    // scripts that are kept leave in place, and its walk of a held scene read the files the scene holds.
+    private static HashSet<string> ExtValueIds(TscnDocument converted) =>
+        XscnPreviewText
+            .References(converted with { Nodes = [.. converted.Nodes.Select(node => node with { Instance = null })] })
+            .ToHashSet(StringComparer.Ordinal);
 
     // What a build gave: the root, which its receiver owns, and whether a TileSet was read, or no root, with the issue that
     // refused it when one did.

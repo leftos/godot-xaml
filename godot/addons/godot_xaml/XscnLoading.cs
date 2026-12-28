@@ -78,15 +78,42 @@ internal static class XscnLoading
         }
     }
 
-    // Godot's generated dispatch of _Load copies the returned Variant and never disposes it (ScriptMethodsGenerator.cs
-    // :436-459), so its reference would keep the loaded resource in the cache until a finalizer runs. It is disposed once,
-    // when the calling thread's message queue next flushes: on the main thread a frame later, on a loader worker thread
-    // right after _load returns (core/io/resource_loader.cpp:524-544). Disposed now, it would be empty before Godot copies it.
+    // Godot's generated dispatch of _Load copies the returned Variant and never disposes it (ScriptMethodsGenerator.cs,
+    // GenerateMethodInvoker in 4.7 and GenerateMethodTrampoline in 4.8), so its reference would keep the loaded resource in
+    // the cache until a finalizer runs. It is disposed once, when the calling thread's message queue next flushes: on the main
+    // thread a frame later, on a loader worker thread right after _load returns (core/io/resource_loader.cpp:524-544).
+    // Disposed now, it would be empty before Godot copies it. A caller that frees what it loaded before that flush, as a
+    // refused preview does in the frame that built it, lets go through LetGo instead. The deferred call finds the list that
+    // holds its value because a thread's queue is flushed on that thread: ResourceLoader gives a thread without one its own
+    // (core/io/resource_loader.cpp, ResourceLoader::_run_load_task).
     private static Variant LetGoNextFrame(Variant result)
     {
-        Variant ours = result;
-        Callable.From(() => ours.Dispose()).CallDeferred();
+        (returned ??= []).Add(result);
+        Callable.From(LetGo).CallDeferred();
         return result;
+    }
+
+    // The Variants _Load has returned on this thread that are not yet disposed.
+    [ThreadStatic]
+    private static List<Variant>? returned;
+
+    /// <summary>
+    /// Lets go now of every resource the loaders returned on the calling thread and still hold. Call it only where no
+    /// <c>_Load</c> of this thread has yet to return: Godot must have copied each value.
+    /// </summary>
+    internal static void LetGo()
+    {
+        if (returned is null)
+        {
+            return;
+        }
+
+        foreach (Variant ours in returned)
+        {
+            ours.Dispose();
+        }
+
+        returned.Clear();
     }
 
     /// <summary>The file's dependencies, one entry per external resource in the converted text, in the text loader's format.</summary>

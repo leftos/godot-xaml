@@ -2,8 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Text;
 using Godot;
+using GodotXaml.Addon;
 using GodotXaml.Core.Conversion;
 using GodotXaml.Core.Tscn;
 
@@ -817,6 +819,184 @@ public partial class Checks
                     ShaWithFiles([(ShaFile, $"#include \"{row.Name}\"\n")], () => ShaTextFailure($"{row.What} in a shader file", ShaFile)),
                 }
             ),
+        ]);
+    }
+
+    // C377: a freed preview lets go of the shader files it read, so the next preview has an edit of one on disk. Each row has
+    // files of its own, since a file a failing row leaves in Godot's cache would fail the next row's setup.
+    private static string AFreedPreviewLetsGoOfItsShaderFiles()
+    {
+        const string held = OutFolder + "held.gdshader";
+        const string alone = OutFolder + "alone.gdshader";
+        const string ofBuiltIn = OutFolder + "of_built_in.gdshaderinc";
+        const string ofFile = OutFolder + "of_file.gdshaderinc";
+        string builtIn = BuiltInShaderScene(ofBuiltIn);
+        return Failures(
+            ShaWithFiles([], () => FreedShaderFailure("an include of a built-in shader", ofBuiltIn, "", builtIn, scripts: false)),
+            ShaWithFiles(
+                [(held, $"{ShaCanvas}#include \"{ofFile}\"\n")],
+                () => FreedShaderFailure("an include of a shader file", ofFile, "", ShaFilePreview(held), scripts: false)
+            ),
+            ShaWithFiles([], () => FreedShaderFailure("a shader file", alone, ShaCanvas, ShaFilePreview(alone), scripts: false))
+        );
+    }
+
+    // C379: with scripts kept, an instanced .xscn loads through the addon's loader, whose walk reads its shader files; a freed
+    // preview lets go of those too.
+    private static string APreviewWithScriptsKeptLetsGoOfAnInstancedScenesShader()
+    {
+        const string shader = OutFolder + "instanced.gdshader";
+        const string inner = OutFolder + "instanced.xscn";
+        return ShaWithFiles(
+            [(inner, ShaFilePreview(shader))],
+            () =>
+            {
+                using var setting = new PreviewSettingScope();
+                ProjectSettings.SetSetting(PreviewScriptsSetting, true);
+                return FreedShaderFailure("an instanced scene's shader", shader, ShaCanvas, InstancingScene(inner), scripts: true);
+            }
+        );
+    }
+
+    // C390: a refused preview is freed in the frame that built it, before Godot runs the call that lets go of an instanced
+    // .xscn; it lets go of the scene and its shader file all the same.
+    private static string ARefusedPreviewLetsGoOfAnInstancedScenesShader()
+    {
+        const string shader = OutFolder + "refused.gdshader";
+        const string inner = OutFolder + "refused.xscn";
+        const string map = OutFolder + "refused_map.tscn";
+        const string broken = "[gd_scene format=3]\n\n[node name=\"Root\" type=\"Node2D\" parent=\".\"]\n";
+        string tiled = TileSetScene(SceneExt("PackedScene", "refused_tile.tscn"), "ExtResource(\"1_i\")");
+        string both = InstancingScene(inner)
+            .Replace("</Control>", $"  <x:Instance Scene=\"{map}\" Name=\"Map\" />\n</Control>", StringComparison.Ordinal);
+        return ShaWithFiles(
+            [(shader, ShaCanvas), (inner, ShaFilePreview(shader)), (OutFolder + "refused_tile.tscn", broken), (map, tiled)],
+            () =>
+            {
+                using var setting = new PreviewSettingScope();
+                ProjectSettings.SetSetting(PreviewScriptsSetting, true);
+                PreviewScene preview = XscnPreviewScene.Instantiate(both, BuiltPreviewPath, scriptsRequested: true);
+                bool refused = preview.Root is null && preview.Issues.Any(issue => issue.Code == ConversionCodes.InstanceNotStripped);
+                preview.Free();
+                return Failures(
+                    refused ? "" : $"setup: the preview was not refused for its tile: {PreviewProblems(preview)}",
+                    ResourceLoader.HasCached(inner) ? $"{inner} is still cached after the refused preview was freed" : "",
+                    ResourceLoader.HasCached(shader) ? $"{shader} is still cached after the refused preview was freed" : ""
+                );
+            }
+        );
+    }
+
+    // A ColorRect whose material has a built-in shader that includes the file.
+    private static string BuiltInShaderScene(string include) =>
+        $"<ColorRect {PreviewWorldNamespace} Name=\"Root\" Material=\"{{M}}\">\n  <x:Resources>\n"
+        + $"    <Shader x:Key=\"S\" Code=\"shader_type canvas_item;&#10;#include &quot;{include}&quot;&#10;\" />\n"
+        + "    <ShaderMaterial x:Key=\"M\" Shader=\"{S}\" />\n  </x:Resources>\n</ColorRect>\n";
+
+    // Previews the scene with one text in the file, frees it, and previews it again with another.
+    private static string FreedShaderFailure(string what, string path, string head, string scene, bool scripts)
+    {
+        if (ResourceLoader.HasCached(path))
+        {
+            return $"setup: {what}: {path} is cached before the preview";
+        }
+
+        string first = head + "// first\n";
+        string edited = head + "// edited\n";
+        string before = PreviewedCode(path, first, scene, scripts);
+        bool left = ResourceLoader.HasCached(path);
+        string after = PreviewedCode(path, edited, scene, scripts);
+        return Failures(
+            before == first ? "" : $"{what}: the first preview has \"{Escaped(before)}\"",
+            left ? $"{what}: {path} is still cached after the preview was freed" : "",
+            after == edited ? "" : $"{what}: the preview after the edit has \"{Escaped(after)}\""
+        );
+    }
+
+    // Writes the file, previews the scene, and gives the text the live preview has of the file, or why there is no preview.
+    private static string PreviewedCode(string path, string text, string scene, bool scripts)
+    {
+        File.WriteAllText(Globalized(path), text);
+        PreviewScene preview = XscnPreviewScene.Instantiate(scene, BuiltPreviewPath, scripts);
+        string code = preview.Root is null ? PreviewProblems(preview) : CachedCode(path);
+        preview.Free();
+        return code;
+    }
+
+    // Never inlined: a wrapper this method read must be gone when the preview is freed.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static string CachedCode(string path)
+    {
+        using Variant code = ResourceLoader.GetCachedRef(path)?.Get("code") ?? default;
+        return code.AsString();
+    }
+
+    // C378: a preview says it may hold files only when its document can make it hold one that letting go helps with.
+    private static string APreviewSaysWhetherItMayHoldFiles()
+    {
+        const string plain = OutFolder + "plain.tscn";
+        const string theme = OutFolder + "theme.tres";
+        const string shader = OutFolder + "holds.gdshader";
+        const string image = OutFolder + "holds.png";
+        const string imported = "res://.godot/imported/preview_holds.res";
+        const string root = "[gd_scene format=3]\n\n[node name=\"Root\" type=\"Node\"]\n";
+        string control = $"<Control {PreviewWorldNamespace} Name=\"Root\"";
+        string nested = $"{control} Metadata.held='{{\"a\": [Resource(\"{plain}\")]}}' />\n";
+        string bound = $"{control}>\n  <x:Connect Signal=\"Resized\" Method=\"Hide\" Binds='[Resource(\"{plain}\")]' />\n</Control>\n";
+        (string What, string Scene, bool Scripts, bool Holds)[] rows =
+        [
+            ("a plain ColorRect", $"<ColorRect {PreviewWorldNamespace} Name=\"Root\" />\n", false, false),
+            ("a scene that only instances another", InstancingScene(plain), false, false),
+            ("a scene instanced with scripts kept", InstancingScene(plain), true, true),
+            ("a scene held as a value", nested, false, true),
+            ("a scene bound to a connection", bound, false, true),
+            ("an imported texture", $"<TextureRect {PreviewWorldNamespace} Name=\"Root\" Texture=\"{image}\" />\n", false, false),
+            ("a shader file", ShaFilePreview(shader), false, true),
+            (
+                "a built-in shader",
+                BuiltInShaderScene(OutFolder + "absent.gdshaderinc").Replace("#include", "//", StringComparison.Ordinal),
+                false,
+                true
+            ),
+            ("a .tres theme", $"{control} Theme=\"{theme}\" />\n", false, true),
+        ];
+        return ShaWithFiles(
+            [(plain, root), (theme, "[gd_resource type=\"Theme\" format=3]\n\n[resource]\n"), (shader, ShaCanvas)],
+            () => ShaWithImport(image, imported, () => WithSavedTexture(imported, () => HoldsFilesFailures(rows)))
+        );
+    }
+
+    // Saves a texture as the imported file of an image while the check runs.
+    private static string WithSavedTexture(string path, Func<string> check)
+    {
+        Directory.CreateDirectory(Globalized("res://.godot/imported"));
+        using var texture = new PlaceholderTexture2D();
+        Error saved = ResourceSaver.Save(texture, path);
+        try
+        {
+            return saved == Error.Ok ? check() : $"setup: saving {path} gave {saved}";
+        }
+        finally
+        {
+            DeleteFiles(path);
+        }
+    }
+
+    private static string HoldsFilesFailures((string What, string Scene, bool Scripts, bool Holds)[] rows)
+    {
+        using var setting = new PreviewSettingScope();
+        return Failures([
+            .. rows.Select(row =>
+            {
+                ProjectSettings.SetSetting(PreviewScriptsSetting, row.Scripts);
+                PreviewScene preview = XscnPreviewScene.Instantiate(row.Scene, BuiltPreviewPath, row.Scripts);
+                string failure =
+                    preview.Root is null ? $"{row.What}: no root: {PreviewProblems(preview)}"
+                    : preview.HoldsFiles == row.Holds ? ""
+                    : $"{row.What}: HoldsFiles is {preview.HoldsFiles}";
+                preview.Free();
+                return failure;
+            }),
         ]);
     }
 
