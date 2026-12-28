@@ -3,6 +3,7 @@ using System.Text;
 using GodotXaml.Core.Conversion;
 using GodotXaml.Core.Diagnostics;
 using GodotXaml.Core.Metadata;
+using GodotXaml.Core.Tests.Values;
 using GodotXaml.Core.Tscn;
 using GodotXaml.Core.Xscn;
 
@@ -521,6 +522,17 @@ public sealed class XscnThemeNameTests
         string written = Body.Replace("COLOR", Red, StringComparison.Ordinal).Replace("WIDTH", "3", StringComparison.Ordinal);
 
         Assert.Equal(Converted(Theme(written)), Converted(Theme(named)));
+    }
+
+    [Fact]
+    public void TheNamedFixtureConvertsToValuesWrittenOut()
+    {
+        string tres = Converted(File.ReadAllText(RepoFiles.PathOf("tests", "fixtures", "xscn", "canonical", "theme-names.xres")));
+
+        Assert.DoesNotContain("{Palette", tres, StringComparison.Ordinal);
+        Assert.DoesNotContain("{Sizes", tres, StringComparison.Ordinal);
+        Assert.Contains("Label/colors/font_color = Color(0.533333", tres, StringComparison.Ordinal);
+        Assert.Contains("default_font_size = 24", tres, StringComparison.Ordinal);
     }
 
     // A theme that has the named item gives the one error and no other.

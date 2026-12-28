@@ -127,9 +127,15 @@ public static class XscnThemeFacts
             }
         }
 
-        // What an inline resource holds counts wherever it is; a theme item's own value names nothing.
+        // What an inline resource holds counts wherever it is; a theme item's own value names nothing, but the item it was read
+        // by name from does.
         private void Value(XscnProperty property, bool isThemeItem)
         {
+            if (property.Reference is { } reference)
+            {
+                Facts.AddNamedType(reference);
+            }
+
             if (property.Value is XscnInline inline)
             {
                 Resource(inline.Resource);

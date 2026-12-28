@@ -1,0 +1,15 @@
+<Theme
+    xmlns:x="https://github.com/leftos/godot-xaml/format/1"
+    x:Godot="4.7"
+    DefaultFontSize="{Sizes.big}">
+  <x:ThemeType Name="Label" Colors.font_color="{Palette.blood}" />
+  <x:ThemeType Name="Palette" Colors.blood="#880000" />
+  <x:ThemeType Name="Panel">
+    <x:ThemeType.Styles.panel>
+      <StyleBoxFlat BgColor="{Palette.blood}" BorderWidthTop="{Sizes.line}" />
+    </x:ThemeType.Styles.panel>
+  </x:ThemeType>
+  <x:ThemeType Name="Sizes" Constants.big="24" Constants.line="2" />
+  <!-- the alarm -->
+  <x:Prop Name="Title/colors/font_color" Value="{Palette.blood}" />
+</Theme>

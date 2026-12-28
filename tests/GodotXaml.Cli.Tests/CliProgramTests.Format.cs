@@ -28,6 +28,18 @@ public sealed partial class CliProgramTests
     }
 
     [Fact]
+    public void FormatKeepsAThemesNames()
+    {
+        string canonical = File.ReadAllText(RepoRoot.PathOf("tests", "fixtures", "xscn", "canonical", "theme-names.xres"));
+        string file = Write("theme.xres", canonical.Replace("<x:ThemeType ", "<x:ThemeType   ", StringComparison.Ordinal));
+
+        RunResult run = Run("format", file);
+
+        Assert.Equal(0, run.ExitCode);
+        Assert.Equal(canonical, File.ReadAllText(file));
+    }
+
+    [Fact]
     public void FormatLeavesACanonicalFileUnchanged()
     {
         string file = Write("root.xscn", CanonicalScene(NonCanonicalScene));

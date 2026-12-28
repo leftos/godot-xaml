@@ -131,6 +131,11 @@ public static class ColorSnap
 
         private XscnProperty Property(XscnProperty property, TextSpan span)
         {
+            if (property.Reference is not null)
+            {
+                return Named(property);
+            }
+
             XscnValue value = property.Value switch
             {
                 XscnScalar scalar => Scalar(scalar, new Site(span, property.GodotName)),
@@ -139,6 +144,18 @@ public static class ColorSnap
             };
             return ReferenceEquals(value, property.Value) ? property : property with { Value = value };
         }
+
+        // The writer writes the value where no name fits, as in an x:Prop, so it moves as its named item does. It is not
+        // listed: the named item's entry stands for it.
+        private static XscnProperty Named(XscnProperty property) =>
+            property.Value is XscnScalar { Value: GodotReal { Kind: GodotRealKind.Color } color }
+            && GodotColorHex.Write(color) is null
+            && Snapped(color) is { } moved
+                ? property with
+                {
+                    Value = new XscnScalar(moved),
+                }
+                : property;
 
         private XscnScalar Scalar(XscnScalar scalar, Site site)
         {

@@ -292,6 +292,177 @@ public sealed class XscnThemeWriterTests
         );
     }
 
+    private const string Palette = """<x:ThemeType Name="Palette" Colors.blood="#880000" />""";
+
+    private const string Sizes = """<x:ThemeType Name="Sizes" Constants.big="30" Constants.w="3" FontSizes.big="30" />""";
+
+    [Fact]
+    public void AGroupedColorAndFontSizeAreWrittenByName() =>
+        AssertKept(Palette + "\n" + Sizes + "\n" + """<x:ThemeType Name="T" Colors.a="{Palette.blood}" FontSizes.b="{Sizes.big}" />""");
+
+    [Fact]
+    public void ATypeWhoseOnlyItemIsANameHasItsElement()
+    {
+        string content = Palette + "\n" + """<x:ThemeType Name="T" Colors.a="{Palette.blood}" />""";
+
+        AssertKept(content);
+        var theme = (XscnResource)Read(File(content)).Document.Root;
+        Assert.Contains("T", XscnThemeLayout.GroupedTypes(theme.Properties));
+    }
+
+    [Fact]
+    public void ANamedItemWithACommentIsAnXPropByName() =>
+        AssertKept(Palette + "\n<!-- why -->\n" + """<x:Prop Name="T/colors/a" Value="{Palette.blood}" />""");
+
+    [Fact]
+    public void AnItemSetTwiceKeepsItsName() =>
+        AssertKept(
+            Palette
+                + "\n"
+                + """
+                <x:Prop Name="T/colors/a" Value="{Palette.blood}" />
+                <x:Prop Name="T/colors/a" Value="#000088" />
+                """
+        );
+
+    [Fact]
+    public void AStyleBoxInPlaceIsWrittenByName() =>
+        AssertKept(
+            Palette
+                + "\n"
+                + Sizes
+                + "\n"
+                + """
+                <x:ThemeType Name="T">
+                  <x:ThemeType.Styles.normal>
+                    <StyleBoxFlat BgColor="{Palette.blood}" BorderWidthTop="{Sizes.w}" />
+                  </x:ThemeType.Styles.normal>
+                </x:ThemeType>
+                """
+        );
+
+    [Fact]
+    public void AStyleBoxInTheTableIsWrittenByName()
+    {
+        string written = Rewritten(
+            """<x:Resources><StyleBoxFlat x:Key="Box" BgColor="{Palette.blood}" BorderWidthTop="{Sizes.w}" /></x:Resources>""" + Palette + Sizes
+        );
+
+        Assert.Contains("""BgColor="{Palette.blood}" BorderWidthTop="{Sizes.w}" />""", written, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheDefaultFontSizeIsWrittenByName()
+    {
+        string text = $"<Theme {X} x:Godot=\"4.7\" DefaultFontSize=\"{{Sizes.big}}\">{Sizes}</Theme>";
+
+        string written = XscnWriter.Write(Read(text).Document, Metadata);
+
+        Assert.Contains("DefaultFontSize=\"{Sizes.big}\"", written, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AStyleBoxPropertyWithACommentOrSetTwiceHasItsValue()
+    {
+        XscnProperty commented = Named("bg_color", "Palette.blood") with { LeadingComments = ["why"] };
+        XscnProperty[] twice = [Named("border_color", "Palette.blood"), Named("border_color", "Palette.blood")];
+
+        string written = XscnWriter.Write(ResourceOf("StyleBoxFlat", [commented, .. twice]), Metadata);
+
+        Assert.Equal(3, written.Split("<x:Prop ").Length - 1);
+        Assert.DoesNotContain("Palette", written, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("blood")]
+    [InlineData("")]
+    [InlineData("a b.c")]
+    [InlineData("x.")]
+    public void AReferenceThatIsNoNameIsNotWritten(string reference)
+    {
+        string written = XscnWriter.Write(ResourceOf("StyleBoxFlat", [Named("bg_color", reference)]), Metadata);
+
+        Assert.Contains("BgColor=\"#880000\"", written, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AReferenceOnAnObjectOrEnumPropertyIsNotWritten()
+    {
+        var font = new XscnProperty("default_font", new XscnFile("res://f.ttf")) { Reference = "Palette.blood" };
+        var filter = new XscnProperty("mouse_filter", new XscnScalar(new GodotInt(2))) { Reference = "Palette.blood" };
+        var control = new XscnNode
+        {
+            Type = new XscnClassType(Metadata.FindClass("Control")!),
+            Name = "Root",
+            Properties = [filter],
+        };
+
+        Assert.DoesNotContain("Palette", XscnWriter.Write(ResourceOf("Theme", [font]), Metadata), StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "Palette",
+            XscnWriter.Write(new XscnDocument(XscnDocumentKind.Scene, [], [], [], control, null), Metadata),
+            StringComparison.Ordinal
+        );
+    }
+
+    [Fact]
+    public void WritingAndReadingNamesGivesTheSameModel()
+    {
+        XscnDocument first = Read(
+            File(
+                Palette
+                    + Sizes
+                    + """
+                    <x:ThemeType Name="T" Colors.a="{Palette.blood}" FontSizes.b="{Sizes.big}">
+                      <x:ThemeType.Styles.normal><StyleBoxFlat BgColor="{Palette.blood}" /></x:ThemeType.Styles.normal>
+                    </x:ThemeType>
+                    <!-- why -->
+                    <x:Prop Name="U/colors/a" Value="{Palette.blood}" />
+                    """
+            )
+        ).Document;
+
+        string written = XscnWriter.Write(first, Metadata);
+        XscnParseResult second = Read(written);
+
+        Assert.Empty(second.Diagnostics);
+        Assert.Equal(Properties(first), Properties(second.Document));
+        Assert.Equal(written, XscnWriter.Write(second.Document, Metadata));
+    }
+
+    [Fact]
+    public void ATagThatFitsOnlyWithNamesIsOneLine()
+    {
+        const string Line = """<x:ThemeType Name="T" Colors.a="{P.c}" Colors.b="{P.c}" Colors.d="{P.c}" Colors.e="{P.c}" />""";
+
+        string written = Rewritten("""<x:ThemeType Name="P" Colors.c="0.123457, 0.234567, 0.345678, 0.456789" />""" + Line);
+
+        Assert.Contains("\n  " + Line + "\n", written, StringComparison.Ordinal);
+    }
+
+    // The content is what is written for it, names and all.
+    private static void AssertKept(string content) => Assert.Equal(File(content), Rewritten(content));
+
+    private static string Rewritten(string content)
+    {
+        XscnParseResult result = Read(File(content));
+        Assert.Empty(result.Diagnostics);
+        return XscnWriter.Write(result.Document, Metadata);
+    }
+
+    private static XscnProperty Named(string godotName, string reference) =>
+        new(godotName, XscnValueText.Read("#880000", new XscnValueType("Color", null))) { Reference = reference };
+
+    private static XscnDocument ResourceOf(string cls, XscnProperty[] properties) =>
+        new(
+            XscnDocumentKind.Resource,
+            [],
+            [],
+            [],
+            new XscnResource { Type = new XscnClassType(Metadata.FindClass(cls)!), Properties = [.. properties] },
+            null
+        );
+
     private static string File(string content) =>
         $"<Theme {X} x:Godot=\"4.7\">\n" + string.Concat(content.Split('\n').Select(line => "  " + line + "\n")) + "</Theme>\n";
 
@@ -302,7 +473,8 @@ public sealed class XscnThemeWriterTests
         [.. ((XscnResource)document.Root).Properties.OrderBy(property => property.GodotName, StringComparer.Ordinal).Select(Describe)];
 
     private static string Describe(XscnProperty property) =>
-        $"{property.GodotName} = {Describe(property.Value)} {Comments(property.LeadingComments)} {Comments(property.TrailingComments)}";
+        $"{property.GodotName} = {Describe(property.Value)} {property.Reference} "
+        + $"{Comments(property.LeadingComments)} {Comments(property.TrailingComments)}";
 
     private static string Describe(XscnValue value) =>
         value switch

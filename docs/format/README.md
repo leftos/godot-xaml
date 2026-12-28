@@ -291,6 +291,8 @@ In a `Theme`, `{Type.item}` where a color or a whole number goes names one of th
 - **The item named** may be set by an `x:ThemeType` or an `x:Prop` (the last one, where several set it), before or after the name. It may itself be a name.
 - A missing item, a value of another type, or names that lead back to themselves are [`GX0129`](diagnostics.md#gx0129-unresolved-theme-name).
 
+`godot-xaml format` and `upgrade` write a name as the name, not the value it gave, so a file keeps its names. An `x:Prop` that sets no theme item takes no name, so the value is written there, as for a StyleBox property set more than once or with a comment.
+
 ## Files and uids
 
 A file is referred to by its `res://` path where it is used. Each referenced file's uid is kept in the `<x:Uids>` table, the root's first child, so a reference still resolves after the file moves:

@@ -164,15 +164,19 @@ public static partial class XscnWriter
         private IReadOnlyList<XmlItem> InlineElement(string tag, XscnProperty property, XscnResource resource) =>
             [.. Comments(property.LeadingComments), new XmlTag(tag, [], [.. InlineItems(resource), .. Comments(property.TrailingComments)])];
 
-        // An attribute text holding a character XML cannot hold has no escape there, so the property becomes an x:Prop.
+        // A name is written in place of the value. An attribute text holding a character XML cannot hold has no escape there,
+        // so the property becomes an x:Prop.
         private static PropertyOut Written(string tag, XscnProperty property, string name, XscnValueType type) =>
-            XscnValueText.Write(property.Value, type) switch
+            AttributeResult(property, type) switch
             {
                 XscnAttributeText text when FirstForbidden(text.Text) < 0 => new PropertyOut(property.GodotName, new XmlAttr(name, text.Text), []),
                 XscnAttributeText => PropForm(tag, property, UntypedText(property.Value)),
                 XscnNeedsProp prop => PropForm(tag, property, prop.GodotText),
                 var other => throw new InvalidOperationException($"Unexpected write result {other}."),
             };
+
+        private static XscnWriteResult AttributeResult(XscnProperty property, XscnValueType type) =>
+            XscnThemeNames.TextOf(property, type) is { } name ? new XscnAttributeText(name) : XscnValueText.Write(property.Value, type);
 
         private static string UntypedText(XscnValue value) =>
             XscnValueText.Write(value, XscnValueType.Unknown) switch

@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json.Nodes;
 using GodotXaml.Core.Metadata;
+using GodotXaml.Core.Xscn;
 
 namespace GodotXaml.Cli.Tests;
 
@@ -32,6 +33,21 @@ public sealed partial class CliProgramTests
         Assert.Contains($"x:Godot=\"{UpgradeTo}\"", written, StringComparison.Ordinal);
         Assert.Contains("MouseFilter=\"Ignore\"", written, StringComparison.Ordinal);
         Assert.DoesNotContain("Skip", written, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void UpgradeKeepsAThemesNames()
+    {
+        string theme =
+            $"<Theme xmlns:x=\"{XscnParser.FormatNamespace}\" x:Godot=\"{UpgradeFrom}\">"
+            + "<x:ThemeType Name=\"Palette\" Colors.blood=\"#880000\" />"
+            + "<x:ThemeType Name=\"Label\" Colors.font_color=\"{Palette.blood}\" /></Theme>";
+        string file = WriteUpgradeProject("theme.xres", theme);
+
+        RunResult run = RunUpgrade("--to", UpgradeTo, folder);
+
+        Assert.Equal(0, run.ExitCode);
+        Assert.Contains("Colors.font_color=\"{Palette.blood}\"", File.ReadAllText(file), StringComparison.Ordinal);
     }
 
     [Fact]

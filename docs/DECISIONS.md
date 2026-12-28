@@ -62,6 +62,8 @@ Hex is written only where it is exact because a save must not change a value: Go
 
 A near color moves onto hex only when asked, by `godot-xaml snap-colors`: Godot's text and files saved before hex hold colors at six decimals, which hex does not hold exactly. A color is near when its red, green and blue are each within 0.000001 of a step of 255 (`n/255`), as a step written with six decimals is, and its opacity is from 0 to 1; any other color is left whole and named.
 
+A color given by a theme name moves as the item it names does, and is not listed: the named item's entry stands for it.
+
 The opacity rounds further, to the nearest step from any distance: an opacity is typically a fraction such as `0.92` that no step holds, and the change is at most half a step.
 
 `.tscn` and `.tres` text never holds hex, and `PackedColorArray` stays flat floats. A value of a `Color` or untyped property that starts with `#` is read by godot-xaml itself (`XscnValueText`), as 3, 4, 6 or 8 hex digits in either case, and anything else there is an error.
@@ -154,11 +156,13 @@ Inlining a shared resource twice would make Godot load two separate objects. A r
 
 A Theme is written grouped, one `<x:ThemeType>` per theme type, with a once-used resource in place. The element is a reader and writer view: an item's value stays in `XscnResource.Properties` under its Godot name, so every walker of the properties (the path rewriter, the reference walk, the save route, `upgrade`, the way back, the key and comment keeping) works unchanged. Beside them the Theme holds a record per element with its name, comments and span, and no value. The flat form still reads.
 
-`XscnThemeItemNames` is the one codec between Godot names and the element's attributes, over a closed table of kinds with a fixed type each. `XscnThemeLayout` is the one judge of what is grouped: the writer lays a Theme out by it and the conversion decides by it which sub-resources go in place and which types keep their comments, so the two never disagree. An item is grouped only when its text reads back equal; any other stays an `x:Prop`, since a conversion is lossless.
+`XscnThemeItemNames` is the one codec between Godot names and the element's attributes, over a closed table of kinds with a fixed type each. `XscnThemeLayout` is the one judge of what is grouped: the writer lays a Theme out by it and the conversion decides by it which sub-resources go in place and which types keep their comments, so the two never disagree. An item is grouped only when its text is a theme name or reads back equal; any other stays an `x:Prop`, since a conversion is lossless.
 
 A type has one element and an item one home, so a breach is a read error rather than last-wins. A sub-resource goes in place only when used once, by a bare reference, on a sayable item of an object kind whose name is not repeated, and on no cycle. No conversion mints a dotted `x:Key`, since the dot inside `{…}` belongs to item references; a dotted one a file holds is kept, with a warning. godot-xaml 0.7.0 and older cannot read the element.
 
 A named color or size is a reference to one of the theme's own items, such as `{Palette.blood}`, not an entry in a list of its own: Godot stores no names for values, while the theme's items are ordinary ones that C# can read.
+
+The writer writes a property's name without comparing it with its value: whoever builds the model answers for the two agreeing. An `x:Prop` that sets no theme item takes no name, so the value is written there. `XscnThemeNames` is the one rule for what a name is, for the reader and the writer alike.
 
 Orchestrator decisions, open to the owner:
 
@@ -942,7 +946,7 @@ The owner's rulings: any theme of the project counts, and `check` does not follo
 
 A scene's own theme chain cannot be known from its files, since C# code places scenes under other nodes and sets themes. Godot says nothing about a variation it ignores, so a misspelt name is otherwise found only by looking at the screen.
 
-A type is known when a theme of the project (those under `addons/` included) or Godot's default theme has it. A type is used when a node, a base type, any string of a scene or resource (a theme item's own value left out), or a string literal of a `.cs` or `.gd` file names it. A string marks a type as used and never makes a name known, so a doubtful use errs towards no warning about unused types without hiding a misspelt variation.
+A type is known when a theme of the project (those under `addons/` included) or Godot's default theme has it. A type is used when a node, a base type, any string of a scene or resource (a theme item's own value left out), a theme name (on a theme item too), or a string literal of a `.cs` or `.gd` file names it. A string marks a type as used and never makes a name known, so a doubtful use errs towards no warning about unused types without hiding a misspelt variation.
 
 A file that cannot be read is never taken as empty: `check` warns `GXT0012` and leaves out the comparison, or the unused list, rather than report names the file may hold or use.
 

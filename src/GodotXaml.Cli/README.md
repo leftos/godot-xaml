@@ -196,6 +196,8 @@ Each path is a `.xscn` or `.xres` file, or a folder searched recursively for bot
 
 Any other color that hex does not hold exactly is left whole and named. So is a color in a dictionary key, when moving the keys would make two of them one. `PackedColorArray`, strings and `.tscn`/`.tres` files are never touched.
 
+A color written as a [theme name](../../docs/format/README.md#theme-names) moves with the item it names and gets no line of its own: the item's line stands for it, and the name stays.
+
 Each such color is one line, with the position of the element that holds it and the property's Godot name (`Binds` for a connection's bound argument), and a summary ends the run:
 
 ```text

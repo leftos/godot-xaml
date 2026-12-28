@@ -107,6 +107,28 @@ public sealed partial class CliProgramTests
     }
 
     [Fact]
+    public void SnapColorsMovesANamedItemOnceAndLeavesItsUsersNamed()
+    {
+        string file = Write(
+            "theme.xres",
+            XresTheme(
+                "Name=\"Palette\" Colors.blood=\"0.352941, 0, 0, 1\"",
+                "Name=\"A\" Colors.x=\"{Palette.blood}\"",
+                "Name=\"B\" Colors.x=\"{Palette.blood}\""
+            )
+        );
+
+        RunResult run = Run("snap-colors", file);
+        RunResult check = Run("snap-colors", "--check", file);
+
+        string[] expected = [$"{file}(2,3): Palette/colors/blood: 0.352941, 0, 0, 1 -> #5a0000", "1 color(s) moved in 1 file(s), 0 left"];
+        Assert.Equal(expected, run.Lines);
+        Assert.Equal(2, File.ReadAllText(file).Split("\"{Palette.blood}\"").Length - 1);
+        Assert.Equal(["0 color(s) would move in 0 file(s), 0 left"], check.Lines);
+        Assert.Equal(0, check.ExitCode);
+    }
+
+    [Fact]
     public void SnapColorsRefusesATscn()
     {
         string file = Write("scene.tscn", "[gd_scene format=3]\n");

@@ -250,6 +250,49 @@ public sealed class ColorSnapTests
         Assert.Equal(before.Children.Select(child => child.Span), ((XscnNode)result.Document.Root).Children.Select(child => child.Span));
     }
 
+    // A StyleBox property set twice is written as x:Prop elements, which take a color and no name.
+    [Fact]
+    public void ANamedValueTheWriterWritesOutMovesWithItsItem()
+    {
+        ColorSnapResult result = ColorSnap.Of(Palette("0.352941, 0, 0, 1", """<x:Prop Name="bg_color" Value="Color(0, 0, 0, 1)" />"""));
+
+        Assert.Equal("Palette/colors/blood", Assert.Single(result.Entries).Property);
+        string written = Write(result.Document);
+        Assert.DoesNotContain("0.352941", written, StringComparison.Ordinal);
+        Assert.Empty(ColorSnap.Of(Parse(written, XscnDocumentKind.Resource)).Entries);
+    }
+
+    [Fact]
+    public void ANamedUserWrittenAsAnAttributeKeepsItsName()
+    {
+        ColorSnapResult result = ColorSnap.Of(Palette("0.352941, 0, 0, 1", ""));
+
+        Assert.Contains("BgColor=\"{Palette.blood}\"", Write(result.Document), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ANamedColorThatIsLeftIsListedOnceForItsItem()
+    {
+        ColorSnapResult result = ColorSnap.Of(Palette("0.5, 0, 0, 1", ""));
+
+        Assert.Empty(result.Moved);
+        Assert.Equal("Palette/colors/blood", Assert.Single(result.Left).Property);
+    }
+
+    // A theme with one palette color and a style box that takes it by name.
+    private static XscnDocument Palette(string blood, string more) =>
+        Parse(
+            $$"""
+            <Theme {{X}}>
+              <x:Resources>
+                <StyleBoxFlat x:Key="Box" BgColor="{Palette.blood}">{{more}}</StyleBoxFlat>
+              </x:Resources>
+              <x:ThemeType Name="Palette" Colors.blood="{{blood}}" />
+            </Theme>
+            """,
+            XscnDocumentKind.Resource
+        );
+
     private static string Modulate(string components) => $"""<Control {X} Name="Root" Modulate="{components}" />""";
 
     private static ColorSnapResult Snap(string text) => ColorSnap.Of(Parse(text));

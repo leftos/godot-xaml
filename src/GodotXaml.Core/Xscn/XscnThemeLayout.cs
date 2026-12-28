@@ -59,21 +59,19 @@ internal static class XscnThemeLayout
     /// <param name="property">The Theme's property, its value no <see cref="XscnInline"/>.</param>
     /// <param name="repeated">Whether the Theme sets its name more than once.</param>
     /// <returns>
-    /// The text, which reads back as the same value; null for a property no <c>x:ThemeType</c> holds: one it cannot name, a
-    /// value not of its kind's type, and one with comments, which a start tag has no room for.
+    /// The text: the name the property was read from, else one that reads back as the same value; null for a property no
+    /// <c>x:ThemeType</c> holds: one it cannot name, a value not of its kind's type, and one with comments, which a start tag
+    /// has no room for.
     /// </returns>
-    public static string? AttributeText(XscnProperty property, bool repeated)
-    {
-        if (repeated || property.Value is XscnInvalid || !property.LeadingComments.IsEmpty || !property.TrailingComments.IsEmpty)
-        {
-            return null;
-        }
+    public static string? AttributeText(XscnProperty property, bool repeated) =>
+        FitsStartTag(property, repeated) && XscnThemeItemNames.Split(property.GodotName) is { } name ? TextAs(property, name.Kind.Type) : null;
 
-        return
-            XscnThemeItemNames.Split(property.GodotName) is { } name
-            && XscnValueText.Write(property.Value, name.Kind.Type) is XscnAttributeText { Text: var text }
-            && XscnWriter.FirstForbidden(text) < 0
-            ? text
-            : null;
+    private static bool FitsStartTag(XscnProperty property, bool repeated) =>
+        !repeated && property.Value is not XscnInvalid && property.LeadingComments.IsEmpty && property.TrailingComments.IsEmpty;
+
+    private static string? TextAs(XscnProperty property, XscnValueType type)
+    {
+        string? text = XscnThemeNames.TextOf(property, type) ?? (XscnValueText.Write(property.Value, type) as XscnAttributeText)?.Text;
+        return text is not null && XscnWriter.FirstForbidden(text) < 0 ? text : null;
     }
 }

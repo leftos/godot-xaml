@@ -88,6 +88,15 @@ internal sealed class ThemeFactsBuilder
         }
     }
 
+    // A name of a theme item (Palette.blood) uses the type it names.
+    public void AddNamedType(string reference)
+    {
+        if (XscnThemeNames.TrySplit(reference, out string type, out _))
+        {
+            AddString(type);
+        }
+    }
+
     private void AddString(string text)
     {
         if (text.Length > 0 && _seenStrings.Add(text))

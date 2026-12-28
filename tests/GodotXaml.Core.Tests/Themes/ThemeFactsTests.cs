@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Text;
 using GodotXaml.Core.Metadata;
 using GodotXaml.Core.Tests.Values;
@@ -26,6 +27,36 @@ public sealed class ThemeFactsTests
     private static (string, string?)[] Types(ThemeFacts facts) => [.. facts.Types.Select(type => (type.Name, type.Base))];
 
     private static (string, string?)[] Uses(ThemeFacts facts) => [.. facts.Uses.Select(use => (use.Name, use.NodeClass))];
+
+    private static string[] Unused(string body)
+    {
+        ThemeFacts facts = Xscn($"<Theme {X}>{body}</Theme>", XscnDocumentKind.Resource);
+        ImmutableArray<ThemeFinding> found = ThemeCheck.Of([new ThemeSource("a", facts, false)], new HashSet<string>(), Metadata);
+        return [.. found.Where(f => f.Kind == ThemeFindingKind.UnusedType).Select(f => f.Name).Order(StringComparer.Ordinal)];
+    }
+
+    [Fact]
+    public void ATypeUsedOnlyByNamesIsNotUnused()
+    {
+        const string Body = """
+            <x:Resources><StyleBoxFlat x:Key="Box" BgColor="{ByEntry.a}" /></x:Resources>
+            <x:ThemeType Name="ByItem" Colors.a="#880000" />
+            <x:ThemeType Name="ByBox" Colors.a="#880000" />
+            <x:ThemeType Name="ByEntry" Colors.a="#880000" />
+            <x:ThemeType Name="User" Colors.x="{ByItem.a}">
+              <x:ThemeType.Styles.normal><StyleBoxFlat BgColor="{ByBox.a}" /></x:ThemeType.Styles.normal>
+            </x:ThemeType>
+            """;
+
+        Assert.Equal(["User"], Unused(Body));
+    }
+
+    [Fact]
+    public void ATypeItsOwnItemNamesIsUsedAndOneNothingNamesIsNot() =>
+        Assert.Equal(
+            ["Spare"],
+            Unused("""<x:ThemeType Name="Own" Colors.a="#880000" Colors.b="{Own.a}" /><x:ThemeType Name="Spare" Colors.a="#880000" />""")
+        );
 
     [Fact]
     public void AThemeFileReadsAlikeInBothForms()

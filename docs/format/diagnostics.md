@@ -589,7 +589,7 @@ It prints this for a node whose `theme_type_variation` names a type none of them
 
 Warning. `no scene, theme or script names the theme type 'Spare'` A theme outside `addons/` declares a type that no node names, no other type is based on, and no string literal of a `.cs` or `.gd` file is.
 
-A name held by any property of a node or resource, or by a connection's bound argument, counts, a theme item's own value left out; a type named after a Godot class, an extension's class or one of Godot's default variations is never listed. It is listed only when a path given to `check` is the project's folder or one above it. Remove the type, or name it where it is meant to apply.
+A name held by any property of a node or resource, or by a connection's bound argument, counts, a theme item's own value left out. A [theme name](README.md#theme-names) such as `{Palette.blood}` counts too, on the type's own items as well. A type named after a Godot class, an extension's class or one of Godot's default variations is never listed. It is listed only when a path given to `check` is the project's folder or one above it. Remove the type, or name it where it is meant to apply.
 
 ### GXT0012 Theme types not compared
 

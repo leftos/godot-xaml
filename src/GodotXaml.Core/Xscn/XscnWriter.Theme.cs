@@ -65,7 +65,12 @@ public static partial class XscnWriter
                     $"The theme item '{property.GodotName}' holds an inline resource, which no <{ThemeTypeTag}> can hold there; "
                         + "put the resource in x:Resources."
                 )
-                : PropForm(tag, property, UntypedText(property.Value));
+                : PropForm(tag, property, FlatText(property));
+
+        // An item's x:Prop takes its name as the reader takes it there, by the type of the item's kind.
+        private static string FlatText(XscnProperty property) =>
+            (XscnThemeItemNames.Split(property.GodotName) is { } name ? XscnThemeNames.TextOf(property, name.Kind.Type) : null)
+            ?? UntypedText(property.Value);
 
         private static Dictionary<string, XscnThemeType> ThemeRecords(XscnResource theme)
         {

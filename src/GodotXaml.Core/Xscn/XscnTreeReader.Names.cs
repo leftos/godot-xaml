@@ -16,8 +16,7 @@ internal sealed partial class XscnTreeReader
 
     private void ReportOrNote(XscnValue value, AttributeText attribute, XscnValueType type, XscnDiagnostic report)
     {
-        bool nameSlot = type.VariantType == "Color" || (type.VariantType == "int" && type.Names is null);
-        if (!nameSlot || !NoteName(value, attribute, type, report))
+        if (!XscnThemeNames.IsSlot(type) || !NoteName(value, attribute, type, report))
         {
             diagnostics.Add(report);
         }
@@ -32,13 +31,12 @@ internal sealed partial class XscnTreeReader
             return false;
         }
 
-        int dot = name.LastIndexOf('.');
-        if (dot <= 0 || dot == name.Length - 1)
+        if (!XscnThemeNames.TrySplit(name, out string themeType, out string item))
         {
             return false;
         }
 
-        noted[value] = new NotedName(name, name[..dot], name[(dot + 1)..], attribute.ValueSpan, type, report);
+        noted[value] = new NotedName(name, themeType, item, attribute.ValueSpan, type, report);
         return true;
     }
 
