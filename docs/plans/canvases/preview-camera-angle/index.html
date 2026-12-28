@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>The camera the preview adds: angle and far objects</title>
+<style>
+body{font:16px/1.5 system-ui,sans-serif;margin:32px;background:#f5f5f3;color:#1c1c1c}
+h1{font-size:24px;margin:0 0 8px}h2{font-size:20px;margin:40px 0 8px}h3{font-size:18px;margin:0 0 4px}p{max-width:80ch;margin:0 0 12px}
+.lane{display:grid;gap:16px;background:#fff;border:1px solid #d6d6d2;border-radius:8px;padding:16px;margin-top:16px}
+.trio{grid-template-columns:240px repeat(3,minmax(0,1fr))}
+.one{grid-template-columns:240px minmax(0,960px)}
+.angle{color:#555;font-size:14px}
+.lane+p{margin-top:16px}figure{margin:0}figure img{width:100%;height:auto;display:block;border-radius:4px}figcaption{font-size:14px;color:#555;margin-top:4px}
+</style></head><body>
+<h1>Where should the preview's own camera stand?</h1>
+<p>A 3D scene with no camera will get one from the preview. These are real Godot 4.8 renders with the editor's default sun and sky, made by a small test script rather than the preview itself. Every camera moves back until the whole scene fits, plus a tenth more.</p>
+<p>The sun stands behind the scene as seen from all three cameras, so the sides facing you are the darker ones.</p>
+
+<h2>Question 1: from which angle?</h2>
+<section class="lane trio"><div><h3>A. The editor's starting view</h3><p class="angle">28.6 degrees down, 28.6 degrees to the side, field of view 70</p><p>Good: it matches what you see when you open a scene in the editor, and shows the most of the tops. Bad: the wide lens makes near edges look large and upright lines lean.</p></div><figure><img src="prop_a.jpg" alt="A crate with a lamp on it"><figcaption>Small prop</figcaption></figure><figure><img src="room_a.jpg" alt="A closed room seen from outside"><figcaption>Closed room, seen from outside</figcaption></figure><figure><img src="ground_a.jpg" alt="Three props on a ground plane"><figcaption>Three props on a 20 m floor</figcaption></figure></section>
+<section class="lane trio"><div><h3>B. Shallower</h3><p class="angle">22.5 degrees down, 22.5 degrees to the side, field of view 50</p><p>Good: shapes look truer, and the props on the floor come out a little larger while you still see two sides and the top. Bad: it is not the editor's view, and it shows less of the floor layout.</p></div><figure><img src="prop_b.jpg" alt="A crate with a lamp on it"><figcaption>Small prop</figcaption></figure><figure><img src="room_b.jpg" alt="A closed room seen from outside"><figcaption>Closed room, seen from outside</figcaption></figure><figure><img src="ground_b.jpg" alt="Three props on a ground plane"><figcaption>Three props on a 20 m floor</figcaption></figure></section>
+<section class="lane trio"><div><h3>C. From the front</h3><p class="angle">10 degrees down, straight ahead, field of view 50</p><p>Good: a calm, level view for things that have a clear front. Bad: depth is hard to read, objects can hide behind each other, and a closed room is one blank wall.</p></div><figure><img src="prop_c.jpg" alt="A crate with a lamp on it"><figcaption>Small prop</figcaption></figure><figure><img src="room_c.jpg" alt="A closed room seen from outside"><figcaption>Closed room, seen from outside</figcaption></figure><figure><img src="ground_c.jpg" alt="Three props on a ground plane"><figcaption>Three props on a 20 m floor</figcaption></figure></section>
+
+<p>The closed room looks like a box because it is one: its walls and ceiling are solid, and the camera stands outside. No angle shows the furniture.</p>
+
+<h3 style="margin-top:24px">The same room built with one-sided walls</h3>
+<p>Godot does not draw the back of a flat wall. If the walls and ceiling are flat sheets that face into the room, the same three cameras see inside. Which of the two you get depends on how the room was built, not on the angle.</p>
+<section class="lane trio"><div><p>Extra, not an option.</p></div><figure><img src="room_one_sided_a.jpg" alt="The room seen into from angle A"><figcaption>Angle A</figcaption></figure><figure><img src="room_one_sided_b.jpg" alt="The room seen into from angle B"><figcaption>Angle B</figcaption></figure><figure><img src="room_one_sided_c.jpg" alt="The room seen into from angle C"><figcaption>Angle C</figcaption></figure></section>
+
+<h2>Question 2: what if one object is very far away?</h2>
+<p>The three props on their floor, plus one 12 m tall red block 500 m away. All three pictures use angle A.</p>
+<section class="lane one"><div><h3>A. Everything fits</h3><p class="angle">The camera stands about 320 m from the middle of the whole scene</p><p>Good: nothing is ever missing, and you can see that something is far off. Bad: the props become dots (the small square at the lower right; the red speck at the upper left is the block), and their shadows are gone.</p></div><figure><img src="far_a.jpg" alt="The props as a tiny square at the lower right and the far block as a red speck at the upper left"><figcaption>Everything fits</figcaption></figure></section>
+<section class="lane one"><div><h3>B. The main group fits</h3><p class="angle">The camera stands about 24 m from the main group; the far object is left out of the fit</p><p>Good: the picture is the same as without the far object. Bad: the far object is not in the picture, and nothing says it exists.</p></div><figure><img src="far_b.jpg" alt="The three props on their floor, filling the middle of the picture"><figcaption>Main group fits</figcaption></figure></section>
+<section class="lane one"><div><h3>C. Everything fits, up to 100 m</h3><p class="angle">The camera stops 100 m from the middle of the main group and looks at it</p><p>Good: the props never shrink past this size. Bad: here the limit is reached, so the far object is out of the picture anyway and the props are still tiny.</p></div><figure><img src="far_c.jpg" alt="The props small in the middle of the picture, the far block not visible"><figcaption>Capped at 100 m</figcaption></figure></section>
+
+</body></html>
