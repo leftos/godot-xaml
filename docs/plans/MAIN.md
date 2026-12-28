@@ -4,14 +4,9 @@
 
 ## Core format
 
+- [ ] GXAML-361 Theme: split one theme over several files
 - [ ] GXAML-271 Map the conversion tests and shared test helpers in the Task Index
 - [ ] GXAML-355 Tests no longer pin the exact wording of messages
-- [ ] GXAML-357 Themes as easy to read as scenes · release vNext
-  - [ ] GXAML-359 Theme: named colors and sizes, and hex where it is exact · release vNext
-    - [/] GXAML-372 Name a theme's colors and sizes and refer to them · release vNext
-      - [/] GXAML-381 A save from Godot keeps a theme's named colors and sizes · release vNext
-    - [/] GXAML-373 Language server: a theme's named colors and sizes · release vNext
-  - [ ] GXAML-361 Theme: split one theme over several files
 - [ ] GXAML-363 A short form for a StyleBox's equal sides and corners
 - [ ] GXAML-375 check: no false theme type warnings for built-in scripts, extension classes and unread scenes
 
@@ -27,9 +22,7 @@
 - [ ] GXAML-267 Find the 5 RefCounted objects the headless checks leak at exit
 - [ ] GXAML-284 Split XscnSaveRoute.Save under the complexity limit
 - [ ] GXAML-334 Preview: watch what Godot loads while a scripts-off preview is built · release vNext
-  - [/] GXAML-376 Preview guard: the loader that answers an unsafe path, with its canary · release vNext
-  - [ ] GXAML-377 Preview guard: arm it around the scripts-off build · release vNext
-  - [ ] GXAML-378 Preview guard: editor checks for scans, new classes and reloads · release vNext
+  - [ ] GXAML-384 Merge feat/preview-load-guard to main (#5) · release vNext
 - [ ] GXAML-310 export.ps1: fail an export or probe run whose Godot crashed after its lines
 - [ ] GXAML-340 Preview: translation remaps are read without feature overrides · release vNext+1
 - [ ] GXAML-344 Preview: a deleted resource still in Godot's cache can reach a scripts-off preview · release vNext+1
@@ -38,6 +31,8 @@
 - [ ] GXAML-369 Preview: objects with a visibility range can vanish from the added camera
 - [ ] GXAML-374 Preview: a shader edited on disk stays old while its scene is open in the editor
 - [ ] GXAML-382 Preview guard: judge remap targets and long paths more strictly
+- [ ] GXAML-385 A script's save of a packed scene keeps a theme's names the second time too
+- [ ] GXAML-386 Preview guard: tidy up after a build that throws, and check more of its edges
 
 ## Agent tooling
 
@@ -58,6 +53,7 @@
 - [ ] GXAML-17 Visual Studio preview pane with click-to-select
 - [ ] GXAML-276 Make the language server's design doc a durable subsystem doc
 - [ ] GXAML-311 Completion offers node classes inside a scene tag's property element
+- [ ] GXAML-383 Go to definition for resource keys, theme types and files
 
 ## Later
 
@@ -75,7 +71,6 @@
 
 - [editor-extensions.md](editor-extensions.md) — GXAML-15, GXAML-16, GXAML-225, GXAML-226, GXAML-227, GXAML-230, GXAML-231, Editor support
 - [godot-proposal-scene-groups.md](godot-proposal-scene-groups.md) — GXAML-159
-- [language-server.md](language-server.md) — GXAML-276
-- [preview-scripts-off-guard.md](preview-scripts-off-guard.md) — GXAML-334, GXAML-376, GXAML-377, GXAML-378, Godot addon
-- [theme-format.md](theme-format.md) — GXAML-359
+- [language-server.md](language-server.md) — GXAML-276, GXAML-383
+- [preview-scripts-off-guard.md](preview-scripts-off-guard.md) — GXAML-334, Godot addon
 - [v1-design.md](v1-design.md) — GXAML-18, GXAML-19, Agent tooling, Core format, Editor support, Godot addon
