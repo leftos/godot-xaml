@@ -29,6 +29,7 @@ internal sealed partial class AttributeCompletions(CompletionScope scope, XscnCu
         IEnumerable<CompletionCandidate>? all = scope.ShapeOf(context) switch
         {
             ElementShape.ClassElement => ClassElement(),
+            ElementShape.FormatElement when context.ElementName == ThemeTypeRules.Element => ThemeType(),
             ElementShape.FormatElement when context.ElementName is { } name && XscnFormatVocabulary.Elements.Contains(name) => Format(
                 name,
                 IsRootInstance(name)
@@ -43,6 +44,29 @@ internal sealed partial class AttributeCompletions(CompletionScope scope, XscnCu
 
         HashSet<string> written = Written(lessThan);
         return all.Where(c => !written.Contains(c.Label));
+    }
+
+    // Name and Base, then each item of the type, less what the type already sets.
+    private IEnumerable<CompletionCandidate> ThemeType()
+    {
+        IEnumerable<CompletionCandidate> format = Format(ThemeTypeRules.Element, isRoot: false);
+        if (scope.FormatPrefix is not { } prefix || ThemeTypeRules.At(scope.Text, context.Replace.Start, prefix) is not { } at)
+        {
+            return format;
+        }
+
+        return format
+            .Concat(
+                ThemeTypeRules
+                    .ItemsOf(scope.Metadata, at)
+                    .Select(i => new CompletionCandidate(
+                        i.AttributeName,
+                        CompletionItemKind.Property,
+                        scope.TypeName(i.Info.Type, i.Info.HintString),
+                        i.AttributeName
+                    ))
+            )
+            .Where(c => !at.Set.Contains(c.Label));
     }
 
     // The reader takes the format's root attributes on the document root alone.

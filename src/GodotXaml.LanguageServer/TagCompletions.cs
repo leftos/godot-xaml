@@ -92,8 +92,29 @@ internal sealed class TagCompletions(CompletionScope scope, XscnCursorContext co
             "Resources" => scope.Classes(ResourceClass),
             "Uids" => scope.Keywords(["x:Uid"]),
             "Instance" or "Override" => NodeChildren(null, isRoot),
+            ThemeTypeRules.Element => ThemeItemElements(),
+            var name when name.StartsWith(ThemeTypeRules.Element + ".", StringComparison.Ordinal) => ThemeItemValue(name),
             _ => null,
         };
+
+    // The property elements of the type's items that hold a resource and that it does not set yet.
+    private IEnumerable<CompletionCandidate> ThemeItemElements() =>
+        ThemeType() is { } at
+            ? ThemeTypeRules
+                .ItemsOf(scope.Metadata, at)
+                .Where(i => i.Info.Type == "Object" && !at.Set.Contains(i.AttributeName))
+                .Select(i => (Name: scope.Prefixed($"x:{ThemeTypeRules.Element}.{i.AttributeName}"), Item: i))
+                .Where(i => i.Name is not null)
+                .Select(i => Named(i.Name!, scope.TypeName(i.Item.Info.Type, i.Item.Info.HintString)))
+            : [];
+
+    // The classes an item's property element holds, by the item's hint.
+    private IEnumerable<CompletionCandidate>? ThemeItemValue(string elementName) =>
+        ThemeType() is { } at && ThemeTypeRules.FindItem(scope.Metadata, at, elementName[(ThemeTypeRules.Element.Length + 1)..]) is { } item
+            ? scope.HintClasses(item.Info.HintString)
+            : null;
+
+    private ThemeTypeAt? ThemeType() => scope.FormatPrefix is { } prefix ? ThemeTypeRules.At(scope.Text, context.Replace.Start, prefix) : null;
 
     // A node's children: the node classes, the x: elements a node takes and, for a node of known class, its property elements.
     private IEnumerable<CompletionCandidate> NodeChildren(XscnOpenElement? node, bool isRoot)
@@ -106,7 +127,8 @@ internal sealed class TagCompletions(CompletionScope scope, XscnCursorContext co
     private IEnumerable<CompletionCandidate> ResourceChildren(XscnOpenElement resource, bool isRoot)
     {
         IEnumerable<CompletionCandidate> format = FormatElements(ResourceElements, isRoot);
-        return format.Concat(PropertyElements(resource));
+        IEnumerable<CompletionCandidate> children = format.Concat(PropertyElements(resource));
+        return ThemeTypeRules.IsTheme(scope.Metadata, resource.Class) ? children.Concat(scope.Keywords(["x:ThemeType"])) : children;
     }
 
     private IEnumerable<CompletionCandidate> FormatElements(string[] names, bool isRoot) => scope.Keywords(isRoot ? names.Concat(RootTables) : names);

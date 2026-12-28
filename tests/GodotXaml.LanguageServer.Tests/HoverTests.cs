@@ -6,7 +6,7 @@ using GodotXaml.LanguageServer.Protocol;
 
 namespace GodotXaml.LanguageServer.Tests;
 
-public sealed class HoverTests
+public sealed partial class HoverTests
 {
     private const string FormatLink = "godot-xaml format attribute: https://github.com/leftos/godot-xaml/blob/main/docs/format/README.md";
 

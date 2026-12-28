@@ -40,7 +40,12 @@ internal sealed class ValueCompletions(CompletionScope scope, XscnCursorContext 
             return null;
         }
 
-        return IsConnectSignal() ? Signals() : PropertyValues();
+        if (IsConnectSignal())
+        {
+            return Signals();
+        }
+
+        return IsThemeType() ? ThemeTypeValues() : PropertyValues();
     }
 
     // The attribute's name is read first: the format's prefix needs the document's parse.
@@ -61,6 +66,45 @@ internal sealed class ValueCompletions(CompletionScope scope, XscnCursorContext 
     }
 
     private static CompletionCandidate Signal(string name) => new(name, CompletionItemKind.Event, "signal", name);
+
+    private bool IsThemeType() =>
+        context is { ElementName: ThemeTypeRules.Element, ElementPrefix: { } prefix, AttributeName: not null } && prefix == scope.FormatPrefix;
+
+    // Name and Base take the classes with theme items, Base also the Theme's other types; an item's value takes what the
+    // same theme override's does, and {x:Null} for a resource.
+    private ValueCandidates? ThemeTypeValues()
+    {
+        if (scope.SpaceTyped || ThemeTypeRules.At(scope.Text, context.Replace.Start, context.ElementPrefix!) is not { } at)
+        {
+            return null;
+        }
+
+        return context.AttributeName switch
+        {
+            "Name" => Values(ThemeClasses()),
+            "Base" => Values(ThemeClasses().Concat(OtherTypes(at))),
+            var name => ThemeItemValues(at, name!),
+        };
+    }
+
+    private IEnumerable<CompletionCandidate> ThemeClasses() =>
+        ThemeTypeRules.Classes(scope.Metadata).Select(c => new CompletionCandidate(c.Name, CompletionItemKind.Class, null, c.Name));
+
+    private static IEnumerable<CompletionCandidate> OtherTypes(ThemeTypeAt at) =>
+        at
+            .Others.Select(t => t.Name)
+            .Where(name => !string.IsNullOrEmpty(name) && name != at.Type.Name)
+            .Select(name => new CompletionCandidate(name!, CompletionItemKind.Reference, null, Escaped(name!)));
+
+    private ValueCandidates? ThemeItemValues(ThemeTypeAt at, string attributeName)
+    {
+        if (ThemeTypeRules.FindItem(scope.Metadata, at, attributeName) is not { } item || item.Info.Type != "Object")
+        {
+            return null;
+        }
+
+        return Values(Keys(item.Info.HintString).Append(new CompletionCandidate("{x:Null}", CompletionItemKind.Value, null, "{x:Null}")));
+    }
 
     // A typed space asks for nothing here: in a path it is text.
     private ValueCandidates? Paths() => !scope.SpaceTyped && Value() is { } value ? new PathCompletions(scope).Entries(value, offset) : null;

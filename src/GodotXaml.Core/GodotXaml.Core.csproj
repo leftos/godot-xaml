@@ -34,5 +34,6 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="GodotXaml.Core.Tests" />
+    <InternalsVisibleTo Include="GodotXaml.LanguageServer" />
   </ItemGroup>
 </Project>

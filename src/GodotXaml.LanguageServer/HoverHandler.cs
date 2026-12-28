@@ -20,6 +20,8 @@ internal sealed partial class HoverHandler(DocumentStore store, ProjectCache pro
 {
     private const string FormatLine = "godot-xaml format attribute: https://github.com/leftos/godot-xaml/blob/main/docs/format/README.md";
 
+    private const string ElementLine = "godot-xaml format element: https://github.com/leftos/godot-xaml/blob/main/docs/format/README.md";
+
     private const string GlobalScope = "@GlobalScope";
 
     // C#'s reserved keywords, which GodotSharp escapes with '@' when an argument is named like one.
@@ -200,14 +202,44 @@ internal sealed partial class HoverHandler(DocumentStore store, ProjectCache pro
 
         private Found? ClassTag(XscnCursorContext context)
         {
-            if (NameRules.AttributeOwner(context) is not { } cls)
+            if (IsThemeType(context))
             {
-                return null;
+                string tag = text.Substring(context.Replace.Start, context.Replace.Length);
+                return new Found(tag, [ElementLine], context.Replace);
             }
 
+            return NameRules.AttributeOwner(context) is { } cls ? ClassFound(cls, context.Replace) : null;
+        }
+
+        private Found ClassFound(GodotClassInfo cls, TextSpan span)
+        {
             string parent = cls.Parent is { } parentName ? " : " + CSharpClassName(parentName) : "";
             ClassDoc? doc = Docs?.Class(cls.Name);
-            return new Found($"class {cls.CSharpName}{parent}", [doc?.Brief, doc?.Description], context.Replace);
+            return new Found($"class {cls.CSharpName}{parent}", [doc?.Brief, doc?.Description], span);
+        }
+
+        private bool IsThemeType(XscnCursorContext context) =>
+            context is { ElementName: ThemeTypeRules.Element, ElementPrefix: { } prefix } && prefix == FormatPrefix();
+
+        private ThemeTypeAt? ThemeType(XscnCursorContext context) => ThemeTypeRules.At(text, context.Replace.Start, context.ElementPrefix!);
+
+        // Name and Base are the format's; any other unprefixed attribute of a type is an item.
+        private Found? ThemeTypeAttribute(XscnCursorContext context, string name)
+        {
+            if (XscnThemeItemNames.SplitAttribute(name) is not { } split || split.Kind == XscnThemeItemNames.Base)
+            {
+                return name is "Name" or "Base" ? new Found(name, [FormatLine], context.Replace) : null;
+            }
+
+            if (ThemeType(context) is { } at && ThemeTypeRules.ClassOf(metadata, at) is { } cls)
+            {
+                if (ThemeTypeRules.FindItem(metadata, at, name) is { } item)
+                {
+                    return ThemeItem(cls, item.Info, name, context.Replace);
+                }
+            }
+
+            return new Found($"{split.Kind.Type.VariantType} {name}", [], context.Replace);
         }
 
         private Found? AttributeName(XscnCursorContext context)
@@ -217,6 +249,11 @@ internal sealed partial class HoverHandler(DocumentStore store, ProjectCache pro
             if (colon >= 0)
             {
                 return name[..colon] == FormatPrefix() ? new Found(name, [FormatLine], context.Replace) : null;
+            }
+
+            if (IsThemeType(context))
+            {
+                return ThemeTypeAttribute(context, name);
             }
 
             // A class tag's attribute.
@@ -272,6 +309,11 @@ internal sealed partial class HoverHandler(DocumentStore store, ProjectCache pro
             if (key.Success)
             {
                 return Reference(key.Groups[1].Value, context.Replace);
+            }
+
+            if (IsThemeType(context))
+            {
+                return context.AttributeName is "Name" or "Base" && metadata.FindClass(value) is { } cls ? ClassFound(cls, context.Replace) : null;
             }
 
             return NameRules.PropertyOf(metadata, context) is { } property ? EnumValue(property, context.Replace) : null;
