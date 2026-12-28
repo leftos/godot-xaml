@@ -81,7 +81,7 @@ The request was hex only where it reads back to the very same floats. In this th
 
 Godot stores no names for values. The theme already names its colors itself, though, as items of a type called `Palette`: `Palette/colors/blood`, `Palette/colors/cold`.
 
-- **Refer to the theme's own items**: `Colors.font_color="{Palette.blood}"`. The names are ordinary theme items, so Godot keeps them and C# can read them. A save writes the reference again where the previous file had it and the value still equals the named one; otherwise it writes the plain value.
+- **Refer to the theme's own items**: `Colors.font_color="{Palette.blood}"`. The names are ordinary theme items, so Godot keeps them and C# can read them. A save writes the reference again where the previous file had it and the item holds the named item's old or new value; otherwise it writes the plain value.
 - **A separate list**: `x:Color` entries in `x:Resources`. The names exist only in the `.xres`, so a conversion back to `.tres`, a Save As or a save over a broken file loses them.
 
 Today 175 of 423 color items outside `Palette`, and 78 of 244 StyleBox colors, equal a `Palette` entry. The rest need a name added to `Palette` first.

@@ -210,6 +210,12 @@ Warning. An `x:ThemeType` sets a `Sounds` item, and the Godot version the file i
 
 Warning. An `x:Key` in `x:Resources` holds a dot. The key still resolves. Rename it without the dot, in the entry and in each `{Key}` that refers to it.
 
+### GX0129 Unresolved theme name
+
+Error. A `{Type.item}` name of a theme's item gives no value: the Theme has no such item (`This Theme has no item Palette/colors/blood, which {Palette.blood} names.`), the item is not a color or a whole number as the user needs, or names lead back to themselves. A name is read where a color or a whole number goes, in a Theme and in the resources written inside it.
+
+An item of the colors, constants or font sizes looks in its own kind; any other color looks in the colors and any other whole number in the constants. A name of an item that is itself in error is not reported again.
+
 ## Conversion to `.xscn`: `GXC00xx`
 
 Reported when a `.tscn` or `.tres` is converted forward, by `godot-xaml convert` and by the editor's saver.

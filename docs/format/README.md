@@ -268,6 +268,29 @@ A file that sets its items with `x:Prop` alone still reads.
 
 godot-xaml 0.7.0 and older cannot read a file with `x:ThemeType`, so a project updates all its godot-xaml tools together.
 
+#### Theme names
+
+In a `Theme`, `{Type.item}` where a color or a whole number goes names one of the theme's own items, and the property holds that item's value:
+
+```xml xres
+<Theme xmlns:x="https://github.com/leftos/godot-xaml/format/1" DefaultFontSize="{Sizes.body}">
+  <x:ThemeType Name="Palette" Colors.blood="#880000" />
+  <x:ThemeType Name="Sizes" Constants.body="16" Constants.edge="2" />
+  <x:ThemeType Name="Card" Base="Button" Colors.font_color="{Palette.blood}">
+    <x:ThemeType.Styles.normal>
+      <StyleBoxFlat BgColor="#000000" BorderColor="{Palette.blood}" BorderWidthTop="{Sizes.edge}" />
+    </x:ThemeType.Styles.normal>
+  </x:ThemeType>
+</Theme>
+```
+
+- **Where a name is read:** in an attribute that takes a color, or a whole number with no enum or flags names, and in the `Value` of an `x:Prop` that sets a `Colors`, `Constants` or `FontSizes` item of the `Theme`. Elsewhere, such as on a resource item, `{…}` is an [`x:Resources`](#shared-the-xresources-table) key.
+- **The name:** the theme type and the item, split at the last dot, so a type's name may hold dots and a named item's may not.
+- **Whose items:** those of the nearest `Theme` around the value, which covers the resources written in place inside it. An `x:Resources` entry that is not itself a `Theme` uses the root `Theme`. A name with no `Theme` around it is [`GX0105`](diagnostics.md#gx0105-invalid-value).
+- **Which kind:** a `Colors`, `Constants` or `FontSizes` item looks in its own kind. Any other color looks in the colors, and any other whole number, such as a StyleBox's border width or `DefaultFontSize`, in the constants.
+- **The item named** may be set by an `x:ThemeType` or an `x:Prop` (the last one, where several set it), before or after the name. It may itself be a name.
+- A missing item, a value of another type, or names that lead back to themselves are [`GX0129`](diagnostics.md#gx0129-unresolved-theme-name).
+
 ## Files and uids
 
 A file is referred to by its `res://` path where it is used. Each referenced file's uid is kept in the `<x:Uids>` table, the root's first child, so a reference still resolves after the file moves:

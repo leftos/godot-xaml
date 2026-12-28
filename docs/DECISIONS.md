@@ -158,6 +158,15 @@ A Theme is written grouped, one `<x:ThemeType>` per theme type, with a once-used
 
 A type has one element and an item one home, so a breach is a read error rather than last-wins. A sub-resource goes in place only when used once, by a bare reference, on a sayable item of an object kind whose name is not repeated, and on no cycle. No conversion mints a dotted `x:Key`, since the dot inside `{…}` belongs to item references; a dotted one a file holds is kept, with a warning. godot-xaml 0.7.0 and older cannot read the element.
 
+A named color or size is a reference to one of the theme's own items, such as `{Palette.blood}`, not an entry in a list of its own: Godot stores no names for values, while the theme's items are ordinary ones that C# can read.
+
+Orchestrator decisions, open to the owner:
+
+- A name counts only where a color or a whole number goes, so an object slot's `{…}` stays an `x:Resources` key.
+- It names an item of the nearest enclosing Theme. A table entry of a root Theme that is no Theme itself belongs to the root.
+- A color, constant or font size item looks in its own kind; any other color in the colors and any other whole number in the constants.
+- An item may name an item that is itself a name. A ring is an error.
+
 Rejected:
 
 - **Types that hold their items**: a second home for values, which every walker of the properties would compile without learning and fail silently on.

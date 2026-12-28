@@ -27,6 +27,8 @@ The writer uses compact text only when reading it back gives the same value; oth
 | `Color` | `#rrggbb` or `#rrggbbaa` where hex holds the color exactly, else four floats ([below](#colors)) | `Modulate="#ff8000"`, `Modulate="1, 1, 1, 0.5"` |
 | A resource | A `res://` path, a `{Key}` from `x:Resources`, or `{x:Null}` | `Texture="res://art/hero.png"`, `Theme="{Ui}"` |
 
+In a `Theme`, a `Color` or an `int` with no enum or flags may also be `{Type.item}`, one of the theme's own items ([theme names](README.md#theme-names)).
+
 ```xml xscn
 <Control xmlns:x="https://github.com/leftos/godot-xaml/format/1" Name="Root">
   <Label

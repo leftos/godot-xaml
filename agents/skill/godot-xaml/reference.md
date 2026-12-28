@@ -33,6 +33,8 @@ A `Theme` holds its items in one `x:ThemeType` per type: `Name`, `Base`, then it
 </Theme>
 ```
 
+Where a color or a whole number goes in a `Theme`, `{Type.item}`, as `{Palette.blood}`, takes the value of the theme's own item. A color, constant or font size item looks in its own kind; any other color in the colors and any other whole number in the constants. godot-xaml 0.7.0 and older cannot read it. The rules are under [theme names](../../../docs/format/README.md#theme-names).
+
 An item the element cannot say (a value of another type, a name with a dot, a comment before it) is an `x:Prop` with its Godot name (`Card/constants/h_separation`). Set each item once. godot-xaml 0.7.0 and older cannot read `x:ThemeType`. The rules are in [the format reference](../../../docs/format/README.md#theme-types-xthemetype).
 
 ## `x:` attributes on a node
@@ -105,6 +107,7 @@ A line break inside a value is `&#10;`.
 | GX0126 | An `x:ThemeType` with only a `Name` (warning) | Give it an item or a `Base`, or remove it |
 | GX0127 | A `Sounds` item before Godot 4.8 (warning) | Remove it, or use 4.8 |
 | GX0128 | An `x:Key` holding a dot (warning) | Rename it, and each `{Key}` |
+| GX0129 | A `{Type.item}` theme name with no item, an item of another type, or names that form a ring | Set the item in the Theme, or write the value out |
 | GXC0102 | `{Key}` names no `x:Resources` entry; shown on a Godot load, not by `check` | Add the entry or fix the key |
 | GXP0006 | A path a script builds was not rewritten | Edit the script by hand |
 | GXT0006 | `upgrade`: a file's `x:Godot` marker names neither `--from`'s version nor `--to`'s | Fix or drop `--from` |

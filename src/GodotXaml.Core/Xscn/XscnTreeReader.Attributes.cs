@@ -252,11 +252,17 @@ internal sealed partial class XscnTreeReader
         XscnValue value = XscnValueText.Read(attribute.Value, type);
         if (value is XscnInvalid invalid)
         {
-            Report(
+            var diagnostic = new XscnDiagnostic(
                 type.Names is null ? XscnCodes.InvalidValue : XscnCodes.UnknownEnumMember,
+                XscnSeverity.Error,
                 ConnectHint(attribute, type) is { } hint ? invalid.Message + hint : invalid.Message,
                 attribute.ValueSpan
             );
+            ReportOrNote(value, attribute, type, diagnostic);
+        }
+        else if (value is XscnKeyRef && type == XscnValueType.Unknown)
+        {
+            NoteName(value, attribute, type, null);
         }
 
         return value;

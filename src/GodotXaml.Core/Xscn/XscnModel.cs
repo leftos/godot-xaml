@@ -282,6 +282,12 @@ public sealed record XscnThemeType : XscnElement
 /// <param name="Value">The value.</param>
 public sealed record XscnProperty(string GodotName, XscnValue Value)
 {
+    /// <summary>
+    /// The theme item the value was written as, without braces (<c>Palette.blood</c>); null for a value written out.
+    /// <see cref="Value"/> is that item's value.
+    /// </summary>
+    public string? Reference { get; init; }
+
     /// <summary>The text of each comment just before an <c>&lt;x:Prop&gt;</c> or a property element, in source order.</summary>
     public ImmutableArray<string> LeadingComments
     {

@@ -80,6 +80,7 @@ internal sealed partial class XscnTreeReader(string source, GodotMetadata metada
 
         uids = root.Elements.FirstOrDefault(e => IsFormat(e, "Uids")) is { } table ? [.. ReadUidTable(table)] : [];
         XscnElement element = kind == XscnDocumentKind.Scene ? ReadRootNode(root) : (XscnElement)ReadRootResource(root);
+        element = ResolveThemeNames(element);
         return new XscnDocument(kind, namespaces, uids, [.. resources], WithDocumentComments(element, syntax), godot)
         {
             FormatPrefix = formatPrefix,

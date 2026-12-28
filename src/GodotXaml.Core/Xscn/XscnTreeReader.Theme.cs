@@ -177,11 +177,13 @@ internal sealed partial class XscnTreeReader
     {
         if (type.Name is null)
         {
+            ForgetNames(property.Value);
             return;
         }
 
         if (type.Theme.Flat.Contains(property.GodotName) || !type.Theme.Grouped.Add(property.GodotName))
         {
+            ForgetNames(property.Value);
             ReportRepeatedItem(property.GodotName, span);
             return;
         }
@@ -197,6 +199,7 @@ internal sealed partial class XscnTreeReader
         {
             if (theme.Grouped.Contains(property.GodotName))
             {
+                ForgetNames(property.Value);
                 ReportRepeatedItem(property.GodotName, span);
                 return;
             }

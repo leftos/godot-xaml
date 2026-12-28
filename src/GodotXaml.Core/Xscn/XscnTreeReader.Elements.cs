@@ -441,6 +441,7 @@ internal sealed partial class XscnTreeReader
                 $"<{fullName}> names no property; write <{FullName(parent.Syntax)}.Property>.",
                 NameSpan(element)
             );
+            held.ForEach(ForgetNames);
             parent.Pending.AddRange([.. leading, .. trailing]);
             return null;
         }
@@ -448,9 +449,12 @@ internal sealed partial class XscnTreeReader
         CheckHoldsOne(element, held.Count);
         if (held.Count == 0 || godotNameOf(fullName[(dot + 1)..]) is not { } godotName)
         {
+            held.ForEach(ForgetNames);
             parent.Pending.AddRange([.. leading, .. trailing]);
             return null;
         }
+
+        held.Skip(1).ToList().ForEach(ForgetNames);
 
         return new XscnProperty(godotName, new XscnInline(held[0])) { LeadingComments = leading, TrailingComments = CommentList(trailing) };
     }
@@ -517,7 +521,13 @@ internal sealed partial class XscnTreeReader
         var parts = new ElementParts(element, kind, ClassOf(type), isRoot: false);
         XscnResource resource = ReadResource(parts, type, leading);
         elementDepth--;
-        return kind != ElementKind.TableEntry || HasNewKey(parts) ? resource : null;
+        if (kind == ElementKind.TableEntry && !HasNewKey(parts))
+        {
+            ForgetNames(resource);
+            return null;
+        }
+
+        return resource;
     }
 
     // A table entry needs x:Key, and a key no earlier entry has; an entry with no key, an empty one, or a key that is taken

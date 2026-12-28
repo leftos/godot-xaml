@@ -123,4 +123,7 @@ public static class XscnCodes
 
     /// <summary>An <c>x:Key</c> holding a dot; it still resolves.</summary>
     public const string DottedKey = "GX0128";
+
+    /// <summary>A <c>{Type.item}</c> name of a theme's item that gives no value: no such item, another type, or a ring.</summary>
+    public const string UnresolvedThemeName = "GX0129";
 }

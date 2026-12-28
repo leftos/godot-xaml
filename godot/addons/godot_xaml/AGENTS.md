@@ -20,6 +20,8 @@ The format reference is at https://github.com/leftos/godot-xaml/blob/v0.7.0/docs
   - Strings are unquoted.
   - Everything else is Godot's value text, as in a `.tscn`: transforms, arrays, dictionaries, and every script property, whose strings are quoted (`title='"Main menu"'`).
 - **A `Theme`'s items go in one `<x:ThemeType Name="…" Base="…">` per theme type,** as `Colors.font_color="#ffffff"` or `Styles.normal="{Key}"`, a resource one item uses as `<x:ThemeType.Styles.normal>`. godot-xaml 0.7.0 and older cannot read it, so with tools of that version set each item with `x:Prop`.
+
+  Where a color or a whole number goes in a `Theme`, `{Palette.blood}` takes the value of the theme's item `Palette/colors/blood` (a whole number looks in the constants, a font size item in the font sizes); tools of 0.7.0 and older cannot read it.
 - **Files are `res://` paths.** In value text a file is `Resource("res://…")`; never use `ExtResource(…)`.
 - **Every node has a `Name`.** The root declares `xmlns:x="https://github.com/leftos/godot-xaml/format/1"`.
 - **Nodes inside an instanced scene** are changed with `<x:Override Path="…">`, a direct child of the instance element.
