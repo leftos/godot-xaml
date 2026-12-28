@@ -469,6 +469,12 @@ A sub-resource id holding `/`, `\` or `:` gives `<location> holds a sub-resource
 
 A file holding text Godot reads differently from this tool gives `<location> holds text Godot reads differently from this tool, which the preview cannot check`: a string starting with U+FEFF or U+FFFE, a quote, backslash or line break in a header field such as a `type` or an `id`, or U+0007 or U+000B in a name, a path, a `StringName` or a `NodePath`.
 
+With scripts off the preview also watches what Godot loads while it builds the scene, after the text passed the checks above, and refuses with one error at the document's path. A preview with scripts allowed is not watched. The messages are:
+
+- `<path> was asked for while the preview was built and may run code, which the check of the document did not find; turn on godot_xaml/preview_server/allow_scripts to preview it`, with `(<n> more were asked for)` after the path when there are several. The check of the text missed a path, which is worth reporting. Allow scripts for the preview if the scene and the files it names are yours.
+- `the watch over what Godot loads could not start: <reason>`: the addon could not write its temporary file. Fix what the reason names and render again.
+- `the watch over what Godot loads did not answer, so project code could have run; render the preview again`: the watch was not in front of Godot's loaders at the start or the end of the build. Render the preview again.
+
 The preview shows no scene.
 
 Fix the referenced scene (save a binary `.scn` as `.tscn` or `.xscn`), or allow scripts for the preview: the request asks for them and the project setting `godot_xaml/preview_server/allow_scripts` is on.

@@ -66,6 +66,7 @@ public partial class XscnEditorPlugin : EditorPlugin, ISerializationListener
     {
         DisconnectSettingsHook();
         StopPreviewServer();
+        XscnPreviewGuard.Remove();
     }
 
     /// <summary>
@@ -84,6 +85,7 @@ public partial class XscnEditorPlugin : EditorPlugin, ISerializationListener
     {
         DisconnectSettingsHook();
         StopPreviewServer();
+        XscnPreviewGuard.Remove();
         EditorFileSystem fileSystem = EditorInterface.Singleton.GetResourceFilesystem();
         var hook = new Callable(this, MethodName.OnScriptClassesUpdated);
         if (fileSystem.IsConnected(EditorFileSystem.SignalName.ScriptClassesUpdated, hook))

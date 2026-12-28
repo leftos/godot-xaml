@@ -10,9 +10,9 @@ Also built: the judge of a text resource a string names, which is loaded with no
 
 Also built: the judge's proof against the paths Godot asks its loaders for (GXAML-333; [The proof against Godot's loads](#the-proof-against-godots-loads)).
 
-Built: the load guard (`XscnPreviewGuard`, `XscnPreviewGuardLoader`) with its canary and its stand-ins, and the report that feeds it the paths the judge accepts (`XscnPreviewReferences.ReportAccepted`, `XscnPreviewInstances.Accepts`). Only its own checks open a scope (`godot/checks/Checks.PreviewGuard.cs`), so no preview is guarded yet.
+Built: the load guard (`XscnPreviewGuard`, `XscnPreviewGuardLoader`) with its canary and its stand-ins, and the report that feeds it the paths the judge accepts (`XscnPreviewReferences.ReportAccepted`, `XscnPreviewInstances.Accepts`). The guard is armed around the scripts-off build (`XscnPreviewScene.LoadStripped`).
 
-Open: arming the guard around the scripts-off build (GXAML-377) and the editor checks (GXAML-378). [The guard](#the-guard) and [Invariants and sites](#invariants-and-sites) say what arming has to do.
+Open: the editor checks (GXAML-378). [The guard](#the-guard) and [Invariants and sites](#invariants-and-sites) say how the guard works.
 
 The engine behaviour is read from source, and [Probes](#probes) records what runs on 4.7.2 and 4.8 showed.
 
@@ -31,7 +31,7 @@ Owner ruling on the release: the judge ships alone in this release (GXAML-331 to
 
 Owner ruling on the order: GXAML-306 and GXAML-307 come first in the next release, right after GXAML-294.
 
-Order of work: arm the guard (GXAML-377), then the editor checks (GXAML-378).
+Order of work: the editor checks (GXAML-378).
 
 ## Why translation is contained
 
@@ -62,7 +62,7 @@ What B sees well: the remapped path (translation remap, uid, `.remap`), the type
 
 ## The guard
 
-A scope is `XscnPreviewGuard.Run` around a build. Arming puts it around `XscnPreviewScene.LoadStripped` alone, only for a scripts-off build and only after the judge accepted the document, and `XscnPreviewServer` does not know of it (GXAML-377).
+A scope is `XscnPreviewGuard.Run` around a build. It is armed in `XscnPreviewScene.LoadStripped` alone, only for a scripts-off build and only after the judge accepted the document. `XscnPreviewServer` only asks whether one is open.
 
 **Why not the entry into the tree.** Entering a tree makes Godot ask for nothing it did not ask for in the build: the only two loads it reaches are RichTextLabel's, which parsed the same text when it was set, and the shader preprocessor's. But every node that enters emits the editor tree's `node_added`, so other plugins' code would run under the guard, on every render.
 
@@ -93,7 +93,7 @@ The classifier alone would refuse every preview that references a scene or a the
 
 A load is recorded by `_Load`, not by `_RecognizePath`, which existence tests ask too; a path the guard fails to judge is recorded wherever that happens.
 
-**One scope at a time.** The armed state is static, and `Run` throws while a scope is open (`XscnPreviewGuard.IsOpen`). Making a second server's render wait is part of arming (GXAML-377).
+**One scope at a time.** The armed state is static, and `Run` throws while a scope is open (`XscnPreviewGuard.IsOpen`). A scope open when a server steps means a nested main-loop iteration inside a preview's build, so every preview server waits until it closes (`XscnPreviewServer.Step`).
 
 **The canary** is a real `.tres` in the addon's temp folder, new for each scope and deleted at its end, loaded with the cache ignored. It is answered when the load gives the scope's own stand-in for it, and it is not recorded. A path that does not exist proves nothing: with the guard behind the text loader, the text loader fails and the guard still answers.
 
@@ -101,7 +101,7 @@ A load is recorded by `_Load`, not by `_RecognizePath`, which existence tests as
 
 `XscnPreviewGuard.Remove` takes it out, only when present, since removing an absent loader prints an error. It asks Godot with a path no loader claims and repeats until the guard goes unasked, since a scope opened behind another front loader has added it a second time; when it cannot, it warns and leaves the loader.
 
-The addon calls `Remove` before an assembly reload and when the plugin is disabled, which arming wires up (GXAML-377): a guard left in place would come back alive after the reload, unknown to the new assembly. It is never a `[GlobalClass]`: the engine would add a second one at the back.
+The plugin calls `Remove` before an assembly reload and when it leaves the tree (`XscnEditorPlugin.OnBeforeSerialize`, `_ExitTree`): a guard left in place would come back alive after the reload, unknown to the new assembly. Turning the preview server's setting off leaves it. It is never a `[GlobalClass]`: the engine would add a second one at the back.
 
 Unarmed or off the arming thread, `_RecognizePath` returns false without judging the path. `_Exists` always returns false. `_GetResourceUid` always returns -1, or the engine tries to open a `.uid` file for the guard on each uid query.
 
@@ -130,11 +130,13 @@ Unarmed or off the arming thread, `_RecognizePath` returns false without judging
    Neither scope covers a scene tile, whose nodes are made outside the tree after the build scope has closed. So the strip also writes `auto_translate_mode` Disabled first on every node that may be a `RichTextLabel`, the only class that turns translated text into a load, and drops every other write of that mode.
 
    Accepted: a `TextMesh` is a resource and always translates in the main domain (`primitive_meshes.cpp:3696`), so its text is still looked up while Preview Translation is on. No load follows from it.
-10. In tests, every path the recorder saw, but those of the texts the load route writes, is one the judge lets load as it is on disk, and a refused document makes Godot ask for none.
+10. In tests, every path the recorder saw, but those of the texts the load route writes and the guard's canary, is one the judge lets load as it is on disk, and a refused document makes Godot ask for none.
 
 ## The proof against Godot's loads
 
-`Checks.PreviewProof.cs` puts `RecordingLoader` in front of every loader while a document previews with scripts off, so it notes each load and existence test, with the path as Godot remapped it. `XscnPreviewReferences.JudgedProbe` reports each path that may load as it is on disk: a safe one with the files that may load in its place, an importer's target the judge keeps, and a stripped copy. A script, a refused file and a file only a copy of which may load are never reported, so Godot asking for one fails the check.
+`Checks.PreviewProof.cs` puts `RecordingLoader` in front of every loader, the guard's included, while a document previews with scripts off, so it notes each load and existence test, with the path as Godot remapped it. A path the judge missed is therefore noted before the guard answers it.
+
+`XscnPreviewReferences.JudgedProbe` reports each path that may load as it is on disk: a safe one with the files that may load in its place, an importer's target the judge keeps, and a stripped copy. A script, a refused file and a file only a copy of which may load are never reported, so Godot asking for one fails the check.
 
 The documents are hostile ones (text, visual shaders, references, sidecars and named resources), honest ones, the repo's own scenes and resources, and random ones put together from BBCode and shader code. Each hostile one is also previewed with scripts allowed, where Godot has to ask for the hostile file and run its script, so that a document which shows nothing cannot pass.
 
@@ -160,7 +162,7 @@ What the proof does not show:
 
 ## Case rows that must become tests
 
-All the map's case-table rows, plus one per gap:
+All the map's case-table rows, plus one per gap. The rows on what the guard answers, its canary, another thread and a held resource are checks in `Checks.PreviewGuard.cs` (C380 to C389, and C395 for a preview's own build), and C334 previews the proof's honest documents with it armed. The rows for a first scan, a `class_name` script and an assembly reload are GXAML-378.
 
 | Case | Expect |
 |---|---|

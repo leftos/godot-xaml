@@ -83,6 +83,9 @@ public partial class Checks
         internal ProofScope()
         {
             XscnPreviewReferences.JudgedProbe = path => judged.Add(ProjectSettings.LocalizePath(path));
+            // The first scope adds the guard's loader, which has to stand behind the recorder: a path the judge missed is then
+            // noted before the guard answers it.
+            XscnPreviewGuard.Run(GrdNone, () => "");
             ResourceLoader.AddResourceFormatLoader(Recorder, atFront: true);
         }
 
@@ -95,12 +98,13 @@ public partial class Checks
             XscnPreviewReferences.JudgedProbe = previous;
         }
 
-        // The load route writes the text it was given, the stripped document or a judged .xres converted, to a file of its own.
+        // The load route writes the text it was given, the stripped document or a judged .xres converted, to a file of its own,
+        // and the guard's canary is another; All counts the canary, since a refused document asks for nothing at all.
         internal ProofRun Result(PreviewScene preview, bool built)
         {
             string[] all = [.. Recorder.Notes.Select(note => ProjectSettings.LocalizePath(note.Path))];
             var written = XscnLoadRoute.TempPaths.Skip(routed).Select(ProjectSettings.LocalizePath).ToHashSet(StringComparer.Ordinal);
-            string[] noted = [.. all.Where(path => !written.Contains(path)).Distinct(StringComparer.Ordinal)];
+            string[] noted = [.. all.Where(path => !written.Contains(path) && path != XscnPreviewGuard.LastCanary).Distinct(StringComparer.Ordinal)];
             return new ProofRun(
                 built,
                 preview.Issues.Any(issue => issue.Code == ConversionCodes.InstanceNotStripped),

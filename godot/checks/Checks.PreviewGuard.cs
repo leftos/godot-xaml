@@ -2,14 +2,16 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
 using System.Threading.Tasks;
 using Godot;
 using GodotXaml.Addon;
+using GodotXaml.Core.Conversion;
 
 namespace GodotXaml.AddonChecks;
 
-// The checks of the guard behind the judge (XscnPreviewGuard), each in a scope it opens itself: what a build loads is the real
-// file only when it is known to be safe, and anything else runs no script and refuses the build.
+// The checks of the guard behind the judge (XscnPreviewGuard), in scopes of their own and around a preview's build: what a build
+// loads is the real file only when it is known to be safe, and anything else runs no script and refuses the build.
 public partial class Checks
 {
     private const string GrdFolder = OutFolder + "grd/";
@@ -20,6 +22,33 @@ public partial class Checks
         public override bool _RecognizePath(string path, StringName type) => path.EndsWith(".tres", StringComparison.Ordinal);
 
         public override Variant _Load(string path, string originalPath, bool useSubThreads, int cacheMode) => new Resource();
+
+        public override long _GetResourceUid(string path) => ResourceUid.InvalidId;
+    }
+
+    // A loader of a check's own that, the first time Godot asks it about one path, loads another: the engine asking for
+    // something the judge did not foresee. It also notes whether a scope was open then.
+    private sealed partial class GrdAskingLoader : ResourceFormatLoader
+    {
+        internal string Trigger { get; init; } = "";
+
+        internal string Asks { get; init; } = "";
+
+        internal bool Asked { get; private set; }
+
+        internal bool OpenWhenAsked { get; private set; }
+
+        public override bool _RecognizePath(string path, StringName type)
+        {
+            if (!Asked && path == Trigger)
+            {
+                Asked = true;
+                OpenWhenAsked = XscnPreviewGuard.IsOpen;
+                using Resource? loaded = ResourceLoader.Load(Asks);
+            }
+
+            return false;
+        }
 
         public override long _GetResourceUid(string path) => ResourceUid.InvalidId;
     }
@@ -595,6 +624,155 @@ public partial class Checks
             again,
             GodotObject.IsInstanceIdValid(loader) ? "Godot still holds the guard's loader" : "",
             XscnPreviewGuard.Loader is null ? "" : "the loader is still known after Remove"
+        );
+    }
+
+    // C395: a preview with scripts off whose build asks for a path the judge did not see is refused, the path named and no
+    // script run; the same document previews once nothing asks for it, and a preview with scripts allowed is not guarded.
+    private static string APreviewsBuildIsGuarded()
+    {
+        const string script = GrdFolder + "k.gd";
+        const string scripted = GrdFolder + "k.tres";
+        const string clean = GrdFolder + "k_clean.tres";
+        const string texture =
+            "[gd_resource type=\"GradientTexture2D\" format=3]\n\n[sub_resource type=\"Gradient\" id=\"Gradient_a\"]\n\n"
+            + "[resource]\ngradient = SubResource(\"Gradient_a\")\n";
+        string document = StrLabelPreview($"[img]{clean}[/img]");
+        return ShaWithFiles(
+            [(script, GrdHostile()), (scripted, GrdScripted(script)), (clean, texture)],
+            () =>
+                Failures(
+                    Labeled("scripts off, another path asked for", StrWithoutMarker(() => GrdRefusedPreviewFailure(document, clean, scripted))),
+                    Labeled("the same document after it", StrWithoutMarker(() => GrdCleanPreviewFailure(document))),
+                    Labeled("scripts allowed", GrdAllowedPreviewFailure(document, clean, scripted))
+                )
+        );
+    }
+
+    private static string GrdRefusedPreviewFailure(string document, string trigger, string asks)
+    {
+        using var loader = new GrdAskingLoader { Trigger = trigger, Asks = asks };
+        PreviewScene preview = GrdPreviewThrough(loader, document, scripts: false);
+        bool root = preview.Root is not null;
+        preview.Free();
+        bool refused =
+            preview.Issues is [{ Code: ConversionCodes.InstanceNotStripped, Severity: ConversionSeverity.Error } issue]
+            && issue.Location == PreviewPath
+            && issue.Message.Contains(asks, StringComparison.Ordinal);
+        return Failures(
+            loader.Asked ? "" : $"the build did not ask for {trigger}",
+            root ? "the preview gave a root" : "",
+            preview.ScriptsRan ? "ScriptsRan is true" : "",
+            refused ? "" : $"not the one {ConversionCodes.InstanceNotStripped} error naming {asks}: [{PreviewProblems(preview)}]",
+            GrdNotCached(asks)
+        );
+    }
+
+    private static string GrdCleanPreviewFailure(string document)
+    {
+        PreviewScene preview = XscnPreviewScene.Instantiate(document, PreviewPath, scriptsRequested: false);
+        bool root = preview.Root is not null;
+        preview.Free();
+        return Failures(root ? "" : "the preview has no root", preview.Issues.IsEmpty ? "" : PreviewProblems(preview));
+    }
+
+    private static string GrdAllowedPreviewFailure(string document, string trigger, string asks)
+    {
+        using var setting = new PreviewSettingScope();
+        ProjectSettings.SetSetting(PreviewScriptsSetting, true);
+        using var loader = new GrdAskingLoader { Trigger = trigger, Asks = asks };
+        try
+        {
+            PreviewScene preview = GrdPreviewThrough(loader, document, scripts: true);
+            bool root = preview.Root is not null;
+            preview.Free();
+            return Failures(
+                loader.Asked ? "" : $"the build did not ask for {trigger}",
+                loader.OpenWhenAsked ? "a guard scope was open" : "",
+                root ? "" : $"the preview has no root: {PreviewProblems(preview)}"
+            );
+        }
+        finally
+        {
+            Engine.Singleton.RemoveMeta(StrMarker);
+        }
+    }
+
+    // The preview of the document, with the loader in front of every other while it is built.
+    private static PreviewScene GrdPreviewThrough(GrdAskingLoader loader, string document, bool scripts)
+    {
+        ResourceLoader.AddResourceFormatLoader(loader, atFront: true);
+        try
+        {
+            return XscnPreviewScene.Instantiate(document, PreviewPath, scripts);
+        }
+        finally
+        {
+            ResourceLoader.RemoveResourceFormatLoader(loader);
+        }
+    }
+
+    // C391: a path is noted for the preview made last of those alive, and each preview answers for its own alone.
+    private static string APathIsNotedForTheInnermostPreview()
+    {
+        const string before = GrdFolder + "l_before.tres";
+        const string during = GrdFolder + "l_during.tres";
+        const string after = GrdFolder + "l_after.tres";
+        using var outer = new XscnPreviewInstances();
+        XscnPreviewInstances.NoteAccepted(before);
+        using var inner = new XscnPreviewInstances();
+        XscnPreviewInstances.NoteAccepted(during);
+        string both = GrdAcceptsFailure("the outer while the inner lives", outer, [before], [during, after]);
+        inner.Dispose();
+        XscnPreviewInstances.NoteAccepted(after);
+        return Failures(
+            both,
+            GrdAcceptsFailure("the inner", inner, [during], [before, after]),
+            GrdAcceptsFailure("the outer", outer, [before, after], [during])
+        );
+    }
+
+    private static string GrdAcceptsFailure(string what, XscnPreviewInstances instances, string[] own, string[] others) =>
+        Failures([
+            .. own.Select(path => instances.Accepts(path) ? "" : $"{what} does not accept {path}"),
+            .. others.Select(path => instances.Accepts(path) ? $"{what} accepts {path}" : ""),
+        ]);
+
+    // C394: a preview server pumped inside an open scope starts and answers nothing, and renders once the scope is closed.
+    private Task<string> APreviewServerWaitsWhileAScopeIsOpen()
+    {
+        const int guardedFrames = 20;
+        string project = Globalized("res://");
+        return WithPreviewServer(
+            async (server, driver) =>
+            {
+                await driver.PauseAsync().ConfigureAwait(false);
+                using PreviewClient client = await OpenPreviewClientAsync(server, project).ConfigureAwait(false);
+                driver.Guarded = true;
+                await client.SendAsync(PreviewSceneRenderJson(1)).ConfigureAwait(false);
+                await client.SendAsync(PreviewBarePingJson(2)).ConfigureAwait(false);
+                Dictionary<string, JsonElement> replies = await client.ReceiveThroughAsync([2]).ConfigureAwait(false);
+                driver.Paused = false;
+                for (int frame = 0; frame < guardedFrames; frame++)
+                {
+                    await driver.NextFrameAsync().ConfigureAwait(false);
+                }
+
+                await client.SendAsync(PreviewBarePingJson(3)).ConfigureAwait(false);
+                await client.ReceiveThroughAsync([3], replies).ConfigureAwait(false);
+                bool answered = PreviewReply(replies, 1) is not null;
+                driver.Guarded = false;
+                if (!answered)
+                {
+                    await client.ReceiveThroughAsync([1], replies).ConfigureAwait(false);
+                }
+
+                return Failures(
+                    driver.StartedWhileGuarded ? "a render started inside the scope" : "",
+                    answered ? "a render was answered inside the scope" : "",
+                    PreviewLoadedFailure(replies, 1, "the render after the scope")
+                );
+            }
         );
     }
 

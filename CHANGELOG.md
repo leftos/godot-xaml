@@ -20,6 +20,7 @@
 - The preview server compresses a preview's picture off the editor's main thread, so a large preview holds the editor for less time.
 - A preview reply holds at most 16 MiB; a larger picture is left out, with the reason in the reply's new `imageOmitted` field.
 - With scripts off, a preview refuses a visual shader wired in a ring, a shader macro that grows without end and similar files that would hang or crash the editor.
+- With scripts off, a preview also watches what Godot loads while it is built, and refuses a file that could run code and that its text check missed.
 - An `x:` name godot-xaml does not know now says that a newer godot-xaml may have written the file.
 
 ### Fixed

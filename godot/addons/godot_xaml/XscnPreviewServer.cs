@@ -310,8 +310,14 @@ internal sealed class XscnPreviewServer(string discoveryFolder, string project, 
         }
     }
 
+    // A guard scope open here means a nested main-loop iteration inside a preview's build: everything waits until it closes.
     private void Step()
     {
+        if (XscnPreviewGuard.IsOpen)
+        {
+            return;
+        }
+
         if (active is not null)
         {
             Advance(active);

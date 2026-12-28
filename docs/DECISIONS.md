@@ -668,7 +668,9 @@ The owner's ruling: with scripts off, the preview refuses a shader include or a 
 
 `XscnPreviewStrings.Verdicts` also judges each file an ext_resource or a `Resource()` value keeps, and `XscnPreviewShaderFiles` reads each shader file they or a text reach, so its includes are judged in turn.
 
-The judge is proved against the paths Godot asks for, on 4.7.2 and 4.8: headless checks put a loader that only takes notes in front of the others, and each path noted during a scripts-off preview is one the judge lets load as it is on disk, the load route's own texts aside. What the headless run and Godot's cache leave unseen is listed in the plan ([`plans/preview-scripts-off-guard.md`](plans/preview-scripts-off-guard.md), "The proof against Godot's loads").
+The judge is proved against the paths Godot asks for, on 4.7.2 and 4.8: headless checks put a loader that only takes notes in front of the others, and each path noted during a scripts-off preview is one the judge lets load as it is on disk, the load route's own texts and the load guard's canary aside.
+
+The note-taking loader stands in front of the guard's, so a path the judge missed is noted before the guard answers it. What the headless run and Godot's cache leave unseen is listed in the plan ([`plans/preview-scripts-off-guard.md`](plans/preview-scripts-off-guard.md), "The proof against Godot's loads").
 
 The Godot facts it rests on:
 
@@ -778,7 +780,11 @@ Orchestrator decisions, open to the owner:
 - A sub-resource that a `script` property names is no node of a visual shader, since the strip removes it and would leave the place empty.
 - `resource_local_to_scene` is dropped from visual shaders, groups and their nodes: Godot 4.7.2 merges two such shaders, of an instanced scene and of the one that instances it, so one's keys would land on the other's nodes. The cost: instances in a previewed scene share the shader.
 
-**The load guard.** `XscnPreviewGuard` puts a resource loader in front of Godot's own while a scope is open, and answers each path the opening thread loads that is not known to be safe with a stand-in, which refuses the build. Only its own checks open a scope, so no preview is guarded yet; arming it around the scripts-off build is GXAML-377.
+**The load guard.** `XscnPreviewGuard` puts a resource loader in front of Godot's own while a scope is open, and answers each path the opening thread loads that is not known to be safe with a stand-in, which refuses the build. `XscnPreviewScene.LoadStripped` opens the scope around the build of a scripts-off preview the judge accepted; a preview with scripts allowed is not guarded.
+
+A refused build gives one `GXC0121` error at the document's path, which wins over a scene tile's refusal; its root is freed and the files it read are let go of. Every preview server waits while a scope is open (`XscnPreviewServer.Step`).
+
+The plugin takes the loader out before an assembly reload and when it leaves the tree (`XscnEditorPlugin`); turning the preview server's setting off leaves it.
 
 The path rules and the stand-in are in [`plans/preview-scripts-off-guard.md`](plans/preview-scripts-off-guard.md), "The guard". The Godot facts it rests on:
 

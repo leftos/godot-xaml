@@ -436,6 +436,9 @@ public partial class Checks : Node
             ("C387", TheGuardClosesWithABuildThatThrows),
             ("C388", TheGuardJudgesTheFileLoadedInAPathsPlace),
             ("C389", TheGuardIsAddedAgainAndRemovedCleanly),
+            // With scripts off, a preview's build runs under that guard.
+            ("C395", APreviewsBuildIsGuarded),
+            ("C391", APathIsNotedForTheInnermostPreview),
             ("C351", AGroupedThemeLoadsAndKeepsItsLayoutThroughASave),
             ("C392", AThemeKeepsItsNamesThroughASave),
             ("C393", ASaveRecolorsTheOpenTheme),
@@ -705,6 +708,7 @@ public partial class Checks : Node
             ),
             ("C348", PreviewBoundsAReply),
             ("C349", PreviewBoundsTheStoredBytes),
+            ("C394", APreviewServerWaitsWhileAScopeIsOpen),
             // With scripts off, no translated text of a shown preview is looked up in the project's translations.
             ("C241", ATranslatedTextRunsNoScriptWhileAPreviewIsShown),
             ("C251", APreviewRendersInAWorldOfItsOwn),
@@ -761,6 +765,8 @@ public partial class Checks : Node
         finally
         {
             RemovePackTempFolders();
+            // As an editor does when the plugin leaves.
+            XscnPreviewGuard.Remove();
             GD.Print($"DONE {passed}/{total}");
             GetTree().Quit(passed == total ? 0 : 1);
         }
@@ -7752,6 +7758,18 @@ public partial class Checks : Node
 
         internal bool StopAsked { get; set; }
 
+        private volatile bool guarded;
+
+        // Whether each pump runs inside a guard scope of its own.
+        internal bool Guarded
+        {
+            get => guarded;
+            set => guarded = value;
+        }
+
+        // Whether a SubViewport was under the checks node after a pump inside a scope; written on the main thread.
+        internal bool StartedWhileGuarded { get; set; }
+
         // The size of each SubViewport seen under the checks node, read each frame on the main thread.
         internal List<Vector2I> ViewportSizes { get; } = [];
 
@@ -7990,7 +8008,7 @@ public partial class Checks : Node
             driver.AcknowledgePause();
             if (!driver.Paused)
             {
-                server.Pump();
+                PumpOnce(server, driver);
                 driver.Pumped?.Invoke();
             }
 
@@ -8006,6 +8024,25 @@ public partial class Checks : Node
         }
 
         return await client;
+    }
+
+    private void PumpOnce(XscnPreviewServer server, PreviewDriver driver)
+    {
+        if (!driver.Guarded)
+        {
+            server.Pump();
+            return;
+        }
+
+        XscnPreviewGuard.Run(
+            GrdNone,
+            () =>
+            {
+                server.Pump();
+                return "";
+            }
+        );
+        driver.StartedWhileGuarded |= GetChildren().OfType<SubViewport>().Any();
     }
 
     private static async Task<PreviewClient> OpenPreviewClientAsync(XscnPreviewServer server, string project)

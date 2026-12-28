@@ -72,6 +72,9 @@ internal sealed class XscnPreviewGuard : IDisposable
     /// <summary>The loader, made by the first scope; Godot may have dropped it since. Read only by the checks.</summary>
     internal static XscnPreviewGuardLoader? Loader { get; private set; }
 
+    /// <summary>The path of the last scope's canary, in <c>LocalizePath</c>'s form, or null. Read only by the checks.</summary>
+    internal static string? LastCanary { get; private set; }
+
     /// <summary>
     /// Runs the build with every load of this thread watched. A build that throws throws from here, the scope closed.
     /// </summary>
@@ -256,6 +259,7 @@ internal sealed class XscnPreviewGuard : IDisposable
 
         var scope = new XscnPreviewGuard(accepts, file);
         armed = scope;
+        LastCanary = scope.canary;
         return scope;
     }
 

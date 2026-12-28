@@ -18,11 +18,16 @@ namespace GodotXaml.Addon;
 /// <param name="Root">
 /// The instantiated scene, which the caller owns and frees; null when the text has a parse error, the conversion an error,
 /// a stripped preview cannot read or strip a scene the text instances (an issue names it), a scene tile's scene builds
-/// nothing (an issue names the tile), or Godot could not load or instantiate the converted text (its reason is then in
-/// Godot's log).
+/// nothing (an issue names the tile), a stripped preview's build asked for a path the judge did not accept and that may run
+/// code, or the guard over the build did not hold (an issue says which, <see cref="XscnPreviewGuard"/>), or Godot could not
+/// load or instantiate the converted text (its reason is then in Godot's log).
 /// </param>
 /// <param name="Diagnostics">The parse's diagnostics, never pushed to Godot's log.</param>
-/// <param name="Issues">The conversion's and the build's issues, never pushed to Godot's log; empty when the text did not parse.</param>
+/// <param name="Issues">
+/// The conversion's and the build's issues, never pushed to Godot's log; empty when the text did not parse. A build the guard
+/// refuses adds one <see cref="ConversionCodes.InstanceNotStripped"/> error at the document's path, its message the guard's
+/// refusal.
+/// </param>
 /// <param name="Document">
 /// The parsed document, whose elements' spans locate each node's source (<see cref="XscnPreviewRects"/>); null when the
 /// text did not parse.
@@ -156,7 +161,7 @@ internal static class XscnPreviewScene
                 ScriptsRan: false,
                 HoldsFiles: false
             )
-            : Previewed(LoadStripped(resPath, stripped), parsed, result.Issues, converted, scripts: false);
+            : Previewed(LoadStripped(resPath, stripped, instances), parsed, result.Issues, converted, scripts: false);
     }
 
     // The converted document is the one before stripping, which says what the preview may hold.
@@ -211,16 +216,28 @@ internal static class XscnPreviewScene
         return setting.AsBool();
     }
 
-    // The scripts-off build: no translated text is looked up, and no tray icon is left to show.
-    private static BuiltScene LoadStripped(string resPath, TscnDocument stripped)
+    // The scripts-off build: no translated text is looked up, and no tray icon is left to show. It runs under the guard, which
+    // answers for every path the judge did not accept; a build it refuses gives no root and the refusal as its one issue.
+    private static BuiltScene LoadStripped(string resPath, TscnDocument stripped, XscnPreviewInstances instances)
     {
-        BuiltScene built = WithoutMainTranslations(() => Build(resPath, stripped));
+        GuardedBuild<BuiltScene> guarded = XscnPreviewGuard.Run(instances.Accepts, () => WithoutMainTranslations(() => Build(resPath, stripped)));
+        BuiltScene built = guarded.Refusal is { } refusal ? Refused(guarded.Value.Root, refusal, resPath) : guarded.Value;
         if (built.Root is not null)
         {
             XscnPreviewReach.HideStatusIndicators(built.Root);
         }
 
         return built;
+    }
+
+    // Nothing of a build the guard refuses is kept: its root is freed, then what it read is let go of, since a stand-in can
+    // be why a tile's scene built nothing.
+    private static BuiltScene Refused(Node? root, string refusal, string resPath)
+    {
+        root?.Free();
+        XscnPreviewTiles.Release();
+        var issue = new ConversionIssue(ConversionCodes.InstanceNotStripped, ConversionSeverity.Error, refusal, resPath);
+        return new BuiltScene(null, issue, TileSetRead: false);
     }
 
     // The built scene. A refusal lets go of the files it read, so the preview of a corrected one does not get the old scene
