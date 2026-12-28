@@ -5,7 +5,7 @@
 ### Added
 
 - A preview of a 3D scene without a camera shows the scene through a camera of its own, where it was flat grey.
-- A theme's colors and sizes can name another item of the theme, as `Colors.font_color="{Palette.blood}"`, and take its value.
+- A theme's colors and sizes can name another item of the theme, as `Colors.font_color="{Palette.blood}"`, take its value and keep the name through a save in Godot.
 - `godot-xaml snap-colors` moves colors saved with rounded decimals onto their hex value, once; `--check` only lists them.
 - `check` warns about a `ThemeTypeVariation` no theme of the project has and theme types nothing uses; `--warnings-as-errors` makes warnings fail.
 - The language server completes and describes a Theme's types (`x:ThemeType`), their items, values and named colors and sizes.

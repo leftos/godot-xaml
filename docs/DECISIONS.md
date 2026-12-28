@@ -162,7 +162,7 @@ A type has one element and an item one home, so a breach is a read error rather 
 
 A named color or size is a reference to one of the theme's own items, such as `{Palette.blood}`, not an entry in a list of its own: Godot stores no names for values, while the theme's items are ordinary ones that C# can read.
 
-The writer writes a property's name without comparing it with its value: whoever builds the model answers for the two agreeing. An `x:Prop` that sets no theme item takes no name, so the value is written there. `XscnThemeNames` is the one rule for what a name is, for the reader and the writer alike.
+The writer writes a property's name without comparing it with its value: whoever builds the model answers for the two agreeing. An `x:Prop` that sets no theme item takes no name, so the value is written there. `XscnThemeNames` is the one rule for what a name is, for the reader, the writer and the save's carry ([Canonical formatting on save](#canonical-formatting-on-save)) alike.
 
 Orchestrator decisions, open to the owner:
 
@@ -295,6 +295,14 @@ They are committed. A node's `unique_id` cannot be pinned from a script, so rege
 Every save, by the Godot editor or the formatter, writes one fixed layout, like gofmt: diffs come only from real changes. Comments are kept, attached to the node or attribute they precede; hand line breaks and attribute order are not.
 
 A save goes through `.tscn` text, which holds no comments, so they are carried over from the file being replaced. A node keeps its comments across a rename or a move: it is matched by its `x:UniqueId` first, then by its path from the root. A comment the save cannot carry is dropped with a warning naming it, never silently.
+
+A save keeps a theme's names the same way. Godot holds only values, so `PreviousNames` carries each `{Type.item}` over from the file being replaced: a property keeps its name while it stands where a name is read, the item it names is still in that Theme with a value of its kind, and the property holds its old value or that item's new value. Any other property is written as its value, and no name is made up.
+
+When a palette color is changed in Godot and the theme is saved, the items that pointed at it follow the palette (the owner's ruling): they keep the name and take the new color. An item set to another color gets that color, without the name.
+
+A value Godot leaves out because it equals the class default, such as a StyleBox color, is judged as that default and can keep its name; a theme item has no default, so one that is gone stays gone. A renamed item or type and a new copy of a StyleBox match nothing and keep no name. Where the names would lead back to themselves, one of them gives way to its value.
+
+The open theme takes the followers' new values too, after a save over the theme's own file (or its scene's) without `ChangePath`, or a save that takes over the paths, so Godot shows what the file says and a second save without a reload keeps the names. Ctrl+Z does not undo that step by itself (the owner's ruling). Any other save, and one that fails, leaves the open theme as it was.
 
 A save keeps an `x:Resources` key: the saver pairs a sub_resource with the previous document's entry by id first (the id the conversion back gives the entry, the same conversion the loader ran, and the type must agree), so an edited resource keeps its key and every reference, and its comments carry. A resource with no id hit falls back to the same `resource_name` or equal properties.
 

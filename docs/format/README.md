@@ -293,6 +293,13 @@ In a `Theme`, `{Type.item}` where a color or a whole number goes names one of th
 
 `godot-xaml format` and `upgrade` write a name as the name, not the value it gave, so a file keeps its names. An `x:Prop` that sets no theme item takes no name, so the value is written there, as for a StyleBox property set more than once or with a comment.
 
+A save from Godot, which holds only values, carries names over from the file it replaces. A property keeps its name while a name is read where it stands, the item named is still in that Theme with a value of its kind, and the property holds its old value or that item's new value. Any other property is written as its value, and a save never makes up a name.
+
+- **A changed palette color:** the items that named it and were left alone keep the name and take the new color. An item set to another color gets that color without the name.
+- **A value Godot leaves out** because it equals the class default, such as a StyleBox color, keeps its name by the same rule. A theme item has no default.
+- **What keeps no name:** a renamed item or type, a second, new copy of a StyleBox, and a save to a new file, which replaces nothing. A StyleBox that moves into `x:Resources` because a second item uses it keeps its names when the root is a `Theme`.
+- **A ring:** where the kept names would lead back to themselves, one gives way to its value.
+
 ## Files and uids
 
 A file is referred to by its `res://` path where it is used. Each referenced file's uid is kept in the `<x:Uids>` table, the root's first child, so a reference still resolves after the file moves:

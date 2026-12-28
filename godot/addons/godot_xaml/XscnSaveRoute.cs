@@ -9,6 +9,7 @@ using GodotXaml.Core.Conversion;
 using GodotXaml.Core.Diagnostics;
 using GodotXaml.Core.Metadata;
 using GodotXaml.Core.Tscn;
+using GodotXaml.Core.Values;
 using GodotXaml.Core.Xscn;
 using FileAccess = Godot.FileAccess;
 
@@ -79,9 +80,9 @@ internal static class XscnSaveRoute
         }
 
         Error written = WriteAtomically(path, text);
-        if (written == Error.Ok && TakesOverPaths(path, flags))
+        if (written == Error.Ok)
         {
-            TakeOverSubResourcePaths(resource, path, converted);
+            MatchToFile(resource, path, flags, converted);
         }
 
         return written;
@@ -206,6 +207,79 @@ internal static class XscnSaveRoute
     private static bool TakesOverPaths(string path, uint flags) =>
         ((ResourceSaver.SaverFlags)flags).HasFlag(ResourceSaver.SaverFlags.ReplaceSubresourcePaths)
         && path.StartsWith("res://", StringComparison.Ordinal);
+
+    // Gives the open resource what the file just written says. The followers go first: they are found by the ids the text was
+    // written with, which taking over the paths replaces.
+    private static void MatchToFile(Resource saved, string path, uint flags, ConversionResult<XscnDocument> converted)
+    {
+        bool takesOverPaths = TakesOverPaths(path, flags);
+        if (takesOverPaths || IsOwnFile(saved, path, flags))
+        {
+            SetFollowers(saved, path, converted);
+        }
+
+        if (takesOverPaths)
+        {
+            TakeOverSubResourcePaths(saved, path, converted);
+        }
+    }
+
+    // Whether the path is the file the resource was loaded from. Under ChangePath ResourceSaver gives the resource the target's
+    // path for as long as the save runs (resource_saver.cpp, ResourceSaver::save), so its path proves nothing then.
+    private static bool IsOwnFile(Resource saved, string path, uint flags) =>
+        !((ResourceSaver.SaverFlags)flags).HasFlag(ResourceSaver.SaverFlags.ChangePath)
+        && (
+            string.Equals(saved.ResourcePath, path, StringComparison.Ordinal)
+            || string.Equals(saved.ResourcePath, ProjectSettings.LocalizePath(path), StringComparison.Ordinal)
+        );
+
+    // Sets each property that follows a theme item to the value the file gives it, so the open resource shows what the file
+    // says and the next save finds the value that keeps the name. The document's root has no id: it is the saved resource.
+    private static void SetFollowers(Resource saved, string path, ConversionResult<XscnDocument> converted)
+    {
+        if (converted.Followers.IsEmpty)
+        {
+            return;
+        }
+
+        ILookup<string?, ThemeNameFollower> byId = converted.Followers.ToLookup(follower => converted.Ids?.SubIdOf(follower.Resource));
+        HashSet<ThemeNameFollower> unset = new(converted.Followers, ReferenceEqualityComparer.Instance);
+        XscnLoadRoute.WalkOwnResources(
+            saved,
+            IsBuiltIn,
+            resource =>
+            {
+                string? id = resource.GetInstanceId() == saved.GetInstanceId() ? null : resource.ResourceSceneUniqueId;
+                unset.ExceptWith(byId[id].Where(follower => Takes(resource, follower)));
+            }
+        );
+        foreach (ThemeNameFollower follower in unset)
+        {
+            GD.PushWarning(
+                $"{path}: godot-xaml: the open resource did not take the new value of {follower.GodotName}, which the saved file "
+                    + "names a theme item for; load the file again to see it."
+            );
+        }
+    }
+
+    // Object.Set reports no failure, so the property is read back.
+    private static bool Takes(Resource resource, ThemeNameFollower follower)
+    {
+        using var name = new StringName(follower.GodotName);
+        using Variant value = ColorOrInt(follower.Value);
+        resource.Set(name, value);
+        using Variant held = resource.Get(name);
+        return held.VariantType == value.VariantType && Equals(held.Obj, value.Obj);
+    }
+
+    // A name of a theme item gives no other kind of value.
+    private static Variant ColorOrInt(GodotValue value) =>
+        value switch
+        {
+            GodotInt { Value: var number } => number,
+            GodotReal { Kind: GodotRealKind.Color, Components: [var r, var g, var b, var a] } => new Color(r, g, b, a),
+            _ => throw new ArgumentException($"A {value.GetType().Name} is no color or whole number.", nameof(value)),
+        };
 
     // Godot's text saver takes each sub-resource over itself (resource_format_text.cpp:1941-1943), but not on a save outside
     // res:// (:1777-1779), and its save here goes to the temp folder. The ids it assigns (:1927-1934) are not the ones the

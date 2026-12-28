@@ -1,6 +1,5 @@
 using System.Collections.Immutable;
 using GodotXaml.Core.Diagnostics;
-using GodotXaml.Core.Values;
 using TextSpan = GodotXaml.Core.Diagnostics.TextSpan;
 
 namespace GodotXaml.Core.Xscn;
@@ -81,78 +80,31 @@ internal sealed partial class XscnTreeReader
     private List<NameUse> CollectUses(XscnElement root)
     {
         List<NameUse> uses = [];
-        ThemeScope? rootScope = root is XscnResource resource ? ScopeOf(resource) : null;
-        if (root is XscnNodeElement node)
+        foreach (XscnThemeReach reach in XscnThemeNames.Reached(root, resources, metadata))
         {
-            Collect(node, uses);
-        }
-        else
-        {
-            Collect((XscnResource)root, rootScope, uses);
-        }
-
-        foreach (XscnResource entry in resources)
-        {
-            Collect(entry, rootScope, uses);
+            foreach (XscnProperty property in reach.Resource.Properties)
+            {
+                if (noted.TryGetValue(property.Value, out NotedName? name))
+                {
+                    AddUse(property, name, reach, uses);
+                }
+            }
         }
 
         return uses;
     }
 
-    private void Collect(XscnNodeElement node, List<NameUse> uses)
+    // An x:Prop that is no item of the three kinds holds a key, not a name.
+    private void AddUse(XscnProperty property, NotedName name, XscnThemeReach reach, List<NameUse> uses)
     {
-        foreach (XscnProperty property in node.Properties)
-        {
-            if (property.Value is XscnInline inline)
-            {
-                Collect(inline.Resource, null, uses);
-            }
-        }
-
-        foreach (XscnNodeElement child in node.Children)
-        {
-            Collect(child, uses);
-        }
-    }
-
-    private void Collect(XscnResource resource, ThemeScope? outer, List<NameUse> uses)
-    {
-        ThemeScope? own = ScopeOf(resource);
-        ThemeScope? scope = own ?? outer;
-        foreach (XscnProperty property in resource.Properties)
-        {
-            if (property.Value is XscnInline inline)
-            {
-                Collect(inline.Resource, scope, uses);
-            }
-            else if (scope is not null && noted.TryGetValue(property.Value, out NotedName? name))
-            {
-                AddUse(property, name, scope, own is not null, uses);
-            }
-        }
-    }
-
-    // An item of the three kinds looks in its own kind; any other Color or int property in colors or constants. An x:Prop
-    // that is no such item holds a key, not a name.
-    private void AddUse(XscnProperty property, NotedName name, ThemeScope scope, bool onTheme, List<NameUse> uses)
-    {
-        XscnThemeItemKind? kind = onTheme ? NamedKind(property.GodotName) : null;
-        if (kind is null && property.Value is XscnKeyRef)
+        if (XscnThemeNames.KindAt(property.GodotName, name.Type, reach.IsTheme) is not { } kind)
         {
             return;
         }
 
-        kind ??= KindNamed(name.Type.VariantType == "Color" ? "colors" : "constants");
         noted.Remove(property.Value);
-        uses.Add(new NameUse(property.Value, name, scope, kind));
+        uses.Add(new NameUse(property.Value, name, reach.Scope, kind));
     }
-
-    private static XscnThemeItemKind KindNamed(string godotName) => XscnThemeItemNames.Kinds.First(kind => kind.GodotName == godotName);
-
-    private static XscnThemeItemKind? NamedKind(string godotName) =>
-        XscnThemeItemNames.Split(godotName) is { } item && item.Kind.Type.VariantType is "Color" or "int" ? item.Kind : null;
-
-    private ThemeScope? ScopeOf(XscnResource resource) => XscnThemeLayout.IsTheme(metadata, resource.Type) ? new ThemeScope(resource) : null;
 
     private static XscnNodeElement Rewrite(XscnNodeElement node, Dictionary<XscnValue, XscnProperty> resolved) =>
         node with
@@ -200,29 +152,9 @@ internal sealed partial class XscnTreeReader
     /// <param name="Name">The name.</param>
     /// <param name="Scope">The Theme it names an item of.</param>
     /// <param name="Kind">The kind of item it names.</param>
-    private sealed record NameUse(XscnValue Value, NotedName Name, ThemeScope Scope, XscnThemeItemKind Kind);
+    private sealed record NameUse(XscnValue Value, NotedName Name, XscnThemeScope Scope, XscnThemeItemKind Kind);
 
-    // A Theme's items by Godot name, the last of a repeated one, built at the first look-up.
-    private sealed class ThemeScope(XscnResource theme)
-    {
-        private Dictionary<string, XscnProperty>? items;
-
-        public XscnProperty? Find(string godotName)
-        {
-            if (items is null)
-            {
-                items = new Dictionary<string, XscnProperty>(StringComparer.Ordinal);
-                foreach (XscnProperty property in theme.Properties)
-                {
-                    items[property.GodotName] = property;
-                }
-            }
-
-            return items.GetValueOrDefault(godotName);
-        }
-    }
-
-    // Follows each name to the value at the end of its chain, with a loop and a memo: a chain may be as long as a theme.
+    // Gives each name the value at the end of its chain, and reports the names that have none.
     private sealed class ThemeNameResolver
     {
         private readonly List<NameUse> uses;
@@ -244,43 +176,13 @@ internal sealed partial class XscnTreeReader
 
         public Dictionary<XscnValue, XscnProperty> Resolve()
         {
+            var chains = new XscnThemeNameChains<NameUse>(Step, ReportRing);
             foreach (NameUse use in uses)
             {
-                Follow(use);
+                Settle(use, chains.EndOf(use));
             }
 
             return resolved;
-        }
-
-        private void Follow(NameUse first)
-        {
-            List<NameUse> path = [];
-            HashSet<NameUse> onPath = new(ReferenceEqualityComparer.Instance);
-            NameUse? next = first;
-            XscnValue? end = null;
-            while (next is not null)
-            {
-                NameUse use = next;
-                if (resolved.TryGetValue(use.Value, out XscnProperty? done))
-                {
-                    end = done.Value is XscnInvalid ? null : done.Value;
-                    break;
-                }
-
-                if (!onPath.Add(use))
-                {
-                    ReportRing(path[path.IndexOf(use)..]);
-                    break;
-                }
-
-                path.Add(use);
-                (next, end) = Step(use);
-            }
-
-            foreach (NameUse member in path)
-            {
-                Settle(member, end);
-            }
         }
 
         // The next name on the chain, or the value the chain ends in; neither when the name has no value.
@@ -298,7 +200,7 @@ internal sealed partial class XscnTreeReader
                 return (next, null);
             }
 
-            if (IsOfKind(property.Value, use.Kind))
+            if (XscnThemeNames.IsOfKind(property.Value, use.Kind))
             {
                 return (null, property.Value);
             }
@@ -311,10 +213,6 @@ internal sealed partial class XscnTreeReader
 
             return (null, null);
         }
-
-        private static bool IsOfKind(XscnValue value, XscnThemeItemKind kind) =>
-            value is XscnScalar scalar
-            && (kind.Type.VariantType == "Color" ? scalar.Value is GodotReal { Kind: GodotRealKind.Color } : scalar.Value is GodotInt);
 
         private void ReportRing(List<NameUse> ring)
         {

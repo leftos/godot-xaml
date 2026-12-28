@@ -44,6 +44,7 @@
   `ByName`: Godot lists the names in code-point order. `ByMatchedName`: the same, for names no literal prefix starts, which the row's pattern names (a Theme's items). `BySource`: the order comes from a sibling property's shader or mesh. `ByPath`: Godot lists the names node path by node path, a node's own keys before its children's.
 - **Export plugin**: `XscnExportPlugin`, the Godot `EditorExportPlugin` that converts each `.xscn`/`.xres` to Godot binary when a project is exported; the editor plugin `XscnEditorPlugin` registers it.
 - **Fixture generator**: `tools/value-fixtures/`, the headless Godot script that writes the expected value text under `tests/fixtures/values/`; `tools/scene-fixtures/` does the same for scenes and resources under `tests/fixtures/scenes/`, and, for Godot 4.8, under `tests/fixtures/tscn48/`.
+- **Follower**: a property that keeps a theme name through a save while the item it names has changed, so it takes the item's new value.
 - **Format pair**: an `.in.xscn`/`.out.xscn` pair under `tests/fixtures/xscn/format/`; the writer's output for the `.in` document must equal the `.out` file, which proves the canonical rewrite.
 - **Format prefix**: the XML prefix a document binds to the format's own namespace URI, `x` by convention; the first binding in a document is the one that counts.
 - **Gate**: a command a change must pass (build, test, format check), run through `./run.ps1 <verb>` and `tools/gate.ps1`, which log to `.tmp/`; the Gates section of the `godot-xaml-nextup` skill lists them and which hook runs each.

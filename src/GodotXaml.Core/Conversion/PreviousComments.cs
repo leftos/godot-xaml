@@ -12,6 +12,16 @@ namespace GodotXaml.Core.Conversion;
 /// <param name="Inline">The key of the entry each inline resource pairs with by id, by reference.</param>
 internal sealed record PairedEntries(IReadOnlySet<string> KeptKeys, IReadOnlyDictionary<XscnResource, string> Inline);
 
+/// <summary>A converted document that holds what it took from the document it replaces.</summary>
+/// <param name="Document">The document.</param>
+/// <param name="Copies">Each resource of the conversion the carry rebuilt, by reference, to the copy the document holds.</param>
+/// <param name="Followers">The properties whose kept name gives another value than they hold.</param>
+internal sealed record CarriedDocument(
+    XscnDocument Document,
+    IReadOnlyDictionary<XscnResource, XscnResource> Copies,
+    ImmutableArray<ThemeNameFollower> Followers
+);
+
 /// <summary>
 /// Carries a previous document's comments onto the parts of a freshly converted document that match it, so a save that
 /// goes through <c>.tscn</c> text keeps them (docs/DECISIONS.md, "Canonical formatting on save"). A node element matches
@@ -32,10 +42,10 @@ internal static class PreviousComments
     /// <param name="metadata">The metadata the conversion ran with.</param>
     /// <param name="issues">The conversion's issues; a comment the result cannot carry adds a warning here.</param>
     /// <returns>
-    /// A copy of <paramref name="next"/> carrying the comments of the parts of <paramref name="previous"/> it matches, and
-    /// each resource of <paramref name="next"/> the carry rebuilt, by reference, to the copy the returned document holds.
+    /// A copy of <paramref name="next"/> carrying the comments of the parts of <paramref name="previous"/> it matches and the
+    /// names of theme items they may keep (<see cref="PreviousNames"/>).
     /// </returns>
-    public static (XscnDocument Document, IReadOnlyDictionary<XscnResource, XscnResource> Copies) Carry(
+    public static CarriedDocument Carry(
         XscnDocument previous,
         XscnDocument next,
         PairedEntries entries,
@@ -50,7 +60,7 @@ internal static class PreviousComments
         ArgumentNullException.ThrowIfNull(issues);
         var carrier = new Carrier(previous, next, entries, metadata, issues);
         XscnDocument carried = carrier.Run();
-        return (carried, carrier.Copies);
+        return carrier.Names.Apply(carried, carrier.Copies);
     }
 
     /// <summary>One save's carrying and reporting, over one previous document and the one it becomes.</summary>
@@ -82,6 +92,9 @@ internal static class PreviousComments
         // Each resource of the new document the carry rebuilt, to its copy.
         private readonly Dictionary<XscnResource, XscnResource> copies = new(ReferenceEqualityComparer.Instance);
 
+        // The in-place resources the previous root Theme's items held, by the key those items name now; built at the first use.
+        private Dictionary<string, List<XscnResource>>? movedIntoTable;
+
         public Carrier(XscnDocument previous, XscnDocument next, PairedEntries entries, GodotMetadata metadata, List<ConversionIssue> issues)
         {
             this.previous = previous;
@@ -89,6 +102,7 @@ internal static class PreviousComments
             this.entries = entries;
             this.metadata = metadata;
             this.issues = issues;
+            Names = new PreviousNames(metadata);
             pairedInline = new HashSet<string>(entries.Inline.Values, StringComparer.Ordinal);
             index = new Index(previous);
             scene = new SceneIndex(previous.Root as XscnNodeElement, next.Root as XscnNodeElement);
@@ -99,6 +113,9 @@ internal static class PreviousComments
         }
 
         public IReadOnlyDictionary<XscnResource, XscnResource> Copies => copies;
+
+        /// <summary>The names of theme items the matched parts had.</summary>
+        public PreviousNames Names { get; }
 
         public XscnDocument Run()
         {
@@ -218,6 +235,7 @@ internal static class PreviousComments
                 ThemeTypes = CarryThemeTypes(before.ThemeTypes, path, after.Type, properties),
             };
             copies[after] = copy;
+            Names.NoteLeftOut(before, copy);
             return copy;
         }
 
@@ -264,11 +282,72 @@ internal static class PreviousComments
         {
             if (entry.Key is not { } key || !entries.KeptKeys.Contains(key) || index.Resources.GetValueOrDefault(key) is not { } before)
             {
-                return CarryBareResource(entry);
+                XscnResource bare = CarryBareResource(entry);
+                if (InPlaceBefore(entry) is { } inPlace)
+                {
+                    NoteNames(inPlace, bare);
+                }
+
+                return bare;
             }
 
             takenEntries.Add(before);
             return CarryResource(before, key, entry);
+        }
+
+        // The resource of an entry's class that the first root Theme item naming the entry held in place before, when one did.
+        private XscnResource? InPlaceBefore(XscnResource entry)
+        {
+            movedIntoTable ??= MovedIntoTable();
+            return entry.Key is { } key ? movedIntoTable.GetValueOrDefault(key)?.FirstOrDefault(before => SameClass(before.Type, entry.Type)) : null;
+        }
+
+        private Dictionary<string, List<XscnResource>> MovedIntoTable()
+        {
+            Dictionary<string, List<XscnResource>> moved = new(StringComparer.Ordinal);
+            if (previous.Root is not XscnResource before || next.Root is not XscnResource after || !XscnThemeLayout.IsTheme(metadata, after.Type))
+            {
+                return moved;
+            }
+
+            Dictionary<string, Queue<XscnProperty>> pending = Queued(before.Properties, property => property.GodotName);
+            foreach (XscnProperty property in after.Properties)
+            {
+                if (Take(pending, property.GodotName)?.Value is XscnInline { Resource: var inPlace } && property.Value is XscnKeyRef { Key: var key })
+                {
+                    moved.TryAdd(key, []);
+                    moved[key].Add(inPlace);
+                }
+            }
+
+            return moved;
+        }
+
+        // Matches a resource with a previous one for its names alone, as the carry matches properties for their comments.
+        private void NoteNames(XscnResource before, XscnResource after)
+        {
+            Dictionary<string, Queue<XscnProperty>> pending = Queued(before.Properties, property => property.GodotName);
+            foreach (XscnProperty property in after.Properties)
+            {
+                if (Take(pending, property.GodotName) is not { } source)
+                {
+                    continue;
+                }
+
+                if (source.Value is XscnInline { Resource: var earlier } && property.Value is XscnInline { Resource: var inline })
+                {
+                    if (SameClass(earlier.Type, inline.Type))
+                    {
+                        NoteNames(earlier, inline);
+                    }
+                }
+                else
+                {
+                    Names.Note(source, property);
+                }
+            }
+
+            Names.NoteLeftOut(before, after);
         }
 
         // The previous entry an inline resource was, when no resource took it yet: the one its id pairs it with, else the
@@ -326,6 +405,7 @@ internal static class PreviousComments
             if (after.Value is not XscnInline { Resource: var inline })
             {
                 ReportDroppedValue(before, path, NoLongerInline);
+                Names.Note(before, matched);
                 return matched;
             }
 

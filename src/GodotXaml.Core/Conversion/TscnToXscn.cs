@@ -31,13 +31,14 @@ public static partial class TscnToXscn
         ArgumentNullException.ThrowIfNull(options);
         var context = new Context(document, metadata, options);
         XscnDocument converted = document.Kind == TscnKind.Scene ? context.ConvertScene() : context.ConvertResource();
-        IReadOnlyDictionary<XscnResource, XscnResource> copies = new Dictionary<XscnResource, XscnResource>();
-        if (options.Previous is { } previous)
+        CarriedDocument carried = options.Previous is { } previous
+            ? PreviousComments.Carry(previous.Document, converted, context.PairedEntries(), metadata, context.Issues)
+            : new CarriedDocument(converted, new Dictionary<XscnResource, XscnResource>(), []);
+        return new ConversionResult<XscnDocument>(carried.Document, [.. context.Issues])
         {
-            (converted, copies) = PreviousComments.Carry(previous.Document, converted, context.PairedEntries(), metadata, context.Issues);
-        }
-
-        return new ConversionResult<XscnDocument>(converted, [.. context.Issues]) { Ids = context.Ids(copies) };
+            Ids = context.Ids(carried.Copies),
+            Followers = carried.Followers,
+        };
     }
 
     private sealed partial class Context

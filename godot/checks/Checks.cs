@@ -426,6 +426,8 @@ public partial class Checks : Node
             ("C356", APreviewRefusesAModeOrADrawingThatCrashesGodot),
             ("C357", APreviewRefusesARunawayMacro),
             ("C351", AGroupedThemeLoadsAndKeepsItsLayoutThroughASave),
+            ("C392", AThemeKeepsItsNamesThroughASave),
+            ("C393", ASaveRecolorsTheOpenTheme),
             // Documents that make Godot's own code end the process.
             ("C352", AMalformedBuiltInSceneLoads),
             ("C353", NoTextGivesTheFirstNodeAnOwner),

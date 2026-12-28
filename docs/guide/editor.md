@@ -19,6 +19,9 @@ Every save writes the [canonical form](../format/README.md#the-canonical-form): 
 - **Comments are kept.** An XML comment belongs to the element after it, and a save carries it over, even when the node is renamed or moved. A comment whose element, property, connection or table entry was removed is dropped with a warning in the Output panel naming it (`GXC0117`).
 - **`x:Resources` keys are kept.** A shared resource keeps its key, and every `{Key}` reference with it, after you edit it.
 - **A Theme is grouped by type.** A save writes one [`x:ThemeType`](../format/README.md#theme-types-xthemetype) per theme type, with a resource one item uses written in place; comments on its `x:Resources` entry move with it.
+- **A Theme's [names](../format/README.md#theme-names) are kept.** Change a palette color in Godot and save, and the items that named it keep the name and take the new color, both in the file and in the open theme. An item you set to another color is saved with that color, without the name. The names come from the file the save replaces, so a save to a new file writes values.
+
+  Ctrl+Z does not undo the followers' new color by itself. Undo the palette change and save again, and they follow it back. If Godot's Output panel warns that a property did not take its new value, load the file again.
 - **Hand formatting is not kept.** Line breaks and attribute order you wrote by hand are replaced by the canonical layout. `godot-xaml format` applies the same layout outside the editor.
 
 ## Uids and `.uid` sidecars
