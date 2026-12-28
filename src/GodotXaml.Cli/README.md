@@ -1,6 +1,6 @@
 # godot-xaml
 
-The `godot-xaml` command-line tool checks, converts and formats Godot scenes and resources written as XAML.
+The `godot-xaml` command-line tool checks, converts, formats and upgrades Godot scenes and resources written as XAML, and moves their near-hex colors onto hex.
 
 ## Install
 
@@ -23,9 +23,9 @@ godot-xaml check <path>...
 
 Each path is a `.xscn` or `.xres` file, or a folder searched recursively for both. `--metadata <file>` selects the Godot metadata file, which reads every file; the default is the bundled metadata a file's `x:Godot` marker names, else the version its project's `project.godot` names in `config/features`, else the newest bundled version. A project naming a version the tool does not carry warns `GXT0009` once and reads with the newest.
 
-A file whose text is not UTF-8 is refused, so it is never misread: a file holding a NUL byte, BOM-less UTF-16 text included, prints `<path>: not UTF-8 text.` and exits 2. A folder given as `--metadata` prints `<path>: is a folder, not a metadata file.` and exits 2, for `check`, `format` and `convert`.
+A file whose text is not UTF-8 is refused, so it is never misread: a file holding a NUL byte, BOM-less UTF-16 text included, prints `<path>: not UTF-8 text.` and exits 2. A folder given as `--metadata` prints `<path>: is a folder, not a metadata file.` and exits 2, for `check`, `format`, `snap-colors` and `convert`.
 
-A path whose file name starts with `-` would read as an option (`check -x.xscn` prints `Unrecognized command or argument '-x.xscn'.` and exits 2); write it with a leading `./`, as in `godot-xaml check ./-name.xscn`, or after `--`: every token after the first `--` is a path, for `check`, `format` and `convert`, so `godot-xaml check -- -x.xscn` checks that file.
+A path whose file name starts with `-` would read as an option (`check -x.xscn` prints `Unrecognized command or argument '-x.xscn'.` and exits 2); write it with a leading `./`, as in `godot-xaml check ./-name.xscn`, or after `--`: every token after the first `--` is a path, for `check`, `format`, `snap-colors` and `convert`, so `godot-xaml check -- -x.xscn` checks that file.
 
 An `@` is part of the path, never a response file: `godot-xaml check @resp.xscn` checks the file named `@resp.xscn`.
 
@@ -175,6 +175,31 @@ formatted ui/main.xscn
 `--check` changes nothing: it names each file that would change (`ui/main.xscn: not canonical`) and exits 1 when any would, for CI and hooks.
 
 A file with an error is printed in `check`'s form and left as it is. The exit code is 0 when nothing failed (and, under `--check`, nothing would change), 1 otherwise, and 2 for a usage or I/O error.
+
+## Snap colors
+
+```sh
+godot-xaml snap-colors <path>... [--check] [--metadata <file>]
+```
+
+A color is written as [hex](../../docs/format/values.md#colors) only where hex holds it exactly. Godot's text, and a file saved before hex, hold a color at six decimals (`0.352941`), which hex does not hold exactly, so it stays four floats. `snap-colors` moves such a color onto its hex color; it is meant to be run once, and no save does it.
+
+Each path is a `.xscn` or `.xres` file, or a folder searched recursively for both. A color moves when its red, green and blue are each within 0.000001 of a step of 255 (`n/255`) and its opacity is from 0 to 1. The opacity goes to the nearest of the steps from 0 to 255, however far that is: `0.92` becomes `0.9216`, written as the last two digits `eb`.
+
+Any other color that hex does not hold exactly is left whole and named. So is a color in a dictionary key, when moving the keys would make two of them one. `PackedColorArray`, strings and `.tscn`/`.tres` files are never touched.
+
+Each such color is one line, with the position of the element that holds it and the property's Godot name (`Binds` for a connection's bound argument), and a summary ends the run:
+
+```text
+ui/main.xscn(4,4): modulate: 0.352941, 0.352941, 0.352941, 1 -> #5a5a5a
+ui/main.xscn(6,6): self_modulate: 1, 1, 1, 0.92 -> #ffffffeb
+ui/main.xscn(8,6): modulate: 0.5, 0.5, 0.5, 1 left, no hex color is that close
+2 color(s) moved in 1 file(s), 1 left
+```
+
+A file is rewritten only when a color in it moved, and then in the layout `format` writes. `--check` changes nothing: it prints the same lines, with `would move` in the summary, and exits 1 when a color would move, for hooks and CI.
+
+A file with an error is printed in `check`'s form and left as it is. The exit code is 0 when nothing failed (and, under `--check`, no color would move), 1 otherwise, and 2 for a usage or I/O error. A color that is left never makes the run fail.
 
 ## Upgrade
 

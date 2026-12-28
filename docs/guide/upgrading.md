@@ -37,6 +37,8 @@ A save, a conversion and `godot-xaml format` write a `Theme`'s items in [`x:Them
 
 A save, a conversion and `godot-xaml format` write a color as [`#rrggbb` or `#rrggbbaa`](../format/values.md#colors) where hex holds it exactly. godot-xaml 0.7.0 and older cannot read hex in an attribute or an `x:Prop`, so update all your godot-xaml tools together, before anyone saves a file. A color written as four floats still reads.
 
+A color saved before hex, or copied from Godot's text, holds six decimals (`0.352941`), which hex does not hold exactly, so a save keeps it as four floats. To move such colors onto hex, run [`godot-xaml snap-colors`](../../src/GodotXaml.Cli/README.md#snap-colors) once on the project folder, after every tool reads hex. `--check` lists what it would move and changes nothing.
+
 ## What the diagnostics mean
 
 - **`GXT0006`**: a file's marker names neither the `--from` you passed nor the `--to` version. Fix `--from`, or leave it out.

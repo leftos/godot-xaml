@@ -76,6 +76,8 @@ Floats are written as Godot's text saver writes them, through a port of its gris
 
 A color in [Godot value text](#godot-value-text) is written by the same rule, so arrays, dictionaries, `Object(…)`, `Binds` and `x:Prop` hold hex too. `PackedColorArray` does not, and a `.tscn` or `.tres` never does.
 
+A color within rounding of a hex color, such as one with a channel of `0.352941`, gets to hex only when asked: [`godot-xaml snap-colors`](../../src/GodotXaml.Cli/README.md#snap-colors) moves it there, and names each color it leaves.
+
 godot-xaml 0.7.0 and older cannot read hex in an attribute or an `x:Prop`, so a project updates all its godot-xaml tools together.
 
 ### Integers with an enum hint but no enum

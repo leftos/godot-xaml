@@ -42,7 +42,7 @@ The rules that trip agents most:
 5. **Enum values are C# member names**, never integers (`MouseFilter="Ignore"`, `SizeFlagsHorizontal="ExpandFill"`).
 6. **Value forms:**
    - vectors are their components (`Position="32, 16"`);
-   - colours are `#rrggbb` or `#rrggbbaa` (`Modulate="#ff8000"`) where hex is exact, else four floats (`Modulate="1, 1, 1, 0.5"`); godot-xaml 0.7.0 and older cannot read hex, so with a project pinned there write four floats;
+   - colours are `#rrggbb` or `#rrggbbaa` (`Modulate="#ff8000"`) where hex is exact, else four floats (`Modulate="1, 1, 1, 0.5"`); godot-xaml 0.7.0 and older cannot read hex, so with a project pinned there write four floats. A color at six decimals (`0.352941`) stays four floats until `godot-xaml snap-colors` moves it onto hex; it rewrites files and rounds opacity to the nearest of the hex steps, so run it only when the owner asks, with `--check` first;
    - floats have no trailing `.0`;
    - booleans are `True` and `False`.
 7. **Strings are unquoted** (`Text="{0} items"`).

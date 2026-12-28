@@ -16,7 +16,7 @@ The format reference is at https://github.com/leftos/godot-xaml/blob/v0.7.0/docs
   - Enum values are member names (`MouseFilter="Ignore"`), never integers.
 - **Value forms:**
   - Vectors are their components (`Position="32, 16"`).
-  - Colours are `#rrggbb` or `#rrggbbaa` (opacity last) where hex is exact, else four floats; a save never rounds one. godot-xaml 0.7.0 and older cannot read hex, so with tools of that version write four floats.
+  - Colours are `#rrggbb` or `#rrggbbaa` (opacity last) where hex is exact, else four floats; a save never rounds one. godot-xaml 0.7.0 and older cannot read hex, so with tools of that version write four floats. `godot-xaml snap-colors <paths>`, which tools of that version lack, moves colors within rounding of a hex color onto it; it rewrites files, so run it on the owner's call, with `--check` first.
   - Strings are unquoted.
   - Everything else is Godot's value text, as in a `.tscn`: transforms, arrays, dictionaries, and every script property, whose strings are quoted (`title='"Main menu"'`).
 - **A `Theme`'s items go in one `<x:ThemeType Name="…" Base="…">` per theme type,** as `Colors.font_color="#ffffff"` or `Styles.normal="{Key}"`, a resource one item uses as `<x:ThemeType.Styles.normal>`. godot-xaml 0.7.0 and older cannot read it, so with tools of that version set each item with `x:Prop`.

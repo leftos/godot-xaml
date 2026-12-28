@@ -60,6 +60,10 @@ A color is written `#rrggbb`, or `#rrggbbaa` when it is not opaque, in lower cas
 
 Hex is written only where it is exact because a save must not change a value: Godot holds a channel as a float32, and hex holds only the steps from 0 to 255. Rejected: a save that rounds a near color to the nearest step, which would change a color nobody edited.
 
+A near color moves onto hex only when asked, by `godot-xaml snap-colors`: Godot's text and files saved before hex hold colors at six decimals, which hex does not hold exactly. A color is near when its red, green and blue are each within 0.000001 of a step of 255 (`n/255`), as a step written with six decimals is, and its opacity is from 0 to 1; any other color is left whole and named.
+
+The opacity rounds further, to the nearest step from any distance: an opacity is typically a fraction such as `0.92` that no step holds, and the change is at most half a step.
+
 `.tscn` and `.tres` text never holds hex, and `PackedColorArray` stays flat floats. A value of a `Color` or untyped property that starts with `#` is read by godot-xaml itself (`XscnValueText`), as 3, 4, 6 or 8 hex digits in either case, and anything else there is an error.
 
 Godot's tokenizer is not enough for it: it gives the end of the text for a hex color no character follows (`VariantParser::get_token` in `core/variant/variant_parser.cpp`) and black for one of a wrong length (`Color::html` in `core/math/color.cpp`). godot-xaml 0.7.0 and older cannot read hex in an attribute or an `x:Prop`.

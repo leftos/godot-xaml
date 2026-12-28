@@ -58,6 +58,8 @@ A Godot property with a `/` in its name is a dotted attribute: `ThemeOverrideCol
 
 Hex is read as `#rgb`, `#rgba`, `#rrggbb` or `#rrggbbaa` in either case. A save never rounds a color to fit it, `PackedColorArray` stays floats, and a `.tscn` never holds it. godot-xaml 0.7.0 and older cannot read hex in an attribute or an `x:Prop`: with a project pinned there, write four floats.
 
+`godot-xaml snap-colors <paths>` moves a color within rounding of a hex color (six decimals, as Godot's text holds it) onto hex, rounds its opacity to the nearest step, and names each color it leaves; `--check` changes nothing and exits 1 when a color would move.
+
 A line break inside a value is `&#10;`.
 
 ## A scene with an instance, an override, a shared resource and signals

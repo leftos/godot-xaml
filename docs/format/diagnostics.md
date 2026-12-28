@@ -553,7 +553,7 @@ Warning. `written with Godot 4.9's metadata, which this tool does not carry; rea
 
 ### GXT0005 Not written
 
-Error. `written with Godot 4.9's metadata, which this tool does not carry (it has 4.8's); not written, so the file keeps 4.9's typing and marker` `format` refuses to write a file whose marker names a version the tool does not carry, since writing would restamp it with the metadata of the version the tool has. The file is left as it is.
+Error. `written with Godot 4.9's metadata, which this tool does not carry (it has 4.8's); not written, so the file keeps 4.9's typing and marker` `format` and `snap-colors` refuse to write a file whose marker names a version the tool does not carry, since writing would restamp it with the metadata of the version the tool has. The file is left as it is.
 
 ### GXT0006 Marker disagrees with --from
 
