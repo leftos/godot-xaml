@@ -1,14 +1,16 @@
 # value-fixtures
 
-Writes `tests/fixtures/values/`: the text Godot 4.7 itself gives values in its text grammar (the right-hand side of `name = value` in `.tscn` and `.tres`). The core's value reader and writer are tested against these files, so the expected bytes come from Godot, never from hand. Godot 4.8 writes the same bytes, so this one set serves both versions.
+Writes `tests/fixtures/values/`: the text Godot 4.7 itself gives values in its text grammar (the right-hand side of `name = value` in `.tscn` and `.tres`). The core's value reader and writer are tested against these files, so the expected bytes come from Godot, never from hand. Godot 4.8 writes the same bytes, so this one set serves both versions. The generator refuses an engine other than 4.7, so the gate line names one with `--godot=4.7.2`.
 
 ## Run
 
 ```
-pwsh -NoProfile -File tools/gate.ps1 run --log .tmp/value-fixtures.log --timeout 300 --slot light -- pwsh -NoProfile -File tools/value-fixtures/generate.ps1 -Godot F:/Godot/Godot_console.exe
+pwsh -NoProfile -File tools/gate.ps1 run --godot=4.7.2 --log .tmp/value-fixtures.log --timeout 300 --slot light -- pwsh -NoProfile -File tools/value-fixtures/generate.ps1
 ```
 
-`generate.ps1` takes `-Godot` (else `$env:GODOT_BIN`) and an optional `-OutDir` (default `tests/fixtures/values/`), runs `generate.gd` headless over this folder's project, prints `value-fixtures: wrote N files` and exits with Godot's status, or 1 when Godot exits 0 after a script error, a `Fatal error.` line or without printing that line. The run fails on a double-precision build (`real_t` must be `float`). A second run writes the same bytes; commit the folder after a run.
+`generate.ps1` takes `-Godot` (else `$env:GODOT_PATH`, else `$env:GODOT_BIN`) and an optional `-OutDir` (default `tests/fixtures/values/`), runs `generate.gd` headless over this folder's project, prints `value-fixtures: wrote N files` and exits with Godot's status, or 1 when Godot exits 0 after a script error, a `Fatal error.` line or without printing that line.
+
+The run fails on a double-precision build (`real_t` must be `float`). A second run writes the same bytes; commit the folder after a run.
 
 ## Files
 

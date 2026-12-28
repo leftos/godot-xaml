@@ -92,6 +92,12 @@ godot-xaml does not read, convert or write the scene format the Godot 4.8 betas 
 
 Rejected: keeping support for the betas' format, under 4.8 metadata. No released Godot loads what it writes, and it asks every walker of a document to handle a second home for nodes.
 
+## The repo works on Godot 4.8 and keeps 4.7.2 tested
+
+The default engine is Godot 4.8: the addon project, the central GodotSharp packages, the gate's engine (`.gate/toolchain.toml`) and a harness run on the builder's engine are on 4.8.0. Godot 4.7.2 is the extra test run, and CI builds the addon on both SDKs, because projects on Godot 4.7 stay supported.
+
+Under Godot 4.7.2, a headless run of a project whose addon was built on the 4.8 SDK prints nothing after the engine line and hangs, so the SDK must match the engine. The harness builds the addon on its engine's own `Godot.NET.Sdk` (`Invoke-EngineBuild` in `godot/Harness.psm1`).
+
 ## Format elements and attributes take the `x:` prefix
 
 The default XML namespace is Godot's classes. Everything the format adds rather than Godot's property list takes the reserved `x:` prefix: the tables (`<x:Uids>`, `<x:Resources>`), the elements `<x:Instance>`, `<x:Override>`, `<x:Connect>` and `<x:Prop>`, and the attributes `x:Editable`, `x:Groups`, `x:Index`, `x:InstancePlaceholder`, `x:NodePaths`, `x:Owner`, `x:OwnerUidPath`, `x:ParentIdPath`, `x:UniqueId` and `x:Key`, and on the root alone `x:Godot`.

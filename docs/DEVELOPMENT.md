@@ -7,7 +7,7 @@ How to build, test and check godot-xaml on a development machine, from the repo 
 | Tool | Version | Notes |
 |---|---|---|
 | .NET SDK | 10.0.401 (`global.json`, `rollForward: latestFeature`) | `global.json` sets the test runner to Microsoft.Testing.Platform, so `run.ps1 test` runs `dotnet test --solution GodotXaml.slnx` |
-| Godot | 4.7.2 and 4.8 stable .NET, the console builds on Windows (`F:\Godot\Godot_console.exe` is 4.7.2; 4.8's is under `F:\Godot\4.8-stable\`) | the GUI build loses Godot's output and exit code; the addon project builds on `Godot.NET.Sdk/4.7.2`, and `build-addon.yml` also builds it on 4.8.0. Which script reads which variable is under [The Godot binary](#the-godot-binary) |
+| Godot | 4.7.2 and 4.8 stable .NET, the console builds on Windows (`F:\Godot\Godot_console.exe` is 4.7.2; 4.8's is under `F:\Godot\4.8-stable\`) | 4.8 is the default engine and 4.7.2 the extra test run; the GUI build loses Godot's output and exit code; the addon project builds on `Godot.NET.Sdk/4.8.0`, and `build-addon.yml` also builds it on 4.7.2. Which script reads which variable is under [The Godot binary](#the-godot-binary) |
 | Godot source | 4.7.2 and 4.8 stable | `F:\Godot\src-4.7.2` and `F:\Godot\src-4.8-stable`: engine behaviour is cited from them |
 | CSharpier | 1.3.0, a local tool (`.config/dotnet-tools.json`) | `dotnet tool restore`; `run.ps1 format-check` and `format` restore it first |
 | gdformat, gdlint | gdtoolkit, on `PATH` | the pre-commit hooks for the GDScript under `tools/` |
@@ -20,8 +20,7 @@ How to build, test and check godot-xaml on a development machine, from the repo 
 | Script | Godot it runs |
 |---|---|
 | `godot/checks.ps1`, `godot/compare.ps1`, `godot/compare-project.ps1`, `godot/test-compare-project.ps1`, `godot/export.ps1`, `godot/editor-checks.ps1` | `$env:GODOT_PATH`, else `$env:GODOT_BIN`, Godot 4.7 or 4.8; with neither set it stops with `GODOT_PATH or GODOT_BIN must name a Godot 4.7 or 4.8 .NET console binary` |
-| `tools/scene-fixtures/generate.ps1` | `-Godot`, else `$env:GODOT_PATH`, else `$env:GODOT_BIN` |
-| `tools/metadata-dump/dump.ps1`, `tools/value-fixtures/generate.ps1` | `-Godot`, else `$env:GODOT_BIN`; they never read `GODOT_PATH` |
+| `tools/scene-fixtures/generate.ps1`, `tools/metadata-dump/dump.ps1`, `tools/value-fixtures/generate.ps1` | `-Godot`, else `$env:GODOT_PATH`, else `$env:GODOT_BIN`; the value fixtures refuse an engine other than 4.7 |
 
 ## run.ps1
 
@@ -58,7 +57,11 @@ To run one test class after a build, go through the gate: `tools/gate.ps1 run` w
 
 `checks.ps1`, `compare.ps1`, `export.ps1` and `editor-checks.ps1` each build the `godot/` project as a full rebuild (`--no-incremental`, so a source restored with an older write time is rebuilt), imports it headless, which registers the addon's global classes, then imports it again, then runs its scene, export or editor check, and exits 0 only when every step exited 0, no streamed Godot call printed a line starting `Fatal error.`, nothing failed and every expected line passed.
 
-Those four and `compare-project.ps1` (which builds the project it dumps, not `godot/`) share `godot/Harness.psm1`: `Invoke-Step` (the `dotnet build` steps), `Invoke-GodotStep` and `Invoke-GodotStreaming`. `Invoke-GodotStreaming` writes each Godot line as it is emitted, prints `STEP <name>` and `STEP <name> exit <code>` around it, and prints `FATAL <name> <line>` for a `Fatal error.` line. `Invoke-GodotStep` runs a Godot step through it and is true only on exit 0 with no such line.
+Those four and `compare-project.ps1` (which builds the project it dumps, not `godot/`) share `godot/Harness.psm1`: `Invoke-Step` (the named steps), `Invoke-GodotStep` and `Invoke-GodotStreaming`. `Invoke-GodotStreaming` writes each Godot line as it is emitted, prints `STEP <name>` and `STEP <name> exit <code>` around it, and prints `FATAL <name> <line>` for a `Fatal error.` line. `Invoke-GodotStep` runs a Godot step through it and is true only on exit 0 with no such line.
+
+The four that build `godot/` do it through `Invoke-EngineBuild`, on the `Godot.NET.Sdk` of the engine they run: with an addon built on the 4.8 SDK, a 4.7.2 run hangs. `Get-EngineSdkVersion` asks the engine for `--version`, and when a stable release gives another SDK than the csproj names, the script prints `SDK <old> -> <new> for this build`, builds, and puts the csproj's original bytes back. An engine that reports no stable release, a beta included, builds the csproj as it is.
+
+The original bytes wait in `<csproj>.engine-build` (gitignored) while the build runs. After a killed run, the next build of that csproj puts them back and prints `RESTORED <file> from a stopped build`. `test-compare-project.ps1` takes its generated project's SDK from `Get-EngineSdkVersion` too, and stops when the engine gives none.
 
 Each import and reimport step is checked this way, and a `Fatal error.` line there stops the script with exit 1 before any later step, even when Godot exited 0. `checks.ps1` and `compare.ps1` fail the run on one in the scene run, and `export.ps1` fails the export, probe or exported game whose call printed it.
 
@@ -70,12 +73,14 @@ The fixture generators (`tools/scene-fixtures/generate.ps1`, `tools/value-fixtur
 
 A Godot run whose arguments carry `--import`, `--export-release`, `--export-debug`, `--export-pack`, `--export-patch`, `-e` or `--editor` can make Godot's C# tooling rewrite the project's top-level `*.csproj` and leave `*.csproj.old*` backups. `Invoke-GodotStreaming` leaves the csproj byte-identical and the backups as found: it writes changed bytes back and prints `RESTORED <file>`, deletes only the backups the run created, and prints `WARNING leftover <file>: ...` for a backup that was already there. This covers `checks.ps1`, `compare.ps1`, `export.ps1`, `editor-checks.ps1` and `compare-project.ps1` on a user's project. A killed run (gate timeout, stall kill) skips the restore, so restore the csproj by hand then.
 
-A proof run under Godot 4.8 passes the gate's `--godot=4.8.0`, written as one word (with a space the gate says `--godot needs a value`), which runs it on a builder with that engine; without it a builder uses its pinned Godot 4.7.2 and would test 4.7.2. It covers `checks.ps1`, `compare.ps1`, `export.ps1`, `editor-checks.ps1`, `test-compare-project.ps1` and `tools/scene-fixtures/generate.ps1`. It refuses `--local`, and picks the engine only, not the `Godot.NET.Sdk`.
+A proof run names its engine with the gate's `--godot=4.8.0` (the default) or `--godot=4.7.2` (the extra run), written as one word (with a space the gate says `--godot needs a value`), which runs it on a builder with that engine. Without the flag a builder uses its pinned Godot 4.8.0 (`.gate/toolchain.toml`), but the run can stay on this PC, where it tests whatever engine `GODOT_PATH` names.
+
+The flag covers `checks.ps1`, `compare.ps1`, `export.ps1`, `editor-checks.ps1`, `test-compare-project.ps1` and `tools/scene-fixtures/generate.ps1`. It refuses `--local`, and picks the engine only; the script picks the `Godot.NET.Sdk` to match.
 ```
-pwsh -NoProfile -File tools/gate.ps1 run --godot=4.8.0 --no-markers --stall 600 --log .tmp/compare48.log --slot light --timeout 1500 -- pwsh -NoProfile -File godot/compare.ps1
+pwsh -NoProfile -File tools/gate.ps1 run --godot=4.7.2 --no-markers --stall 600 --log .tmp/compare47.log --slot light --timeout 1500 -- pwsh -NoProfile -File godot/compare.ps1
 ```
 
-To use the 4.8 engine on this PC instead, set `GODOT_PATH` to its console binary and pass `--local` with its `--reason`. `godot/test-checks.ps1`'s stub Godot answers `--version` with 4.7.2.
+To use an engine on this PC instead, set `GODOT_PATH` to its console binary and pass `--local` with its `--reason`. `godot/test-checks.ps1`'s stub Godot answers `--version` with 4.7.2.
 
 `compare.ps1` reads the engine's `--version`: under 4.8 or newer it prints `COMPARE set 4.7+4.8` and also runs the `tests/fixtures/converted48/` goldens against their `tests/fixtures/tscn48/` sources, otherwise `COMPARE set 4.7`; a version that does not parse stops it.
 
@@ -87,7 +92,7 @@ To use the 4.8 engine on this PC instead, set `GODOT_PATH` to its console binary
 pwsh -NoProfile -File tools/gate.ps1 run --no-markers --stall 600 --log .tmp/godot-checks.log --slot light --timeout 1500 -- pwsh -NoProfile -File godot/checks.ps1
 ```
 
-`--stall 600` because a run starved by outside load can go two minutes without enough CPU for the gate to count it as progress. A check of 4.8 behaviour under the 4.7.2 harness engine sets `XscnMetadata.RunningVersion` to a fake and restores `XscnMetadata.EngineMinor` after.
+`--stall 600` because a run starved by outside load can go two minutes without enough CPU for the gate to count it as progress. A check of one version's behaviour under the other's harness engine sets `XscnMetadata.RunningVersion` to a fake and restores `XscnMetadata.EngineMinor` after.
 
 The streaming means the gate's log shows the `CHECK` lines live. `pwsh -NoProfile -File godot/test-checks.ps1 [-HangGuardSeconds <n>]` tests that, and the same for `compare.ps1` and `export.ps1`, against a stub Godot, running each case from a throwaway copy of the project so the real `godot/cases/` and `.tmp/export/` stay untouched (a real compare or export run in the same checkout during the test fails a case; its gated command is in `docs/ARCHITECTURE.md`, Test locations).
 
@@ -106,7 +111,7 @@ Godot 4.7 and 4.8 on Windows can also die in their own start-up, with exit code 
 
 The harnesses, `editor-checks.ps1` for its editor included, then print a `STARTUP-CRASH <name> 0xC06D007F` line and start Godot once more; a second such start prints the line saying it died twice and fails the run. Any other crash, and any run that printed something, fails at once. A run started from an agent session leaves no event-log entry or crash dump for it: such processes inherit an error mode that turns Windows Error Reporting off.
 
-The checks also run on Linux under WSL, which proves the Unix temp folder rule. Use Godot 4.7.2 .NET for Linux x86_64 from the official release and a Linux SDK matching the feature band in `global.json`, or a scratch copy's `global.json` lowered to the installed SDK. Copy the tree into the Linux file system first: git in WSL cannot read a worktree's Windows `.git` path.
+The checks also run on Linux under WSL, which proves the Unix temp folder rule. Use Godot 4.8 .NET for Linux x86_64 from the official release and a Linux SDK matching the feature band in `global.json`, or a scratch copy's `global.json` lowered to the installed SDK. Copy the tree into the Linux file system first: git in WSL cannot read a worktree's Windows `.git` path.
 
 ### Scene and resource comparison
 
@@ -142,7 +147,7 @@ pwsh -NoProfile -File tools/gate.ps1 run --no-markers --stall 600 --log .tmp/god
 
 `export.ps1 -Templated` exports a real game in place of the packs, with Godot's export templates (preset `Windows Templated`, whose `templated` feature makes `godot/checks/exported/game.xscn` the main scene through `run/main_scene.templated`), and runs it headless. It prints `EXPORT templated`, then the game's own `GAME <id> PASS|FAIL` lines and `DONE`.
 
-It needs the export templates of the engine's own version (Editor > Manage Export Templates), which the builder has for 4.7.2 and 4.8.0; add `--godot=4.8.0` after `run` for the second. Run it before a release that touches the export path, and on a new Godot version.
+It needs the export templates of the engine's own version (Editor > Manage Export Templates), which the builder has for 4.7.2 and 4.8.0; add `--godot=4.7.2` after `run` for the extra run. Run it before a release that touches the export path, and on a new Godot version.
 
 ```
 pwsh -NoProfile -File tools/gate.ps1 run --no-markers --stall 600 --log .tmp/godot-export-templated.log --slot heavy --timeout 1800 -- pwsh -NoProfile -File godot/export.ps1 -Templated
@@ -174,7 +179,7 @@ The editor loads the scripts of files present at its scan, so a `_static_init` m
 pwsh -NoProfile -File tools/metadata-dump/dump.ps1 -Godot <path to a Godot 4.7 or 4.8 binary>
 ```
 
-`-Godot` falls back to `$env:GODOT_BIN`, and `-OutDir` writes somewhere other than `metadata/`. The extension API file goes to `.tmp/metadata-dump/`, and the script exits with the dump run's Godot status, or 1 when that run exits 0 after a script error, a `Fatal error.` line or without printing its `dump.gd: wrote` line, or when the extension API run exits non-zero or prints a `Fatal error.` line.
+`-Godot` falls back to `$env:GODOT_PATH`, then `$env:GODOT_BIN`, and `-OutDir` writes somewhere other than `metadata/`. The extension API file goes to `.tmp/metadata-dump/`, and the script exits with the dump run's Godot status, or 1 when that run exits 0 after a script error, a `Fatal error.` line or without printing its `dump.gd: wrote` line, or when the extension API run exits non-zero or prints a `Fatal error.` line.
 
 The run fails when Godot logs any error while it reads ClassDB, so a new error cannot hide; the one harmless error `OpenXRRenderModelManager` logs when ClassDB builds it is muted for that class alone.
 

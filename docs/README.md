@@ -48,6 +48,7 @@
 - **Godot property order**: the order Godot lists a section's properties in, which the way back restores (`PropertyOrder`).
 - **Godot's own runtime**: the classes `ClassDB` lists as core API, so neither an editor class nor a native extension's; with scripts off the preview makes only those, as `XscnPreviewClasses` judges them.
 - **GodotSignal**: the `<x:Connect>` attribute holding a signal's Godot name verbatim, used where `Signal` (the C# name) would read back as another signal, as a C# script's `Finished` would as the engine's `finished`.
+- **Harness engine**: the Godot a harness run starts (`GODOT_PATH`, else `GODOT_BIN`), which also decides the `Godot.NET.Sdk` the addon is built on ([`DEVELOPMENT.md`](DEVELOPMENT.md), "Godot-side harnesses").
 - **Hover docs file**: `metadata/docs/godot-<major>.<minor>.json`, Godot's class reference converted to Markdown by `tools/class-docs/` for the language server's hover; kept outside the metadata embed glob.
 - **Include cost**: the work a shader file, or a text resource a string names, can make Godot do as it loads it, counted from its bytes and twice the cost of each file it includes (for a text resource, the texts in it and the files it references); a scripts-off preview refuses past a limit.
 - **Judge**: the check that refuses a scripts-off preview whose text, or a shader file or text resource a string leads to, names a file that could run code, whose resource property could make Godot open a file the preview must not, or whose visual shader holds a string the preview cannot check.
