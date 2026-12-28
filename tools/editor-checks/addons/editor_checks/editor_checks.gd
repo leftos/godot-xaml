@@ -84,6 +84,8 @@ func _run() -> void:
 			await _report("E19", await _preview.check_preview_leaves_project())
 			await _report("E24", await _preview.guard.check_preview_new_class())
 			await _report("E16", await _preview.check_preview_reload())
+			# The guard's checks hold the preview's back, so neither is freed until one lets go.
+			_preview.guard = null
 		_:
 			await _report("MODE", "unknown mode '%s'; expected run or reopen" % _mode)
 	_emit("DONE %d/%d" % [_passed, _total])
