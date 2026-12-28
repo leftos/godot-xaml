@@ -252,8 +252,8 @@ public sealed class StableKeyTests
 
         AssertKeys(forward, "A", "B");
         string written = XscnWriter.Write(forward.Document, Metadata);
-        Assert.Contains("x:Key=\"A\" BgColor=\"0, 0, 1, 1\"", written, StringComparison.Ordinal);
-        Assert.Contains("x:Key=\"B\" BgColor=\"1, 0, 1, 1\"", written, StringComparison.Ordinal);
+        Assert.Contains("x:Key=\"A\" BgColor=\"#0000ff\"", written, StringComparison.Ordinal);
+        Assert.Contains("x:Key=\"B\" BgColor=\"#ff00ff\"", written, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -355,11 +355,7 @@ public sealed class StableKeyTests
         ConversionResult<XscnDocument> forward = Forward(text, previous, new Dictionary<string, string> { ["own"] = id });
 
         AssertKeys(forward, "Box");
-        Assert.Contains(
-            "<!-- about the box -->\n    <StyleBoxFlat x:Key=\"Box\" BgColor=\"0, 0, 1, 1\" />",
-            Written(forward),
-            StringComparison.Ordinal
-        );
+        Assert.Contains("<!-- about the box -->\n    <StyleBoxFlat x:Key=\"Box\" BgColor=\"#0000ff\" />", Written(forward), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -395,7 +391,7 @@ public sealed class StableKeyTests
         Assert.Contains(CommentAboveBox, Written(forward), StringComparison.Ordinal);
     }
 
-    private const string CommentAboveBox = "<!-- about the box -->\n    <StyleBoxFlat x:Key=\"Box\" BgColor=\"1, 0, 0, 1\" />";
+    private const string CommentAboveBox = "<!-- about the box -->\n    <StyleBoxFlat x:Key=\"Box\" BgColor=\"#ff0000\" />";
 
     // A blue sub_resource of another file under the entry's id, then the save's own red one under another id, each used twice.
     private static string ForeignFirst(string id) =>

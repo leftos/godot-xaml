@@ -93,7 +93,7 @@ A node's groups, its index among an instance's children, and the other things a 
 
 A property is an attribute named by the property's C# name. Its type, from the metadata file of the Godot version (`metadata/godot-<major>.<minor>.json`), decides how the value is read, never the text itself. So `Text="[b]Bold[/b]"` and `Text="{0} items"` are plain strings that need no escape.
 
-- **A property whose type the metadata knows** is written in compact text: `True`/`False`, numbers, enum names, unquoted strings, vectors and colours as their components, and files as `res://` paths. Every type's form is in [values.md](values.md).
+- **A property whose type the metadata knows** is written in compact text: `True`/`False`, numbers, enum names, unquoted strings, vectors as their components, colours as [hex where it is exact](values.md#colors) and four numbers elsewhere, and files as `res://` paths. Every type's form is in [values.md](values.md).
 - **Every other value** is Godot's own value text, exactly as a `.tscn` holds it: transforms, bases, quaternions, arrays, dictionaries and packed arrays (`Transform="Transform2D(1, 0, 0, 1, 0, 0)"`).
 - **A property of a script** (an `[Export]` or `@export`) has no type the format can know without the script. Its value is always Godot value text, with strings quoted: `Title='"[Esc] to close"'`.
 
@@ -166,7 +166,7 @@ A sub-resource used by one property is written inline as a property element. The
 <Control xmlns:x="https://github.com/leftos/godot-xaml/format/1" Name="Root">
   <Button Name="Ok">
     <Button.ThemeOverrideStyles.normal>
-      <StyleBoxFlat BgColor="0, 0, 0, 1" DrawCenter="False" />
+      <StyleBoxFlat BgColor="#000000" DrawCenter="False" />
     </Button.ThemeOverrideStyles.normal>
   </Button>
 </Control>
@@ -194,7 +194,7 @@ Inlining a shared resource twice would make Godot load two separate objects. An 
     <x:Prop Name="metadata/odd key" Value="3" />
     <Button Name="Ok" ThemeOverrideStyles.hover="{Hover}">
       <Button.ThemeOverrideStyles.normal>
-        <StyleBoxFlat BgColor="0, 0, 0, 1" DrawCenter="False" />
+        <StyleBoxFlat BgColor="#000000" DrawCenter="False" />
       </Button.ThemeOverrideStyles.normal>
     </Button>
   </PanelContainer>
@@ -226,7 +226,7 @@ A `Theme`'s items are slash-named properties in Godot, `type/kind/item` and `typ
   </x:Resources>
   <x:ThemeType Name="Card" Base="Button" Styles.disabled="{Panel}" Styles.focus="{x:Null}">
     <x:ThemeType.Styles.normal>
-      <StyleBoxFlat BgColor="0, 0, 0, 1" />
+      <StyleBoxFlat BgColor="#000000" />
     </x:ThemeType.Styles.normal>
   </x:ThemeType>
   <x:ThemeType Name="Lead" Base="Label" Colors.font_color="0.5, 0.25, 0, 1" Styles.normal="{Panel}" />
@@ -238,7 +238,7 @@ Each item is an attribute named by its kind, a dot and the item's name:
 
 | Kind | Godot's | Value |
 |---|---|---|
-| `Colors` | `type/colors/item` | A color, as four numbers |
+| `Colors` | `type/colors/item` | A color: [hex or four numbers](values.md#colors) |
 | `Constants` | `type/constants/item` | An integer |
 | `FontSizes` | `type/font_sizes/item` | An integer |
 | `Fonts` | `type/fonts/item` | A resource: `res://…`, `{Key}` or `{x:Null}` |
@@ -471,7 +471,7 @@ In a `Theme`, a comment before an [`x:ThemeType`](#theme-types-xthemetype), befo
   <!-- before resources -->
   <x:Resources>
     <!-- before resource -->
-    <StyleBoxFlat x:Key="Panel" BgColor="0, 0, 0, 1">
+    <StyleBoxFlat x:Key="Panel" BgColor="#000000">
       <!-- end of resource -->
     </StyleBoxFlat>
     <!-- end of resources -->

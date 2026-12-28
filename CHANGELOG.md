@@ -10,6 +10,7 @@
 ### Changed
 
 - Themes are written grouped by type in `x:ThemeType` elements, a resource used once in place; godot-xaml 0.7.0 and older cannot read them.
+- Colors are written as hex, `#rrggbb` or `#rrggbbaa`, where hex holds them exactly; godot-xaml 0.7.0 and older cannot read it.
 - A `resource_name` that holds a dot no longer becomes an `x:Key`; the entry is keyed by its type and a number.
 - The preview server compresses a preview's picture off the editor's main thread, so a large preview holds the editor for less time.
 - A preview reply holds at most 16 MiB; a larger picture is left out, with the reason in the reply's new `imageOmitted` field.

@@ -42,7 +42,7 @@ The rules that trip agents most:
 5. **Enum values are C# member names**, never integers (`MouseFilter="Ignore"`, `SizeFlagsHorizontal="ExpandFill"`).
 6. **Value forms:**
    - vectors are their components (`Position="32, 16"`);
-   - colours are exactly four floats (`Modulate="1, 1, 1, 0.5"`), never hex;
+   - colours are `#rrggbb` or `#rrggbbaa` (`Modulate="#ff8000"`) where hex is exact, else four floats (`Modulate="1, 1, 1, 0.5"`); godot-xaml 0.7.0 and older cannot read hex, so with a project pinned there write four floats;
    - floats have no trailing `.0`;
    - booleans are `True` and `False`.
 7. **Strings are unquoted** (`Text="{0} items"`).
@@ -57,7 +57,7 @@ The rules that trip agents most:
     ```
 
     One used twice, or from inside value text, goes in `<x:Resources>` with an `x:Key`, referenced as `{Key}` or `SubResource("Key")`.
-    A `Theme`'s items go in one `<x:ThemeType Name="…" Base="…">` per theme type, as `Colors.font_color="1, 1, 1, 1"` or `Styles.normal="{Key}"`, a once-used resource as `<x:ThemeType.Styles.normal>` ([reference.md](reference.md#theme-types)). godot-xaml 0.7.0 and older cannot read it: with a project pinned there, set each item with `x:Prop`.
+    A `Theme`'s items go in one `<x:ThemeType Name="…" Base="…">` per theme type, as `Colors.font_color="#ffffff"` or `Styles.normal="{Key}"`, a once-used resource as `<x:ThemeType.Styles.normal>` ([reference.md](reference.md#theme-types)). godot-xaml 0.7.0 and older cannot read it: with a project pinned there, set each item with `x:Prop`.
 11. **Leave defaults out.** A value equal to the default is noise; `godot-xaml format` removes it.
 12. **Nodes inside an instanced scene** are changed with `<x:Override Path="Child/Path" …/>`, a direct child of the instance element. Never re-declare the instanced scene's nodes.
 13. **Signals:** a connection to the scene root is an attribute on the emitter, `Pressed="OnPlayPressed"`. Any other connection is `<x:Connect Signal="Pressed" To="Panel" Method="Hide" />`.

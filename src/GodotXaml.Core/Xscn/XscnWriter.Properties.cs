@@ -13,7 +13,7 @@ public static partial class XscnWriter
     private const string ScriptAttribute = "Script";
     private const string LayoutModeName = "layout_mode";
 
-    private static string GodotText(GodotValue value) => GodotValueWriter.Write(value, ValueWriteOptions.Default);
+    private static string GodotText(GodotValue value) => GodotValueWriter.Write(value, XscnValueText.WriteOptions);
 
     // Godot value text with each character XML cannot hold written as a \uXXXX escape, which Godot's string grammar reads
     // (core/variant/variant_parser.cpp:315-316, the 'u' case of get_token's string escapes). A lone surrogate has no

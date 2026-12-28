@@ -321,7 +321,7 @@
         <Gradient Colors="PackedColorArray(1, 0, 0, 1, 0, 0, 1, 1)" />
       </GradientTexture2D.Gradient>
     </GradientTexture2D>
-    <StyleBoxFlat x:Key="StyleBoxFlat1" BgColor="0.2, 0.4, 0.6, 1" />
+    <StyleBoxFlat x:Key="StyleBoxFlat1" BgColor="#336699" />
     <Skin x:Key="Skin1" bind_count="12">
       <x:Prop Name="bind/0/bone" Value="1" />
       <x:Prop Name="bind/0/name" Value='&amp;"bone_0"' />

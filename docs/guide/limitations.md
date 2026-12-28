@@ -18,6 +18,7 @@ What godot-xaml does not do, or does differently from a `.tscn`.
 - **Order inside a script's exports, and inside a TileSet's own properties, is not kept.** An `.xscn` sorts attributes alphabetically. Converting back to `.tscn` restores Godot's order for everything else, but for the next item.
 - **Some of an AnimationTree's parameter order is not kept.** Converting back lists a node's own parameters before its children's, and children by name. Godot's order can differ, and is lost, for blend space points whose names do not sort in index order, a custom animation node's children and own parameters, and blend tree nodes that were not added in name order.
 - **godot-xaml 0.7.0 and older cannot read a grouped Theme** (a file with `x:ThemeType`), so update all your godot-xaml tools together.
+- **godot-xaml 0.7.0 and older cannot read a hex color** in an attribute or an `x:Prop`, so update all your godot-xaml tools together.
 - **An editor save drops a stored default.** The conversion keeps a property a `.tscn` stores at its class's default, but Godot's own saver omits a default, so saving the scene in the editor writes it without.
 - **Hand formatting is not kept.** Every save writes the canonical layout; comments are kept.
 - **Script properties are untyped.** The format cannot know an `[Export]` or `@export` property's type without the script, so its value is Godot's value text, strings quoted (`title='"Main menu"'`).

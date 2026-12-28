@@ -70,15 +70,6 @@ internal sealed class GodotValueLexer(string text, int position, int line)
         ['r'] = 13,
     };
 
-    // color.cpp:341-359: the hex digits per component for each length Color::html takes.
-    private static readonly Dictionary<int, int> HtmlDigitWidths = new()
-    {
-        [3] = 1,
-        [4] = 1,
-        [6] = 2,
-        [8] = 2,
-    };
-
     private readonly string _text = text;
 
     // The index the current line starts at, kept in step with Line so that a column is its distance from there.
@@ -185,26 +176,9 @@ internal sealed class GodotValueLexer(string text, int position, int line)
             return Make(GodotTokenType.Eof, end);
         }
 
-        GodotReal color = Html(_text[(start + 1)..end]) ?? new GodotReal(GodotRealKind.Color, [0f, 0f, 0f, 1f]);
+        // color.cpp:331-370, Color::html: a code of any other length is black.
+        GodotReal color = GodotColorHex.Read(_text[(start + 1)..end]) ?? new GodotReal(GodotRealKind.Color, [0f, 0f, 0f, 1f]);
         return Make(GodotTokenType.Color, start) with { Value = color };
-    }
-
-    // color.cpp:331-370, Color::html: 3, 4, 6 or 8 hex digits; any other code is black.
-    private static GodotReal? Html(string hex)
-    {
-        if (!HtmlDigitWidths.TryGetValue(hex.Length, out int width))
-        {
-            return null;
-        }
-
-        float scale = width == 1 ? 15f : 255f;
-        float[] components = [1f, 1f, 1f, 1f];
-        for (int i = 0; i < hex.Length / width; i++)
-        {
-            components[i] = Convert.ToInt32(hex.Substring(i * width, width), 16) / scale;
-        }
-
-        return new GodotReal(GodotRealKind.Color, [.. components]);
     }
 
     // variant_parser.cpp:263-276.

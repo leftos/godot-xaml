@@ -7,7 +7,7 @@
     <x:Prop Name="metadata/odd key" Value="3" />
     <Button Name="Ok" ThemeOverrideStyles.hover="{Hover}">
       <Button.ThemeOverrideStyles.normal>
-        <StyleBoxFlat BgColor="0, 0, 0, 1" DrawCenter="False" />
+        <StyleBoxFlat BgColor="#000000" DrawCenter="False" />
       </Button.ThemeOverrideStyles.normal>
     </Button>
   </PanelContainer>

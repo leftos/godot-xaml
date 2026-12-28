@@ -9,7 +9,7 @@ public partial class Checks
 {
     private const string LeadComment = "<!-- about Lead -->";
     private const string LedgerNormal =
-        "    <x:ThemeType.Styles.normal>\n      <StyleBoxFlat BgColor=\"0, 1, 0, 1\" />\n    </x:ThemeType.Styles.normal>\n";
+        "    <x:ThemeType.Styles.normal>\n      <StyleBoxFlat BgColor=\"#00ff00\" />\n    </x:ThemeType.Styles.normal>\n";
 
     // Lead and Ledger share the blue box; the green one is Ledger's alone.
     private const string GroupedTheme =
@@ -47,7 +47,7 @@ public partial class Checks
         failure = Judged(
             text,
             (text.Contains(LeadComment + "\n  <x:ThemeType", StringComparison.Ordinal), "has no comment before Lead's element"),
-            (text.Contains("Colors.font_color=\"0, 1, 0, 1\"", StringComparison.Ordinal), "does not hold the new color"),
+            (text.Contains("Colors.font_color=\"#00ff00\"", StringComparison.Ordinal), "does not hold the new color"),
             (Occurrences(text, "x:Key=") == 1 && text.Contains("x:Key=\"Shared\"", StringComparison.Ordinal), "does not keep the one key"),
             (Occurrences(text, "=\"{Shared}\"") == 2, "does not use the shared StyleBox twice"),
             (text.Contains(LedgerNormal, StringComparison.Ordinal), "does not hold Ledger's own StyleBox in place"),

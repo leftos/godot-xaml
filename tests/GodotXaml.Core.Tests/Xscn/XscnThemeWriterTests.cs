@@ -18,8 +18,8 @@ public sealed class XscnThemeWriterTests
         new()
         {
             // Any type name is an attribute value; an item name may start with a digit.
-            { """<x:Prop Name="0 A-B.é/colors/x" Value="Color(1, 0, 0, 1)" />""", """<x:ThemeType Name="0 A-B.é" Colors.x="1, 0, 0, 1" />""" },
-            { """<x:Prop Name="T/colors/0x" Value="Color(1, 0, 0, 1)" />""", """<x:ThemeType Name="T" Colors.0x="1, 0, 0, 1" />""" },
+            { """<x:Prop Name="0 A-B.é/colors/x" Value="Color(1, 0, 0, 1)" />""", """<x:ThemeType Name="0 A-B.é" Colors.x="#ff0000" />""" },
+            { """<x:Prop Name="T/colors/0x" Value="Color(1, 0, 0, 1)" />""", """<x:ThemeType Name="T" Colors.0x="#ff0000" />""" },
             // Every kind, in ordinal order of the attributes, however the file orders them.
             {
                 """
@@ -42,7 +42,7 @@ public sealed class XscnThemeWriterTests
                     """
             },
             // Names no x:ThemeType can say.
-            { """<x:Prop Name="/colors/x" Value="Color(1, 0, 0, 1)" />""", """<x:Prop Name="/colors/x" Value="Color(1, 0, 0, 1)" />""" },
+            { """<x:Prop Name="/colors/x" Value="Color(1, 0, 0, 1)" />""", """<x:Prop Name="/colors/x" Value="#ff0000" />""" },
             { """<x:Prop Name="T/odd/x" Value="1" />""", """<x:Prop Name="T/odd/x" Value="1" />""" },
             { """<x:Prop Name="T/base_type/x" Value="1" />""", """<x:Prop Name="T/base_type/x" Value="1" />""" },
             { """<x:Prop Name="T/constants/" Value="1" />""", """<x:Prop Name="T/constants/" Value="1" />""" },

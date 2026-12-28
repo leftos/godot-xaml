@@ -16,10 +16,10 @@ The format reference is at https://github.com/leftos/godot-xaml/blob/v0.7.0/docs
   - Enum values are member names (`MouseFilter="Ignore"`), never integers.
 - **Value forms:**
   - Vectors are their components (`Position="32, 16"`).
-  - Colours are four floats, never hex.
+  - Colours are `#rrggbb` or `#rrggbbaa` (opacity last) where hex is exact, else four floats; a save never rounds one. godot-xaml 0.7.0 and older cannot read hex, so with tools of that version write four floats.
   - Strings are unquoted.
   - Everything else is Godot's value text, as in a `.tscn`: transforms, arrays, dictionaries, and every script property, whose strings are quoted (`title='"Main menu"'`).
-- **A `Theme`'s items go in one `<x:ThemeType Name="…" Base="…">` per theme type,** as `Colors.font_color="1, 1, 1, 1"` or `Styles.normal="{Key}"`, a resource one item uses as `<x:ThemeType.Styles.normal>`. godot-xaml 0.7.0 and older cannot read it, so with tools of that version set each item with `x:Prop`.
+- **A `Theme`'s items go in one `<x:ThemeType Name="…" Base="…">` per theme type,** as `Colors.font_color="#ffffff"` or `Styles.normal="{Key}"`, a resource one item uses as `<x:ThemeType.Styles.normal>`. godot-xaml 0.7.0 and older cannot read it, so with tools of that version set each item with `x:Prop`.
 - **Files are `res://` paths.** In value text a file is `Resource("res://…")`; never use `ExtResource(…)`.
 - **Every node has a `Name`.** The root declares `xmlns:x="https://github.com/leftos/godot-xaml/format/1"`.
 - **Nodes inside an instanced scene** are changed with `<x:Override Path="…">`, a direct child of the instance element.

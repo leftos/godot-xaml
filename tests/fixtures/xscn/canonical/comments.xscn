@@ -9,7 +9,7 @@
   <!-- before resources -->
   <x:Resources>
     <!-- before resource -->
-    <StyleBoxFlat x:Key="Panel" BgColor="0, 0, 0, 1">
+    <StyleBoxFlat x:Key="Panel" BgColor="#000000">
       <!-- end of resource -->
     </StyleBoxFlat>
     <!-- end of resources -->

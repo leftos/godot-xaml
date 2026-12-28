@@ -205,7 +205,7 @@ public sealed partial class PreviousCommentsTests
               <!-- resources lead -->
               <x:Resources>
                 <!-- about panel -->
-                <StyleBoxFlat x:Key="Panel" BgColor="0, 0, 0, 1" />
+                <StyleBoxFlat x:Key="Panel" BgColor="#000000" />
                 <!-- resources trail -->
               </x:Resources>
             """ + "\n",
@@ -856,11 +856,11 @@ public sealed partial class PreviousCommentsTests
         string previous = $$"""
             <Theme {{X}} x:Godot="4.7">
               <!-- about Button -->
-              <x:ThemeType Name="Button" Colors.font_color="1, 0, 0, 1">
+              <x:ThemeType Name="Button" Colors.font_color="#ff0000">
                 <!-- about normal -->
                 <x:ThemeType.Styles.normal>
                   <!-- about the box -->
-                  <StyleBoxFlat BgColor="1, 0, 0, 1" />
+                  <StyleBoxFlat BgColor="#ff0000" />
                   <!-- end of normal -->
                 </x:ThemeType.Styles.normal>
                 <!-- end of Button -->
@@ -881,7 +881,7 @@ public sealed partial class PreviousCommentsTests
             XscnDocumentKind.Resource
         );
 
-        Assert.Equal(previous.Replace("font_color=\"1, 0, 0, 1\"", "font_color=\"0, 1, 0, 1\"", StringComparison.Ordinal) + "\n", text);
+        Assert.Equal(previous.Replace("font_color=\"#ff0000\"", "font_color=\"#00ff00\"", StringComparison.Ordinal) + "\n", text);
     }
 
     // Gone, or no item of it left in an x:ThemeType: a value not of its kind's type stays an x:Prop.
@@ -987,7 +987,7 @@ public sealed partial class PreviousCommentsTests
                 <!-- about normal -->
                 <x:ThemeType.Styles.normal>
                   <!-- about the box -->
-                  <StyleBoxFlat BgColor="1, 0, 0, 1">
+                  <StyleBoxFlat BgColor="#ff0000">
                     <!-- about the corner -->
                     <x:Prop Name="corner_radius_top_left" Value="4" />
                     <!-- end of the box -->

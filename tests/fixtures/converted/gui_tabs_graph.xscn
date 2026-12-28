@@ -114,110 +114,110 @@
   </TabContainer>
   <GraphNode Name="GraphNode" x:UniqueId="791565664">
     <x:Prop Name="slot/0/draw_stylebox" Value="true" />
-    <x:Prop Name="slot/0/left_color" Value="Color(1, 0, 0, 1)" />
+    <x:Prop Name="slot/0/left_color" Value="#ff0000" />
     <x:Prop Name="slot/0/left_enabled" Value="true" />
     <x:Prop Name="slot/0/left_icon" Value="{GradientTexture2D1}" />
     <x:Prop Name="slot/0/left_type" Value="1" />
-    <x:Prop Name="slot/0/right_color" Value="Color(0, 0, 1, 1)" />
+    <x:Prop Name="slot/0/right_color" Value="#0000ff" />
     <x:Prop Name="slot/0/right_enabled" Value="true" />
     <x:Prop Name="slot/0/right_icon" Value="{GradientTexture2D1}" />
     <x:Prop Name="slot/0/right_type" Value="2" />
     <x:Prop Name="slot/1/draw_stylebox" Value="false" />
-    <x:Prop Name="slot/1/left_color" Value="Color(1, 0, 0, 1)" />
+    <x:Prop Name="slot/1/left_color" Value="#ff0000" />
     <x:Prop Name="slot/1/left_enabled" Value="true" />
     <x:Prop Name="slot/1/left_icon" Value="null" />
     <x:Prop Name="slot/1/left_type" Value="1" />
-    <x:Prop Name="slot/1/right_color" Value="Color(0, 0, 1, 1)" />
+    <x:Prop Name="slot/1/right_color" Value="#0000ff" />
     <x:Prop Name="slot/1/right_enabled" Value="true" />
     <x:Prop Name="slot/1/right_icon" Value="null" />
     <x:Prop Name="slot/1/right_type" Value="2" />
     <x:Prop Name="slot/10/draw_stylebox" Value="true" />
-    <x:Prop Name="slot/10/left_color" Value="Color(1, 0, 0, 1)" />
+    <x:Prop Name="slot/10/left_color" Value="#ff0000" />
     <x:Prop Name="slot/10/left_enabled" Value="true" />
     <x:Prop Name="slot/10/left_icon" Value="{GradientTexture2D1}" />
     <x:Prop Name="slot/10/left_type" Value="1" />
-    <x:Prop Name="slot/10/right_color" Value="Color(0, 0, 1, 1)" />
+    <x:Prop Name="slot/10/right_color" Value="#0000ff" />
     <x:Prop Name="slot/10/right_enabled" Value="true" />
     <x:Prop Name="slot/10/right_icon" Value="{GradientTexture2D1}" />
     <x:Prop Name="slot/10/right_type" Value="2" />
     <x:Prop Name="slot/11/draw_stylebox" Value="false" />
-    <x:Prop Name="slot/11/left_color" Value="Color(1, 0, 0, 1)" />
+    <x:Prop Name="slot/11/left_color" Value="#ff0000" />
     <x:Prop Name="slot/11/left_enabled" Value="true" />
     <x:Prop Name="slot/11/left_icon" Value="{GradientTexture2D1}" />
     <x:Prop Name="slot/11/left_type" Value="1" />
-    <x:Prop Name="slot/11/right_color" Value="Color(0, 0, 1, 1)" />
+    <x:Prop Name="slot/11/right_color" Value="#0000ff" />
     <x:Prop Name="slot/11/right_enabled" Value="true" />
     <x:Prop Name="slot/11/right_icon" Value="{GradientTexture2D1}" />
     <x:Prop Name="slot/11/right_type" Value="2" />
     <x:Prop Name="slot/2/draw_stylebox" Value="true" />
-    <x:Prop Name="slot/2/left_color" Value="Color(1, 0, 0, 1)" />
+    <x:Prop Name="slot/2/left_color" Value="#ff0000" />
     <x:Prop Name="slot/2/left_enabled" Value="true" />
     <x:Prop Name="slot/2/left_icon" Value="null" />
     <x:Prop Name="slot/2/left_type" Value="1" />
-    <x:Prop Name="slot/2/right_color" Value="Color(0, 0, 1, 1)" />
+    <x:Prop Name="slot/2/right_color" Value="#0000ff" />
     <x:Prop Name="slot/2/right_enabled" Value="true" />
     <x:Prop Name="slot/2/right_icon" Value="null" />
     <x:Prop Name="slot/2/right_type" Value="2" />
     <x:Prop Name="slot/3/draw_stylebox" Value="false" />
-    <x:Prop Name="slot/3/left_color" Value="Color(1, 0, 0, 1)" />
+    <x:Prop Name="slot/3/left_color" Value="#ff0000" />
     <x:Prop Name="slot/3/left_enabled" Value="true" />
     <x:Prop Name="slot/3/left_icon" Value="{GradientTexture2D1}" />
     <x:Prop Name="slot/3/left_type" Value="1" />
-    <x:Prop Name="slot/3/right_color" Value="Color(0, 0, 1, 1)" />
+    <x:Prop Name="slot/3/right_color" Value="#0000ff" />
     <x:Prop Name="slot/3/right_enabled" Value="true" />
     <x:Prop Name="slot/3/right_icon" Value="{GradientTexture2D1}" />
     <x:Prop Name="slot/3/right_type" Value="2" />
     <x:Prop Name="slot/4/draw_stylebox" Value="true" />
-    <x:Prop Name="slot/4/left_color" Value="Color(1, 0, 0, 1)" />
+    <x:Prop Name="slot/4/left_color" Value="#ff0000" />
     <x:Prop Name="slot/4/left_enabled" Value="true" />
     <x:Prop Name="slot/4/left_icon" Value="null" />
     <x:Prop Name="slot/4/left_type" Value="1" />
-    <x:Prop Name="slot/4/right_color" Value="Color(0, 0, 1, 1)" />
+    <x:Prop Name="slot/4/right_color" Value="#0000ff" />
     <x:Prop Name="slot/4/right_enabled" Value="true" />
     <x:Prop Name="slot/4/right_icon" Value="null" />
     <x:Prop Name="slot/4/right_type" Value="2" />
     <x:Prop Name="slot/5/draw_stylebox" Value="false" />
-    <x:Prop Name="slot/5/left_color" Value="Color(1, 0, 0, 1)" />
+    <x:Prop Name="slot/5/left_color" Value="#ff0000" />
     <x:Prop Name="slot/5/left_enabled" Value="true" />
     <x:Prop Name="slot/5/left_icon" Value="null" />
     <x:Prop Name="slot/5/left_type" Value="1" />
-    <x:Prop Name="slot/5/right_color" Value="Color(0, 0, 1, 1)" />
+    <x:Prop Name="slot/5/right_color" Value="#0000ff" />
     <x:Prop Name="slot/5/right_enabled" Value="true" />
     <x:Prop Name="slot/5/right_icon" Value="null" />
     <x:Prop Name="slot/5/right_type" Value="2" />
     <x:Prop Name="slot/6/draw_stylebox" Value="true" />
-    <x:Prop Name="slot/6/left_color" Value="Color(1, 0, 0, 1)" />
+    <x:Prop Name="slot/6/left_color" Value="#ff0000" />
     <x:Prop Name="slot/6/left_enabled" Value="true" />
     <x:Prop Name="slot/6/left_icon" Value="{GradientTexture2D1}" />
     <x:Prop Name="slot/6/left_type" Value="1" />
-    <x:Prop Name="slot/6/right_color" Value="Color(0, 0, 1, 1)" />
+    <x:Prop Name="slot/6/right_color" Value="#0000ff" />
     <x:Prop Name="slot/6/right_enabled" Value="true" />
     <x:Prop Name="slot/6/right_icon" Value="{GradientTexture2D1}" />
     <x:Prop Name="slot/6/right_type" Value="2" />
     <x:Prop Name="slot/7/draw_stylebox" Value="false" />
-    <x:Prop Name="slot/7/left_color" Value="Color(1, 0, 0, 1)" />
+    <x:Prop Name="slot/7/left_color" Value="#ff0000" />
     <x:Prop Name="slot/7/left_enabled" Value="true" />
     <x:Prop Name="slot/7/left_icon" Value="null" />
     <x:Prop Name="slot/7/left_type" Value="1" />
-    <x:Prop Name="slot/7/right_color" Value="Color(0, 0, 1, 1)" />
+    <x:Prop Name="slot/7/right_color" Value="#0000ff" />
     <x:Prop Name="slot/7/right_enabled" Value="true" />
     <x:Prop Name="slot/7/right_icon" Value="null" />
     <x:Prop Name="slot/7/right_type" Value="2" />
     <x:Prop Name="slot/8/draw_stylebox" Value="true" />
-    <x:Prop Name="slot/8/left_color" Value="Color(1, 0, 0, 1)" />
+    <x:Prop Name="slot/8/left_color" Value="#ff0000" />
     <x:Prop Name="slot/8/left_enabled" Value="true" />
     <x:Prop Name="slot/8/left_icon" Value="null" />
     <x:Prop Name="slot/8/left_type" Value="1" />
-    <x:Prop Name="slot/8/right_color" Value="Color(0, 0, 1, 1)" />
+    <x:Prop Name="slot/8/right_color" Value="#0000ff" />
     <x:Prop Name="slot/8/right_enabled" Value="true" />
     <x:Prop Name="slot/8/right_icon" Value="null" />
     <x:Prop Name="slot/8/right_type" Value="2" />
     <x:Prop Name="slot/9/draw_stylebox" Value="false" />
-    <x:Prop Name="slot/9/left_color" Value="Color(1, 0, 0, 1)" />
+    <x:Prop Name="slot/9/left_color" Value="#ff0000" />
     <x:Prop Name="slot/9/left_enabled" Value="true" />
     <x:Prop Name="slot/9/left_icon" Value="{GradientTexture2D1}" />
     <x:Prop Name="slot/9/left_type" Value="1" />
-    <x:Prop Name="slot/9/right_color" Value="Color(0, 0, 1, 1)" />
+    <x:Prop Name="slot/9/right_color" Value="#0000ff" />
     <x:Prop Name="slot/9/right_enabled" Value="true" />
     <x:Prop Name="slot/9/right_icon" Value="{GradientTexture2D1}" />
     <x:Prop Name="slot/9/right_type" Value="2" />

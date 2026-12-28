@@ -54,7 +54,15 @@ The format is XML in the XAML style: an element per node, its type as the tag, i
 
 ## Attribute values are typed by the metadata
 
-A property whose type the metadata knows is written in compact XAML text: vectors as their components (`CustomMinimumSize="640, 0"`), `Color` as four floats (`Modulate="1, 1, 1, 0.5"`, never hex, which cannot hold Godot's float32 channels), strings and `StringName`s unquoted (`ThemeTypeVariation="TitleLabel"`), `NodePath`s as the bare path, and files as `res://` paths.
+A property whose type the metadata knows is written in compact XAML text: vectors as their components (`CustomMinimumSize="640, 0"`), `Color` as hex where hex is exact and four floats elsewhere (`Modulate="#ff8000"`, `Modulate="1, 1, 1, 0.5"`), strings and `StringName`s unquoted (`ThemeTypeVariation="TitleLabel"`), `NodePath`s as the bare path, and files as `res://` paths.
+
+A color is written `#rrggbb`, or `#rrggbbaa` when it is not opaque, in lower case, only when all four channels read back to the very same floats; every other color stays four floats. The owner's ruling: hex covers every color in scenes and resources, attributes and value text alike, with the opacity as the last two digits and no form that puts the opacity beside the hex.
+
+Hex is written only where it is exact because a save must not change a value: Godot holds a channel as a float32, and hex holds only the steps from 0 to 255. Rejected: a save that rounds a near color to the nearest step, which would change a color nobody edited.
+
+`.tscn` and `.tres` text never holds hex, and `PackedColorArray` stays flat floats. A value of a `Color` or untyped property that starts with `#` is read by godot-xaml itself (`XscnValueText`), as 3, 4, 6 or 8 hex digits in either case, and anything else there is an error.
+
+Godot's tokenizer is not enough for it: it gives the end of the text for a hex color no character follows (`VariantParser::get_token` in `core/variant/variant_parser.cpp`) and black for one of a wrong length (`Color::html` in `core/math/color.cpp`). godot-xaml 0.7.0 and older cannot read hex in an attribute or an `x:Prop`.
 
 Every other value is written as Godot's own value text, exactly as a `.tscn` holds it: transforms, bases, quaternions, arrays, dictionaries, packed arrays, and every property of a script (`[Export]`), whose type the core cannot know (`Target='NodePath("../..")'`).
 
@@ -116,7 +124,7 @@ A Godot property whose name holds a `/` (`theme_override_constants/separation`, 
 
 A value that needs an element, such as an inline resource, uses the same name as a property element (`<VBoxContainer.ThemeOverrideStyles.panel>`). A key that is not a legal XML name falls back to `<x:Prop Name="…" Value="…" />` with the Godot name verbatim; so does an empty key (`libraries/`, an AnimationPlayer's default library), since `<AnimationPlayer.Libraries.>` names no property.
 
-The value follows the typed-values rule. Each theme-override family has one fixed type (`Control::_get` in `scene/gui/control.cpp`: colors are `Color`, constants and font sizes `int`, fonts `Font`, icons `Texture2D`, styles `StyleBox`, and from 4.8 sounds `AudioStream`), so the metadata file records each family's type and the core writes them in compact text (`ThemeOverrideColors.font_color="1, 0.8, 0, 1"`).
+The value follows the typed-values rule. Each theme-override family has one fixed type (`Control::_get` in `scene/gui/control.cpp`: colors are `Color`, constants and font sizes `int`, fonts `Font`, icons `Texture2D`, styles `StyleBox`, and from 4.8 sounds `AudioStream`), so the metadata file records each family's type and the core writes them in compact text (`ThemeOverrideColors.font_color="#ffcc00"`).
 
 `metadata/…` and `shader_parameter/…` values have no fixed type, so they are written as Godot value text.
 

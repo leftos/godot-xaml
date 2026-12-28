@@ -20,6 +20,12 @@ public sealed record ValueWriteOptions(bool Compat)
     /// which var_to_str also keeps.
     /// </summary>
     public bool MultilineObjects { get; init; }
+
+    /// <summary>
+    /// Writes a color hex holds exactly as <c>#rrggbb</c> or <c>#rrggbbaa</c>: the .xscn and .xres value text. Godot's own text
+    /// files never have it on, and Godot reads it only where another character follows (variant_parser.cpp:242-262).
+    /// </summary>
+    public bool HexColors { get; init; }
 }
 
 /// <summary>Writes values as Godot's text, a port of VariantWriter::write (core/variant/variant_parser.cpp:2012-2563).</summary>
@@ -102,6 +108,12 @@ public static class GodotValueWriter
     // variant_parser.cpp:2039-2147: components with rtos_fix and no ".0", ", " between them.
     private static void WriteReal(GodotReal value, ValueWriteOptions options, StringBuilder text)
     {
+        if (options.HexColors && GodotColorHex.Write(value) is { } hex)
+        {
+            text.Append(hex);
+            return;
+        }
+
         text.Append(GodotValueTables.Real(value.Kind).Name).Append('(');
         AppendItems(text, value.Components.Select(component => GodotFloatFormat.Format(component, options.Compat)), ", ");
         text.Append(')');

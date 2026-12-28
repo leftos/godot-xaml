@@ -33,6 +33,10 @@ It skips what `convert --project` skips, including the project's top-level `addo
 
 A save, a conversion and `godot-xaml format` write a `Theme`'s items in [`x:ThemeType`](../format/README.md#theme-types-xthemetype) elements. godot-xaml 0.7.0 and older cannot read such a file, so update the `GodotXaml.Core` package, the addon, the command-line tool and the language server together, before anyone saves a theme. A file with its items in `x:Prop` elements still reads.
 
+## Colors written as hex
+
+A save, a conversion and `godot-xaml format` write a color as [`#rrggbb` or `#rrggbbaa`](../format/values.md#colors) where hex holds it exactly. godot-xaml 0.7.0 and older cannot read hex in an attribute or an `x:Prop`, so update all your godot-xaml tools together, before anyone saves a file. A color written as four floats still reads.
+
 ## What the diagnostics mean
 
 - **`GXT0006`**: a file's marker names neither the `--from` you passed nor the `--to` version. Fix `--from`, or leave it out.

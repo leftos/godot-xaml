@@ -2270,8 +2270,8 @@ public partial class Checks : Node
             null,
             (text, _) =>
                 Failures(
-                    OwnBoxFailure(text, "0, 0, 1, 1"),
-                    text.Contains("<StyleBoxFlat x:Key=\"StyleBoxFlat2\" BgColor=\"1, 0, 0, 1\" />", StringComparison.Ordinal)
+                    OwnBoxFailure(text, "#0000ff"),
+                    text.Contains("<StyleBoxFlat x:Key=\"StyleBoxFlat2\" BgColor=\"#ff0000\" />", StringComparison.Ordinal)
                         ? ""
                         : "A's red box is not StyleBoxFlat2"
                 )
@@ -2279,7 +2279,7 @@ public partial class Checks : Node
 
     // As C54 with B's own box edited before the save, so its value no longer matches its entry and only the id pairs it.
     private static string ForeignSubResourceDoesNotTakeAnEditedKey() =>
-        ForeignBoxFailure("foreign-edited", ["F1", "F2"], new Color(0, 1, 0), (text, _) => OwnBoxFailure(text, "0, 1, 0, 1"));
+        ForeignBoxFailure("foreign-edited", ["F1", "F2"], new Color(0, 1, 0), (text, _) => OwnBoxFailure(text, "#00ff00"));
 
     // C264: a load asks whether each recorded sub-resource is alive without fetching its C# wrapper: a fetch by id holds
     // no reference, so the finalizer thread can free the object inside it and Godot dies.
@@ -2365,7 +2365,7 @@ public partial class Checks : Node
             null,
             (text, warnings) =>
                 Failures(
-                    OwnBoxFailure(text, "0, 0, 1, 1"),
+                    OwnBoxFailure(text, "#0000ff"),
                     warnings.FirstOrDefault(w => w.Contains(ConversionCodes.CommentDropped, StringComparison.Ordinal)) is { } dropped
                         ? $"the save warned: {dropped}"
                         : ""
@@ -2415,7 +2415,7 @@ public partial class Checks : Node
             GC.KeepAlive(scene);
             return failure.Length > 0
                 ? failure
-                : OwnBoxFailure(File.ReadAllText(ProjectSettings.GlobalizePath(path)).ReplaceLineEndings("\n"), "0, 1, 0, 1");
+                : OwnBoxFailure(File.ReadAllText(ProjectSettings.GlobalizePath(path)).ReplaceLineEndings("\n"), "#00ff00");
         }
         finally
         {
@@ -2478,10 +2478,10 @@ public partial class Checks : Node
     // A's edited box keeps its key with its comment directly above it, and its two panels use it.
     private static string ARedBoxFailure(string text, string takenOver)
     {
-        string entry = $"{ARedBoxComment}\n    <StyleBoxFlat x:Key=\"StyleBoxFlat1\" BgColor=\"1, 1, 0, 1\" />";
+        string entry = $"{ARedBoxComment}\n    <StyleBoxFlat x:Key=\"StyleBoxFlat1\" BgColor=\"#ffff00\" />";
         int uses = Occurrences(text, OwnKeyUse);
         string verdict = Failures(
-            text.Contains(entry, StringComparison.Ordinal) ? "" : "the text has no StyleBoxFlat1 of 1, 1, 0, 1 under A's comment",
+            text.Contains(entry, StringComparison.Ordinal) ? "" : "the text has no StyleBoxFlat1 of #ffff00 under A's comment",
             uses == 2 ? "" : $"{OwnKeyUse} appears {uses} times, not twice"
         );
         return verdict.Length == 0 ? "" : $"{verdict} (A's box was at \"{takenOver}\" before A's save):\n{text}";

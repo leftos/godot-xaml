@@ -30,6 +30,10 @@ public static class XscnValueText
 {
     private const string NullText = "{x:Null}";
     private const string ResourcePrefix = "res://";
+    private const string ExpectedColor = "Expected 4 numbers separated by commas, or a hex color such as #ff8000 or #ff800080.";
+
+    /// <summary>The options of Godot value text in an .xscn or .xres file.</summary>
+    internal static readonly ValueWriteOptions WriteOptions = ValueWriteOptions.Default with { HexColors = true };
 
     // variant_parser.cpp:150-160, the names Godot's float text uses for values that are not finite.
     private static readonly FrozenDictionary<string, double> NonFinite = new Dictionary<string, double>(StringComparer.Ordinal)
@@ -52,7 +56,7 @@ public static class XscnValueText
         ["Vector2"] = Reals(GodotRealKind.Vector2),
         ["Vector3"] = Reals(GodotRealKind.Vector3),
         ["Vector4"] = Reals(GodotRealKind.Vector4),
-        ["Color"] = Reals(GodotRealKind.Color),
+        ["Color"] = new(ReadColor, WriteColor),
         ["Vector2i"] = Ints(GodotIntKind.Vector2I),
         ["Vector3i"] = Ints(GodotIntKind.Vector3I),
         ["Vector4i"] = Ints(GodotIntKind.Vector4I),
@@ -148,12 +152,19 @@ public static class XscnValueText
         };
 
     // Untyped Godot value text, where a file alone, Resource("res://…"), is a file, and {Key} is a key reference: braces
-    // around one name with no colon, which no Godot dictionary is.
+    // around one name with no colon, which no Godot dictionary is. Text that starts with '#' is read here, since
+    // Godot's tokenizer gives the end of the text for a hex color no character follows (variant_parser.cpp:242-262) and black
+    // for one of a wrong length.
     private static XscnValue ReadUntyped(string text)
     {
         if (IsKeyRef(text))
         {
             return new XscnKeyRef(text[1..^1]);
+        }
+
+        if (ReadHex(text) is { } color)
+        {
+            return color;
         }
 
         XscnValue value = ReadGodotText(text);
@@ -164,7 +175,7 @@ public static class XscnValueText
 
     private static Codec? CodecOf(XscnValueType type) => type.VariantType is null ? null : Codecs.GetValueOrDefault(type.VariantType);
 
-    private static string GodotText(GodotValue value) => GodotValueWriter.Write(value, ValueWriteOptions.Default);
+    private static string GodotText(GodotValue value) => GodotValueWriter.Write(value, WriteOptions);
 
     private static bool IsObject(XscnValueType type) => type.VariantType == "Object";
 
@@ -225,6 +236,32 @@ public static class XscnValueText
 
     private static Codec Reals(GodotRealKind kind) =>
         new((text, _) => ReadReals(text, kind), (value, _) => value is GodotReal real && real.Kind == kind ? JoinReals(real) : null);
+
+    private static XscnValue ReadColor(string text, XscnValueType type)
+    {
+        if (ReadHex(text) is { } color)
+        {
+            return color;
+        }
+
+        return ReadReals(text, GodotRealKind.Color) is XscnScalar scalar ? scalar : Invalid(text, ExpectedColor);
+    }
+
+    private static string? WriteColor(GodotValue value, XscnValueType type) =>
+        value is GodotReal { Kind: GodotRealKind.Color } real ? GodotColorHex.Write(real) ?? JoinReals(real) : null;
+
+    // Text that starts with '#', whitespace around it allowed as it is around a number: its color, or invalid when the rest
+    // is not a hex color's digits; null for any other text.
+    private static XscnValue? ReadHex(string text)
+    {
+        string trimmed = text.Trim();
+        if (!trimmed.StartsWith('#'))
+        {
+            return null;
+        }
+
+        return GodotColorHex.Read(trimmed[1..]) is { } color ? new XscnScalar(color) : Invalid(text, ExpectedColor);
+    }
 
     private static Codec Ints(GodotIntKind kind) =>
         new((text, _) => ReadInts(text, kind), (value, _) => value is GodotInts ints && ints.Kind == kind ? JoinInts(ints) : null);

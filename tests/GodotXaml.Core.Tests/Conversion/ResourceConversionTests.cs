@@ -550,7 +550,7 @@ public sealed partial class ResourceConversionTests
             <Theme xmlns:x="https://github.com/leftos/godot-xaml/format/1" x:Godot="4.7">
               <x:ThemeType Name="Button">
                 <x:ThemeType.Styles.normal>
-                  <StyleBoxFlat BgColor="1, 0, 0, 1" />
+                  <StyleBoxFlat BgColor="#ff0000" />
                 </x:ThemeType.Styles.normal>
               </x:ThemeType>
             </Theme>

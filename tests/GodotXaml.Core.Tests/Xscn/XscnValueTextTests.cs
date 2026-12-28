@@ -44,6 +44,89 @@ public sealed class XscnValueTextTests
         Assert.Contains("4", invalid.Message, StringComparison.Ordinal);
     }
 
+    public static TheoryData<float[], string> HexColors =>
+        new()
+        {
+            { [0.2f, 0.4f, 0.6f, 1f], "#336699" },
+            { [0f, 0f, 0f, 1f], "#000000" },
+            { [1f, 128 / 255f, 0f, 128 / 255f], "#ff800080" },
+            { [14 / 255f, 21 / 255f, 28 / 255f, 235 / 255f], "#0e151ceb" },
+        };
+
+    [Theory]
+    [MemberData(nameof(HexColors))]
+    public void AColorHexHoldsExactlyIsWrittenAsHex(float[] components, string expected)
+    {
+        XscnValueType type = TypeOf("Label", "Modulate");
+        var color = new XscnScalar(new GodotReal(GodotRealKind.Color, [.. components]));
+
+        Assert.Equal(expected, Text(color, type));
+        Assert.Equal(color, XscnValueText.Read(expected, type));
+        Assert.Equal(color, XscnValueText.Read(expected, XscnValueType.Unknown));
+    }
+
+    [Theory]
+    [InlineData(0.5f, 0f, 0f, 1f, "0.5, 0, 0, 1")]
+    [InlineData(0f, 0.352941f, 0f, 1f, "0, 0.352941, 0, 1")]
+    [InlineData(0f, 0f, 0f, 0.92f, "0, 0, 0, 0.92")]
+    [InlineData(-0.1f, 0f, 0f, 1f, "-0.1, 0, 0, 1")]
+    [InlineData(0f, 0f, 1.5f, 1f, "0, 0, 1.5, 1")]
+    [InlineData(float.NaN, 0f, 0f, 1f, "nan, 0, 0, 1")]
+    [InlineData(0f, float.PositiveInfinity, 0f, 1f, "0, inf, 0, 1")]
+    public void AColorHexWouldMoveStaysFourNumbers(float r, float g, float b, float a, string expected)
+    {
+        XscnValueType type = TypeOf("Label", "Modulate");
+        var color = new XscnScalar(new GodotReal(GodotRealKind.Color, [r, g, b, a]));
+
+        Assert.Equal(expected, Text(color, type));
+        Assert.Equal($"Color({expected})", Text(color, XscnValueType.Unknown));
+        Assert.Equal(color, XscnValueText.Read(expected, type));
+    }
+
+    [Theory]
+    [InlineData("#F80", 1f, 8 / 15f, 0f, 1f)]
+    [InlineData("#f808", 1f, 8 / 15f, 0f, 8 / 15f)]
+    [InlineData("#ff80", 1f, 1f, 8 / 15f, 0f)]
+    [InlineData("#FF8000", 1f, 128 / 255f, 0f, 1f)]
+    [InlineData("#ff800080", 1f, 128 / 255f, 0f, 128 / 255f)]
+    [InlineData(" #ff8000 ", 1f, 128 / 255f, 0f, 1f)]
+    public void AHexColorReadsTypedAndUntyped(string text, float r, float g, float b, float a)
+    {
+        var color = new XscnScalar(new GodotReal(GodotRealKind.Color, [r, g, b, a]));
+
+        Assert.Equal(color, XscnValueText.Read(text, TypeOf("Label", "Modulate")));
+        Assert.Equal(color, XscnValueText.Read(text, XscnValueType.Unknown));
+    }
+
+    [Theory]
+    [InlineData("#")]
+    [InlineData("#ff")]
+    [InlineData("#ff800")]
+    [InlineData("#ff80000")]
+    [InlineData("#ff80000000")]
+    [InlineData("#gg0000")]
+    public void ABadHexColorIsInvalidTypedAndUntyped(string text)
+    {
+        XscnInvalid typed = Assert.IsType<XscnInvalid>(XscnValueText.Read(text, TypeOf("Label", "Modulate")));
+
+        Assert.Equal(text, typed.Text);
+        Assert.Equal("Expected 4 numbers separated by commas, or a hex color such as #ff8000 or #ff800080.", typed.Message);
+        Assert.IsType<XscnInvalid>(XscnValueText.Read(text, XscnValueType.Unknown));
+    }
+
+    // Godot's tokenizer reads a code of a wrong length as black once another character follows it (color.cpp:331-370).
+    [Theory]
+    [InlineData("#ff800 ")]
+    [InlineData(" #gg0000 ")]
+    [InlineData("#ff8000 junk")]
+    public void UntypedTextThatStartsAsAHexColorIsAColorOrInvalid(string text)
+    {
+        XscnInvalid invalid = Assert.IsType<XscnInvalid>(XscnValueText.Read(text, XscnValueType.Unknown));
+
+        Assert.Equal(text, invalid.Text);
+        Assert.Equal("Expected 4 numbers separated by commas, or a hex color such as #ff8000 or #ff800080.", invalid.Message);
+    }
+
     [Fact]
     public void AFloatKeepsItsDigitsAndHasNoTrailingZero()
     {
@@ -85,6 +168,7 @@ public sealed class XscnValueTextTests
     [InlineData("[b]Bold[/b]")]
     [InlineData("{0} items")]
     [InlineData("\"quoted\"")]
+    [InlineData("#ff8000")]
     public void AStringIsLiteralWhateverItsFirstCharacter(string text)
     {
         XscnValueType type = TypeOf("Label", "Text");

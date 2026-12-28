@@ -24,7 +24,7 @@ The writer uses compact text only when reading it back gives the same value; oth
 | `NodePath` | The bare path | `RemotePath="../Target"` |
 | `Vector2`, `Vector3`, `Vector4` | The components joined with `, `, as floats | `Position="32, 16"` |
 | `Vector2i`, `Vector3i`, `Vector4i` | The components joined with `, `, as integers | `Size="640, 480"` |
-| `Color` | Exactly four floats, red, green, blue and alpha, joined with `, `. Never hex, which cannot hold Godot's float channels. | `Modulate="1, 1, 1, 0.5"` |
+| `Color` | `#rrggbb` or `#rrggbbaa` where hex holds the color exactly, else four floats ([below](#colors)) | `Modulate="#ff8000"`, `Modulate="1, 1, 1, 0.5"` |
 | A resource | A `res://` path, a `{Key}` from `x:Resources`, or `{x:Null}` | `Texture="res://art/hero.png"`, `Theme="{Ui}"` |
 
 ```xml xscn
@@ -68,6 +68,16 @@ Floats are written as Godot's text saver writes them, through a port of its gris
 - **Negative zero** is written `0`.
 - **Non-finite values** are `inf`, `inf_neg` and `nan`. The reader also accepts `-inf`.
 
+### Colors
+
+- **Hex** is written when each of the four channels is exactly one of the steps from 0 to 255: `#rrggbb` for an opaque color, else `#rrggbbaa` with the opacity as the last two digits, in lower case.
+- **Four floats**, red, green, blue and alpha joined with `, `, are written for every other color, such as one with a channel of `0.5` or outside 0 to 1. No save rounds a color to fit hex, and no form puts the opacity beside the hex.
+- **Reading** takes four floats, or `#rgb`, `#rgba`, `#rrggbb` and `#rrggbbaa` in either case. Any other value of a `Color` or untyped property that starts with `#` is `GX0105`.
+
+A color in [Godot value text](#godot-value-text) is written by the same rule, so arrays, dictionaries, `Object(…)`, `Binds` and `x:Prop` hold hex too. `PackedColorArray` does not, and a `.tscn` or `.tres` never does.
+
+godot-xaml 0.7.0 and older cannot read hex in an attribute or an `x:Prop`, so a project updates all its godot-xaml tools together.
+
 ### Integers with an enum hint but no enum
 
 A few integer properties carry an enum-style hint with no C# enum behind it, among them `layout_mode`, `anchors_preset` and `ProgressBar.fill_mode`. They are written by the hint's display name in PascalCase (`LayoutMode="Container"`, `AnchorsPreset="FullRect"`), and the integer is read too.
@@ -102,7 +112,7 @@ Every other type is written exactly as Godot writes it in a `.tscn`:
 | `PackedFloat32Array`, `PackedFloat64Array` | `PackedFloat32Array(0.5, 1)` |
 | `PackedStringArray` | `PackedStringArray("a", "b")` |
 | `PackedVector2Array`, `PackedVector3Array`, `PackedVector4Array` | `PackedVector2Array(0, 0, 0.1, -1, 1, 1)`, flat components |
-| `PackedColorArray` | `PackedColorArray(1, 0, 0, 1, 0, 0, 1, 1)`, flat components |
+| `PackedColorArray` | `PackedColorArray(1, 0, 0, 1, 0, 0, 1, 1)`, flat components, never hex |
 | `RID` | `RID(12345)`, or `RID()` |
 | `Signal`, `Callable` | `Signal()` and `Callable()`, the only forms a saved file holds |
 | `Object` | `Object(Resource,"resource_name":"",…)`; the conversion does not enter it, so a `Resource("…")` inside is neither localized nor turned into an ext_resource |
@@ -111,11 +121,11 @@ Every other type is written exactly as Godot writes it in a `.tscn`:
 | `StringName` (in value text) | `&"name"` |
 | `NodePath` (in value text) | `NodePath("../Target")` |
 | `Vector2` and the other vectors (in value text) | `Vector2(10, 20)` |
-| `Color` (in value text) | `Color(1, 0.5, 0.25, 1)` |
+| `Color` (in value text) | `#ff8000` or `#ff800080` where hex is exact, else `Color(1, 0.5, 0.25, 1)` ([above](#colors)) |
 | A file (in value text) | `Resource("res://art/hero.png")`, or `Resource("uid://…", "res://art/hero.png")` |
 | An `x:Resources` entry (in value text) | `SubResource("Key")` |
 
-The reader also takes Godot's older names (`Quat`, `Rect3`, `Matrix32`, `Transform`, the `Pool…Array`s), and colours as `#rrggbb` or `#rrggbbaa` in value text. The writer always writes the current names.
+The reader also takes Godot's older names (`Quat`, `Rect3`, `Matrix32`, `Transform`, the `Pool…Array`s), and colours as [hex](#colors) in value text; inside a container, as in Godot, a hex code of another length is black. The writer always writes the current names.
 
 `ExtResource("…")` is never used: an `.xscn` has no `[ext_resource]` sections, so it is refused (`GX0105`). A file is `Resource("res://…")`.
 

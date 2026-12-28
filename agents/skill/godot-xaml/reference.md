@@ -25,9 +25,9 @@ A `Theme` holds its items in one `x:ThemeType` per type: `Name`, `Base`, then it
 
 ```xml xres
 <Theme xmlns:x="https://github.com/leftos/godot-xaml/format/1">
-  <x:ThemeType Name="Card" Base="Button" Colors.font_color="1, 1, 1, 1" Constants.h_separation="4">
+  <x:ThemeType Name="Card" Base="Button" Colors.font_color="#ffffff" Constants.h_separation="4">
     <x:ThemeType.Styles.normal>
-      <StyleBoxFlat BgColor="0, 0, 0, 1" />
+      <StyleBoxFlat BgColor="#000000" />
     </x:ThemeType.Styles.normal>
   </x:ThemeType>
 </Theme>
@@ -49,12 +49,14 @@ An item the element cannot say (a value of another type, a name with a dot, a co
 | String, StringName | The text, unquoted | `Text="[b]{0}[/b]"` |
 | NodePath | The bare path | `RemotePath="../Hero"` |
 | Vector2/3/4, Vector2i/3i/4i | Components joined with `, ` | `Position="32, 16"` |
-| Color | Four floats | `Modulate="1, 0.5, 0, 1"` |
+| Color | `#rrggbb` or `#rrggbbaa` (opacity last) where exact, else four floats; a save writes hex by that rule, in value text too | `Modulate="#ff8000"`, `Modulate="1, 0.5, 0, 1"` |
 | Resource | `res://…`, `{Key}`, `{x:Null}` | `Texture="res://art/hero.png"` |
 | Everything else | Godot value text | `Transform="Transform2D(1, 0, 0, 1, 10, 20)"`, `Points="PackedVector2Array(0, 0, 32, 0)"` |
 | Script properties, `metadata/…`, `shader_parameter/…` | Godot value text, strings quoted | `title='"Main menu"'`, `Metadata.tab='0'` |
 
-A Godot property with a `/` in its name is a dotted attribute: `ThemeOverrideColors.font_color="1, 1, 1, 1"`, `Metadata.tab_index="0"`.
+A Godot property with a `/` in its name is a dotted attribute: `ThemeOverrideColors.font_color="#ffffff"`, `Metadata.tab_index="0"`.
+
+Hex is read as `#rgb`, `#rgba`, `#rrggbb` or `#rrggbbaa` in either case. A save never rounds a color to fit it, `PackedColorArray` stays floats, and a `.tscn` never holds it. godot-xaml 0.7.0 and older cannot read hex in an attribute or an `x:Prop`: with a project pinned there, write four floats.
 
 A line break inside a value is `&#10;`.
 
