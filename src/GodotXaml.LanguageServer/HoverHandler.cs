@@ -17,7 +17,7 @@ namespace GodotXaml.LanguageServer;
 /// class, a name the metadata lacks) has no hover. The class reference of each Godot minor version is read on the first
 /// hover that needs it, and kept.
 /// </summary>
-internal sealed partial class HoverHandler(DocumentStore store, ProjectCache projects, ParseCache cache, DocsLoader loadDocs)
+internal sealed class HoverHandler(DocumentStore store, ProjectCache projects, ParseCache cache, DocsLoader loadDocs)
 {
     private const string FormatLine = "godot-xaml format attribute: https://github.com/leftos/godot-xaml/blob/main/docs/format/README.md";
 
@@ -140,10 +140,6 @@ internal sealed partial class HoverHandler(DocumentStore store, ProjectCache pro
 
     // The class reference of a Godot minor version, read once; null when the server carries none.
     private ClassDocs? DocsFor(string version) => docsByVersion.GetOrAdd(version, v => new Lazy<ClassDocs?>(() => loadDocs(v))).Value;
-
-    // An attribute value that refers to an x:Resources entry: a key in braces, with no whitespace, brace, colon, comma or quote.
-    [GeneratedRegex("""^\s*\{([^\s{}:,"]+)\}\s*$""", RegexOptions.CultureInvariant)]
-    private static partial Regex KeyReference();
 
     // A fenced signature and the paragraphs after it, and the span it describes.
     private sealed record Found(string Signature, IReadOnlyList<string?> Paragraphs, TextSpan Span)
@@ -306,7 +302,7 @@ internal sealed partial class HoverHandler(DocumentStore store, ProjectCache pro
         {
             string raw = text.Substring(context.Replace.Start, context.Replace.Length);
             string value = XmlText.DecodeAttribute(raw);
-            Match key = KeyReference().Match(value);
+            Match key = NameRules.KeyReference().Match(value);
             if (key.Success)
             {
                 return Braced(context, key.Groups[1].Value);

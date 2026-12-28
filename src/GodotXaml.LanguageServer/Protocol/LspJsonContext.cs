@@ -17,6 +17,8 @@ namespace GodotXaml.LanguageServer.Protocol;
 [JsonSerializable(typeof(TextEdit[]))]
 [JsonSerializable(typeof(HoverParams))]
 [JsonSerializable(typeof(Hover))]
+[JsonSerializable(typeof(DefinitionParams))]
+[JsonSerializable(typeof(Location))]
 [JsonSerializable(typeof(CompletionParams))]
 [JsonSerializable(typeof(CompletionContext))]
 [JsonSerializable(typeof(CompletionList))]

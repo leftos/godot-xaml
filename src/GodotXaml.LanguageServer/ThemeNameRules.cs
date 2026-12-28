@@ -14,11 +14,15 @@ namespace GodotXaml.LanguageServer;
 internal sealed record ThemeNameItem(string Name, string Value, string? Reference);
 
 /// <summary>A value that may name a theme item, with the items it may name.</summary>
-/// <param name="IsColor">Whether the items are colors, else whole numbers.</param>
+/// <param name="Kind">The kind of item the value looks in.</param>
+/// <param name="Theme">The span of the Theme the value looks in.</param>
 /// <param name="Items">The Theme's items of the slot's kind, by name.</param>
 /// <param name="Own">The name of the item the value sets, or null for a value that sets none.</param>
-internal sealed record ThemeNameSlot(bool IsColor, IReadOnlyDictionary<string, ThemeNameItem> Items, string? Own)
+internal sealed record ThemeNameSlot(XscnThemeItemKind Kind, TextSpan Theme, IReadOnlyDictionary<string, ThemeNameItem> Items, string? Own)
 {
+    /// <summary>Whether the items are colors, else whole numbers.</summary>
+    public bool IsColor => Kind.Type.VariantType == "Color";
+
     /// <summary>Whether an item is the one the value sets, or leads to it by its own chain of names.</summary>
     /// <param name="item">The item.</param>
     public bool MakesRing(ThemeNameItem item)
@@ -40,7 +44,7 @@ internal sealed record ThemeNameSlot(bool IsColor, IReadOnlyDictionary<string, T
 }
 
 /// <summary>
-/// The rules of a theme item's name (<c>{Palette.blood}</c>) that completion and hover share, the reader's own: which
+/// The rules of a theme item's name (<c>{Palette.blood}</c>) that completion, hover and definition share, the reader's own: which
 /// values may be names, which Theme they look in and which kind of item.
 /// </summary>
 internal static class ThemeNameRules
@@ -61,7 +65,7 @@ internal static class ThemeNameRules
         }
 
         return SlotOf(metadata, text, document.FormatPrefix, context) is { } slot
-            ? new ThemeNameSlot(slot.Kind.Type.VariantType == "Color", ItemsOf(theme, slot.Kind), slot.Own)
+            ? new ThemeNameSlot(slot.Kind, theme.Span, ItemsOf(theme, slot.Kind), slot.Own)
             : null;
     }
 

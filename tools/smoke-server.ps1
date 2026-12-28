@@ -7,13 +7,15 @@ Launches a language server executable and drives one session over stdio, failing
 .DESCRIPTION
 Starts the executable with stdin, stdout and stderr redirected and speaks LSP's Content-Length framing to it:
 initialize (serverInfo.name is godot-xaml, the version is not unknown, and the capabilities hold hoverProvider,
-completionProvider, documentFormattingProvider, documentHighlightProvider, documentOnTypeFormattingProvider and
-foldingRangeProvider), initialized (the server's "started" log must follow), a
+completionProvider, definitionProvider, documentFormattingProvider, documentHighlightProvider,
+documentOnTypeFormattingProvider and foldingRangeProvider), initialized (the server's "started" log must follow), a
 $/cancelRequest for an id the server never saw (its id is read as StreamJsonRpc's RequestId, which must not fail),
 textDocument/didOpen of a scene with a Label
 without a Name (a publishDiagnostics with a GX code proves the embedded metadata loaded; its keys must be camelCase:
 uri, diagnostics, range, severity, code), a hover on the Label tag (a description beyond the signature proves the
-embedded class reference loaded), a completion inside the tag (it must return items), shutdown and exit.
+embedded class reference loaded), a completion inside the tag (it must return items), textDocument/didOpen of a Theme and
+a definition on a theme item's name in it (the answer must be that document, at the attribute that sets the item), shutdown
+and exit.
 
 The process must exit with code 0 within the timeout, stderr must hold no exception text and no transport warning or error
 (a godot-xaml.jsonrpc Warning or Error line), and stdout must hold nothing but framed messages. Every read waits at
@@ -41,6 +43,14 @@ $exePath = (Resolve-Path -LiteralPath $Exe).Path
 $uri = 'untitled:Smoke.xscn'
 # A Label without a Name: GX0104 on the second line.
 $scene = "<Control Name=`"Root`">`n  <Label />`n</Control>"
+$themeUri = 'untitled:Smoke.xres'
+# Line 2, character 50 is inside {Palette.blood}; the item it names stands on line 1.
+$theme = @(
+    '<Theme xmlns:x="https://github.com/leftos/godot-xaml/format/1">'
+    '  <x:ThemeType Name="Palette" Colors.blood="#880000" />'
+    '  <x:ThemeType Name="Card" Colors.font_color="{Palette.blood}" />'
+    '</Theme>'
+) -join "`n"
 
 $info = [System.Diagnostics.ProcessStartInfo]::new($exePath)
 $info.UseShellExecute = $false
@@ -172,7 +182,7 @@ try {
         Fail "serverInfo.version is '$version'"
     }
     $capabilities = $init.GetProperty('capabilities')
-    $expected = 'hoverProvider', 'completionProvider', 'documentFormattingProvider', 'documentHighlightProvider',
+    $expected = 'hoverProvider', 'completionProvider', 'definitionProvider', 'documentFormattingProvider', 'documentHighlightProvider',
         'documentOnTypeFormattingProvider', 'foldingRangeProvider'
     foreach ($capability in $expected) {
         if (-not (Has $capabilities $capability)) {
@@ -252,8 +262,33 @@ try {
     }
     Write-Host "completion: $items items"
 
-    Send @{ jsonrpc = '2.0'; id = 4; method = 'shutdown' }
-    $shutdown = Wait-Response 4 'shutdown'
+    Send @{
+        jsonrpc = '2.0'
+        method = 'textDocument/didOpen'
+        params = @{ textDocument = @{ uri = $themeUri; languageId = 'xres'; version = 1; text = $theme } }
+    }
+    Send @{
+        jsonrpc = '2.0'; id = 4; method = 'textDocument/definition'
+        params = @{ textDocument = @{ uri = $themeUri }; position = @{ line = 2; character = 50 } }
+    }
+    $definition = Wait-Response 4 'definition'
+    if ($definition.ValueKind -ne 'Object' -or -not (Has $definition 'uri') -or -not (Has $definition 'range')) {
+        Fail "the definition of {Palette.blood} is empty: $($definition.GetRawText())"
+    }
+    if ($definition.GetProperty('uri').GetString() -ne $themeUri) {
+        Fail "the definition is in '$($definition.GetProperty('uri').GetString())', not '$themeUri'"
+    }
+    $from = $definition.GetProperty('range').GetProperty('start')
+    $line = $from.GetProperty('line').GetInt32()
+    $character = $from.GetProperty('character').GetInt32()
+    $column = ($theme -split "`n")[1].IndexOf('Colors.blood')
+    if ($line -ne 1 -or $character -ne $column) {
+        Fail "the definition starts at $line`:$character, not at Colors.blood on 1:$column"
+    }
+    Write-Host "definition: $line`:$character"
+
+    Send @{ jsonrpc = '2.0'; id = 5; method = 'shutdown' }
+    $shutdown = Wait-Response 5 'shutdown'
     if ($shutdown.ValueKind -ne 'Null') {
         Fail "the shutdown result is not null: $($shutdown.GetRawText())"
     }

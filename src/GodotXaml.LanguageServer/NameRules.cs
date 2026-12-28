@@ -1,14 +1,22 @@
+using System.Text.RegularExpressions;
 using GodotXaml.Core.Metadata;
 using GodotXaml.Core.Xscn;
 
 namespace GodotXaml.LanguageServer;
 
 /// <summary>
-/// The name rules hover and completion share: the property an attribute names, a class hint's lists of allowed and
-/// excluded classes, and how a type is named in C#.
+/// The name rules hover, completion and definition share: the property an attribute names, a name in braces, a class hint's
+/// lists of allowed and excluded classes, and how a type is named in C#.
 /// </summary>
-internal static class NameRules
+internal static partial class NameRules
 {
+    /// <summary>
+    /// A value that is a name in braces, an x:Resources key or a theme item's name: no whitespace, brace, colon, comma or
+    /// quote inside them. The first group is the name.
+    /// </summary>
+    [GeneratedRegex("""^\s*\{([^\s{}:,"]+)\}\s*$""", RegexOptions.CultureInvariant)]
+    public static partial Regex KeyReference();
+
     /// <summary>
     /// The property a class tag's attribute names: the attribute's C# name on the tag's class. Any format or scene tag, a
     /// property element, an unknown class, a prefixed attribute, a signal and an unknown name have none.

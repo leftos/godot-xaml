@@ -55,11 +55,13 @@ The command-line tool installs best as a local tool pinned to the same version a
 
 ## Language server
 
-The language server gives an editor diagnostics, formatting, hover, completions, matching-tag highlight, tag auto-close and folding for `.xscn` and `.xres` files over the Language Server Protocol on stdin/stdout. It is a NativeAOT executable, so it needs no .NET install. Each GitHub release carries it as six zips, `godot-xaml-ls-<version>-<rid>.zip`, for `win-x64`, `win-arm64`, `linux-x64`, `linux-arm64`, `osx-x64` and `osx-arm64`; each holds the executable alone. [`.github/workflows/build-server.yml`](.github/workflows/build-server.yml) builds and attaches them.
+The language server gives an editor diagnostics, formatting, hover, completions, go to definition on theme names, matching-tag highlight, tag auto-close and folding for `.xscn` and `.xres` files over the Language Server Protocol on stdin/stdout.
+
+It is a NativeAOT executable, so it needs no .NET install. Each GitHub release carries it as six zips, `godot-xaml-ls-<version>-<rid>.zip`, for `win-x64`, `win-arm64`, `linux-x64`, `linux-arm64`, `osx-x64` and `osx-arm64`; each holds the executable alone. [`.github/workflows/build-server.yml`](.github/workflows/build-server.yml) builds and attaches them.
 
 The macOS executables are signed and notarised; see [the limitations](docs/guide/limitations.md#tooling) for what that does and does not cover.
 
-Completion and hover cover a Theme's types and their items ([`x:ThemeType`](docs/format/README.md#theme-types-xthemetype)) and its [theme names](docs/format/README.md#theme-names).
+Completion and hover cover a Theme's types and their items ([`x:ThemeType`](docs/format/README.md#theme-types-xthemetype)) and its [theme names](docs/format/README.md#theme-names). Go to definition on a theme name goes to where the theme writes the item.
 
 No editor extension that launches it exists yet; point an editor's LSP client at the executable. See [Getting started](docs/guide/getting-started.md#editor-support).
 

@@ -19,6 +19,7 @@ public sealed class LifecycleTests
                 "documentFormattingProvider",
                 "hoverProvider",
                 "completionProvider",
+                "definitionProvider",
                 "documentHighlightProvider",
                 "documentOnTypeFormattingProvider",
                 "foldingRangeProvider",

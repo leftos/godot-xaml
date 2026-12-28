@@ -54,7 +54,8 @@ internal static class LanguageServerHost
                 new FormattingHandler(store, projects, client, cache),
                 new HoverHandler(store, projects, cache, seams.LoadDocs),
                 new CompletionHandler(store, projects, cache, log),
-                new ElementFeatures(store)
+                new ElementFeatures(store),
+                new DefinitionHandler(store, projects, cache)
             )
         );
 
@@ -271,6 +272,13 @@ internal partial interface ILanguageServerTarget
     [JsonRpcMethod("textDocument/hover")]
     Task<Hover?> HoverAsync(HoverParams parameters, CancellationToken cancellation);
 
+    /// <summary>Gives where the theme item named at a position is written.</summary>
+    /// <param name="parameters">The document and the position.</param>
+    /// <param name="cancellation">The request's cancellation.</param>
+    /// <returns>The place, or null where the position is on no name of an item.</returns>
+    [JsonRpcMethod("textDocument/definition")]
+    Task<Location?> DefinitionAsync(DefinitionParams parameters, CancellationToken cancellation);
+
     /// <summary>Completes the element or attribute name at a position.</summary>
     /// <param name="parameters">The document, the cursor and how the client triggered the request.</param>
     /// <param name="cancellation">The request's cancellation.</param>
@@ -305,7 +313,14 @@ internal partial interface ILanguageServerTarget
 /// <param name="Hover">Describes the name or value at a position.</param>
 /// <param name="Completion">Completes at a position.</param>
 /// <param name="Elements">Answers from a document's tags.</param>
-internal sealed record RequestHandlers(FormattingHandler Formatting, HoverHandler Hover, CompletionHandler Completion, ElementFeatures Elements);
+/// <param name="Definition">Finds where a name's item is written.</param>
+internal sealed record RequestHandlers(
+    FormattingHandler Formatting,
+    HoverHandler Hover,
+    CompletionHandler Completion,
+    ElementFeatures Elements,
+    DefinitionHandler Definition
+);
 
 /// <summary>The RPC methods: the lifecycle and its order rules, then the document notifications and requests.</summary>
 internal sealed class LanguageServerTarget(IClientMessages client, DiagnosticsPublisher publisher, RequestHandlers handlers) : ILanguageServerTarget
@@ -354,6 +369,7 @@ internal sealed class LanguageServerTarget(IClientMessages client, DiagnosticsPu
                 DocumentFormattingProvider: true,
                 HoverProvider: true,
                 CompletionProvider: new CompletionOptions(CompletionTriggers),
+                DefinitionProvider: true,
                 DocumentHighlightProvider: true,
                 DocumentOnTypeFormattingProvider: new DocumentOnTypeFormattingOptions(">", ["/"]),
                 FoldingRangeProvider: true
@@ -445,6 +461,17 @@ internal sealed class LanguageServerTarget(IClientMessages client, DiagnosticsPu
             EnsureServing();
         }
         return handlers.Hover.HoverAsync(parameters.TextDocument.Uri, parameters.Position, cancellation);
+    }
+
+    /// <inheritdoc/>
+    public Task<Location?> DefinitionAsync(DefinitionParams parameters, CancellationToken cancellation)
+    {
+        ArgumentNullException.ThrowIfNull(parameters);
+        lock (gate)
+        {
+            EnsureServing();
+        }
+        return handlers.Definition.DefinitionAsync(parameters.TextDocument.Uri, parameters.Position, cancellation);
     }
 
     /// <inheritdoc/>

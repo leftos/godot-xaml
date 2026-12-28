@@ -9,6 +9,7 @@
 - `godot-xaml snap-colors` moves colors saved with rounded decimals onto their hex value, once; `--check` only lists them.
 - `check` warns about a `ThemeTypeVariation` no theme of the project has and theme types nothing uses; `--warnings-as-errors` makes warnings fail.
 - The language server completes and describes a Theme's types (`x:ThemeType`), their items, values and named colors and sizes.
+- Go to definition on a theme's named color or size, such as `{Palette.blood}`, opens the place where the theme sets it.
 - Project Settings lists `godot_xaml/preview_server/allow_scripts`, off by default, under Advanced Settings.
 
 ### Changed
