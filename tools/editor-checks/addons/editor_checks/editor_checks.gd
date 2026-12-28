@@ -70,6 +70,7 @@ func _run() -> void:
 			# The preview checks run in this fresh editor, which has had no assembly reload yet, so
 			# they see the server as an editor starts it and have the scripts they test unloaded.
 			_preview = PreviewChecks.new(self)
+			await _report("E21", _preview.check_preview_settings())
 			await _report("E13", await _preview.check_preview_image())
 			await _report("E14", await _preview.check_preview_placeholder_strip())
 			await _report("E15", await _preview.check_preview_placeholder_script())

@@ -50,7 +50,7 @@ public partial class XscnEditorPlugin : EditorPlugin, ISerializationListener
             .Connect(EditorFileSystem.SignalName.ScriptClassesUpdated, new Callable(this, MethodName.OnScriptClassesUpdated));
         exportPlugin = new XscnExportPlugin();
         AddExportPlugin(exportPlugin);
-        RegisterPreviewSetting();
+        RegisterPreviewSettings();
         ConnectSettingsHook();
         FollowPreviewSetting();
     }
@@ -105,16 +105,24 @@ public partial class XscnEditorPlugin : EditorPlugin, ISerializationListener
     [SuppressMessage("Performance", "CA1822:Mark members as static", Justification = "Godot calls it through a Callable on this object.")]
     private void OnScriptClassesUpdated() => GlobalClassSnapshot.Rebuild();
 
-    // The setting is a bool in the Project Settings dialog, off by default; a project that never sets it saves nothing.
-    private static void RegisterPreviewSetting()
+    // The switch that lets a previewed scene run project code stays behind Advanced Settings; the server's own does not.
+    private static void RegisterPreviewSettings()
     {
-        if (!ProjectSettings.HasSetting(XscnPreviewServer.EnabledSetting))
+        RegisterOffByDefault(XscnPreviewServer.EnabledSetting);
+        ProjectSettings.SetAsBasic(XscnPreviewServer.EnabledSetting, true);
+        RegisterOffByDefault(XscnPreviewScene.AllowScriptsSetting);
+    }
+
+    // The setting is a bool in the Project Settings dialog, off by default; a project that never sets it saves nothing.
+    private static void RegisterOffByDefault(string setting)
+    {
+        if (!ProjectSettings.HasSetting(setting))
         {
-            ProjectSettings.SetSetting(XscnPreviewServer.EnabledSetting, false);
+            ProjectSettings.SetSetting(setting, false);
         }
 
-        ProjectSettings.SetInitialValue(XscnPreviewServer.EnabledSetting, false);
-        using var info = new Godot.Collections.Dictionary { { "name", XscnPreviewServer.EnabledSetting }, { "type", (int)Variant.Type.Bool } };
+        ProjectSettings.SetInitialValue(setting, false);
+        using var info = new Godot.Collections.Dictionary { { "name", setting }, { "type", (int)Variant.Type.Bool } };
         ProjectSettings.AddPropertyInfo(info);
     }
 

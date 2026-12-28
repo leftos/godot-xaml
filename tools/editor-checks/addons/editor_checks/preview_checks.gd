@@ -74,6 +74,7 @@ const E19_ESCAPED_PATH := "res://fixtures/E19\\\\u0045vil.gd"
 const E19_MARKER := "gx_e19_static_init"
 const E19_NS := 'xmlns:x="https://github.com/leftos/godot-xaml/format/1"'
 const PREVIEW_SETTING := "godot_xaml/preview_server/enabled"
+const ALLOW_SCRIPTS_SETTING := "godot_xaml/preview_server/allow_scripts"
 const DISCOVERY_FRAMES := 120
 const COLOR_TOLERANCE := 0.02
 const PreviewClient := preload("res://addons/editor_checks/preview_client.gd")
@@ -98,6 +99,45 @@ func _join(first: String, second: String) -> String:
 
 func _wait_for(condition: Callable, what: String) -> String:
 	return await _checks._wait_for(condition, what)
+
+
+# The plugin registers both preview settings as bools that are off; only the one that starts the
+# server shows without Advanced Settings, since the other lets a preview run project code. A project
+# that sets neither saves neither.
+func check_preview_settings() -> String:
+	var failure := _join(
+		_setting_failure(PREVIEW_SETTING, true), _setting_failure(ALLOW_SCRIPTS_SETTING, false)
+	)
+	var saved := ProjectSettings.save()
+	if saved != OK:
+		return _join(failure, "ProjectSettings.save returned %s" % error_string(saved))
+	var text := FileAccess.get_file_as_string("res://project.godot")
+	if text.is_empty():
+		return _join(failure, "project.godot cannot be read after the save")
+	for setting in [PREVIEW_SETTING, ALLOW_SCRIPTS_SETTING]:
+		# The file holds the key without its section's name.
+		var key: String = setting.trim_prefix("godot_xaml/")
+		if text.contains(key):
+			failure = _join(failure, "project.godot holds %s, which nothing set" % key)
+	return failure
+
+
+func _setting_failure(setting: String, basic: bool) -> String:
+	if not ProjectSettings.has_setting(setting):
+		return "%s is not registered" % setting
+	var value = ProjectSettings.get_setting(setting)
+	if typeof(value) != TYPE_BOOL or value:
+		return "%s is %s, not false" % [setting, var_to_str(value)]
+	for property in ProjectSettings.get_property_list():
+		if property["name"] != setting:
+			continue
+		if property["type"] != TYPE_BOOL:
+			return "%s is listed as %s, not bool" % [setting, type_string(property["type"])]
+		var listed_basic: bool = property["usage"] & PROPERTY_USAGE_EDITOR_BASIC_SETTING != 0
+		if listed_basic != basic:
+			return "%s is listed as basic: %s, not %s" % [setting, listed_basic, basic]
+		return ""
+	return "%s is not in the property list" % setting
 
 
 # Reloads the assembly while the server runs: the old server stops with its connections, port and
