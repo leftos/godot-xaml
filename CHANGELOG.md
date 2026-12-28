@@ -1,11 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.8.0 - 2026-12-28
 
 ### Added
 
 - A preview of a 3D scene without a camera shows the scene through a camera of its own, where it was flat grey.
-- A theme's colors and sizes can name another item of the theme, as `Colors.font_color="{Palette.blood}"`, take its value and keep the name through a save in Godot.
+- A theme's colors and sizes can name another item of the theme, as `{Palette.blood}`, and keep the name through a save in Godot.
 - `godot-xaml snap-colors` moves colors saved with rounded decimals onto their hex value, once; `--check` only lists them.
 - `check` warns about a `ThemeTypeVariation` no theme of the project has and theme types nothing uses; `--warnings-as-errors` makes warnings fail.
 - The language server completes and describes a Theme's types (`x:ThemeType`), their items, values and named colors and sizes.
@@ -19,15 +19,15 @@
 - A `resource_name` that holds a dot no longer becomes an `x:Key`; the entry is keyed by its type and a number.
 - The preview server compresses a preview's picture off the editor's main thread, so a large preview holds the editor for less time.
 - A preview reply holds at most 16 MiB; a larger picture is left out, with the reason in the reply's new `imageOmitted` field.
-- With scripts off, a preview refuses a visual shader wired in a ring, a shader macro that grows without end and similar files that would hang or crash the editor.
-- With scripts off, a preview also watches what Godot loads while it is built, and refuses a file that could run code and that its text check missed.
+- With scripts off, a preview refuses visual shaders wired in a ring, endless shader macros and similar files that would hang or crash the editor.
+- With scripts off, a preview watches what Godot loads while it is built, and refuses a file that could run code.
 - An `x:` name godot-xaml does not know now says that a newer godot-xaml may have written the file.
 
 ### Fixed
 
 - A save keeps the comments of an `x:Resources` entry that moves to the one place that uses it.
 - On Godot 4.8, a scripts-off preview no longer lets a SpinBox's plural format evaluate a translation's plural rule, which could run a script.
-- A preview shows an edit made outside the editor to a shader, shader include or resource it uses, where it kept the old one until C# collected garbage.
+- A preview shows edits made on disk to the shaders, shader includes and resources it uses, where it could keep the old ones.
 - A preview of a tile map whose scene tile builds nothing shows an error naming the tile, where it ended the editor.
 - A file that holds a built-in scene with a wrong index opens, where it ended the editor.
 - An owner on a scene's first node no longer ends the editor.
