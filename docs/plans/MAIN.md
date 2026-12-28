@@ -5,12 +5,15 @@
 ## Core format
 
 - [ ] GXAML-271 Map the conversion tests and shared test helpers in the Task Index
+- [ ] GXAML-355 Tests no longer pin the exact wording of messages
+- [ ] GXAML-357 Themes as easy to read as scenes · release vNext
+  - [!] GXAML-359 Theme: named colors and sizes, and hex where it is exact · release vNext
+  - [ ] GXAML-360 check: compare scenes with the project's theme types · release vNext
+  - [ ] GXAML-361 Theme: split one theme over several files · release vNext
+- [ ] GXAML-363 A short form for a StyleBox's equal sides and corners
 
 ## Godot addon
 
-- [ ] GXAML-210 Preview server: register the allow_scripts project setting · release vNext
-- [ ] GXAML-209 Preview server: encode the PNG off the editor's main thread · release vNext
-- [ ] GXAML-208 Preview server: bound a render reply's size and the last-image store's bytes · release vNext
 - [ ] GXAML-206 Preview server: a check proves the pre-authentication deadline
 - [ ] GXAML-204 Preview server: preview a scene that uses a compressed imported font
 - [ ] GXAML-203 Preview server: a failed importer or built-in load falls through to project loaders · release vNext+1
@@ -22,17 +25,13 @@
 - [ ] GXAML-284 Split XscnSaveRoute.Save under the complexity limit
 - [ ] GXAML-334 Preview: watch what Godot loads while a scripts-off preview is built · release vNext
 - [ ] GXAML-310 export.ps1: fail an export or probe run whose Godot crashed after its lines
-- [ ] GXAML-323 Preview: a scene tile whose scene holds nothing crashes the editor · release vNext
-- [ ] GXAML-324 A malformed built-in scene crashes the editor when a file is opened · release vNext
-- [ ] GXAML-327 Preview: add a camera to a 3D scene that has none · release vNext
-- [ ] GXAML-336 Preview: a SpinBox's plural format can run a translation's rule with scripts off (Godot 4.8) · release vNext
-- [ ] GXAML-337 Preview: an owner on a scene's first node may crash the editor · release vNext
+- [/] GXAML-327 Preview: add a camera to a 3D scene that has none · release vNext
 - [ ] GXAML-340 Preview: translation remaps are read without feature overrides · release vNext+1
 - [ ] GXAML-344 Preview: a deleted resource still in Godot's cache can reach a scripts-off preview · release vNext+1
 - [ ] GXAML-345 Preview: bound the paths simplified before their length is checked · release vNext+1
-- [ ] GXAML-346 Preview: a hostile shader can still hold or crash the editor with scripts off · release vNext
-- [ ] GXAML-350 Preview: freeing a scene whose TileMap renames a layer can hang the editor · release vNext
 - [ ] GXAML-351 Preview: an edited shader include may keep its old text until garbage collection · release vNext
+- [ ] GXAML-368 A built-in scene a node instances may keep a temp file path after loading
+- [ ] GXAML-369 Preview: objects with a visibility range can vanish from the added camera
 
 ## Agent tooling
 
@@ -64,6 +63,7 @@
 
 - [ ] GXAML-84 Find the cause of two rare Godot crashes during first import
 - [ ] GXAML-338 A C# script can fail to load while its last instance is being freed
+- [ ] GXAML-353 Split or map godot/checks/Checks.cs, which agents re-read
 
 ## Design files
 
@@ -71,4 +71,5 @@
 - [godot-proposal-scene-groups.md](godot-proposal-scene-groups.md) — GXAML-159
 - [language-server.md](language-server.md) — GXAML-276
 - [preview-scripts-off-guard.md](preview-scripts-off-guard.md) — GXAML-334
+- [theme-format.md](theme-format.md) — GXAML-359
 - [v1-design.md](v1-design.md) — GXAML-18, GXAML-19, Agent tooling, Core format, Editor support, Godot addon
